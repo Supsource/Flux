@@ -143,7 +143,7 @@ pub fn spinner(color: Hsla, id: impl Into<ElementId>, reduce_motion: bool) -> An
         )
         .into_any_element()
 }
-struct Tip(Theme, &'static str);
+struct Tip(Theme, SharedString);
 impl Render for Tip {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         popover(self.0)
@@ -152,11 +152,15 @@ impl Render for Tip {
             .py(XS)
             .typeface(Type::Tip)
             .text_color(self.0.text)
-            .child(self.1)
+            .child(self.1.clone())
     }
 }
-pub fn tooltip(t: Theme, label: &'static str) -> impl Fn(&mut Window, &mut App) -> AnyView {
-    move |_, cx| cx.new(|_| Tip(t, label)).into()
+pub fn tooltip(
+    t: Theme,
+    label: impl Into<SharedString>,
+) -> impl Fn(&mut Window, &mut App) -> AnyView {
+    let label = label.into();
+    move |_, cx| cx.new(|_| Tip(t, label.clone())).into()
 }
 
 #[derive(Clone, Copy, PartialEq)]
