@@ -61,3 +61,10 @@ Test only in isolated disposable repositories and profiles. Compare index entrie
 - Protect the prepared ref transaction. Stop before commit or report an uncertain post-send outcome and reinspect. Never retry an ambiguous mutation automatically. Test failing and noisy children, descendants, timeouts, cancellation and lock replacement.
 - Hold the production profile lock for every profile writer. Serialize atomic saves by revision and preserve unreadable state. Keep drafts outside Git and the registry, keyed by worktree and subject to the save preference. Never log drafts, recovery records or Git streams.
 - Check conversion changes against exact staged Git blobs and untouched disk/index entries. Keep unsupported formats and executable filters blocked. Preserve separate engine and desktop CI. Report actual platforms tested and distinguish native, harness and benchmark measurements.
+
+## Optional authentication
+
+- Read docs/authentication.md, docs/credentials.md and docs/security/authentication.md before editing account operations. Keep Git identity, transport and hosting separate. Never require an account or touch a vault or network at startup.
+- Use flux-auth for provider operations and approved OS storage. Keep the resolved numeric ID immutable through each job. Validate host, protocol, path and returned identity. Never fall back to a different account, plaintext, arbitrary commands or external helpers.
+- Preserve least privilege and the shared Git supervisor. Keep grants, codes, headers and helper output out of URLs, argv, environment variables, metadata, traces and screenshots. Do not derive Debug for secret-bearing types.
+- Use isolated fixtures and mock services. Exercise wrong-host, cross-account, cancellation, rotation and storage-failure paths. Live testing requires specific authorization and disposable resources. Describe actual platform and provider evidence. Never infer production readiness from mocks.
