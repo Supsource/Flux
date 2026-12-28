@@ -30,7 +30,7 @@ fn inspect(path: &Path, cancel: &Cancel) -> Result<Snapshot> {
 | provision | Destination checks, Gitoxide initialization, optional files and result validation |
 | lib | Public exports, cooperative Cancel and structured Error |
 
-[Gitoxide 0.91.0](https://docs.rs/gix/0.91.0/gix/) (MIT OR Apache-2.0) supplies all production repository reads. Default features are off. We enable sha1, sha256, status and parallel. A thread-safe handle shares the object store and each operation creates a thread-local handle. No history walk, remote transport or speculative blob preload is involved. Status may read changed contents for hashing or rename matching. Flux does not apply index updates from the iterator.
+[Gitoxide 0.91.0](https://docs.rs/gix/0.91.0/gix/) (MIT OR Apache-2.0) supplies the core repository snapshot reads. Default features are off. We enable sha1, sha256, status and parallel. A thread-safe handle shares the object store and each operation creates a thread-local handle. No history walk, remote transport or speculative blob preload is involved. Status may read changed contents for hashing or rename matching. Flux does not apply index updates from the iterator.
 
 The optional `cli::Git` looks for a native executable in absolute PATH entries. The host must provide a trusted PATH. Its public probes are version and check-ref-format. Provisioning separately uses the executable for clone. Version extracts a numeric triplet under the C locale and exposes a porcelain v2 capability estimate. Ref validation requires a refs/ prefix and uses the exit code. Arguments go directly to the executable with an explicit working directory, closed stdin, a cleared environment, disabled interactive prompts, protocols, pager and optional locks. [Shared supervision](process-supervision.md) drains both pipes, counts and discards stderr, bounds stdout and owns process teardown. Setup, spawn and cleanup can exceed the supplied execution deadline. There is no general-purpose command runner or automatic fallback. Git status can invoke configured clean filters, so the only CLI status comparison runs in isolated tests and benchmarks.
 
@@ -75,3 +75,7 @@ Errors retain safe categories, I/O kinds or process exit codes. Detailed backend
 ## Branch engine
 
 Use [Catalog](branches.md) for local and remote-tracking refs. Gitoxide supplies snapshot checks and bounded object reads. Git 2.39+ supplies worktree-aware enumeration, revision counts, all merge bases, tree deltas and locking. Use pinned [comparisons](branch-comparison.md) and opaque [merge plans](merging.md) on workers. Branches never resolve credentials or request missing objects.
+
+## [Commit history](history.md)
+
+Catalog::walk streams topological Git output with pinned tips, a bounded channel and per-page timeout. Gitoxide reads raw commit and tag objects with size checks. Traversal uses Git's parent view and the inspector reads original parent headers. Keep those sources distinct at shallow boundaries. Run cargo test -p flux-git --test history for differential and integrity cases.
