@@ -16,6 +16,7 @@ impl Git {
         &self,
         dst: &Path,
         o: CloneOptions,
+        credential: Option<crate::credential::Credential>,
         c: &Cancel,
         mut stage: impl FnMut(Stage),
     ) -> Result<()> {
@@ -60,17 +61,20 @@ impl Git {
                 "ssh -F none -o BatchMode=yes -o StrictHostKeyChecking=yes",
             )
             .env("GIT_SSH_VARIANT", "ssh")
-            .args([
-                "-c",
-                "credential.helper=",
-                "-c",
-                "submodule.recurse=false",
-                "clone",
-                "--template=",
-                "--no-local",
-                "--no-recurse-submodules",
-                "--quiet",
-            ]);
+            .args(["-c", "credential.helper=", "-c", "submodule.recurse=false"]);
+        if protocol == "https" {
+            cmd.env("HOME", temp.path()).env("USERPROFILE", temp.path());
+        }
+        let mut broker = credential
+            .map(|key| key.configure(&source, &mut cmd))
+            .transpose()?;
+        cmd.args([
+            "clone",
+            "--template=",
+            "--no-local",
+            "--no-recurse-submodules",
+            "--quiet",
+        ]);
         if !o.branch.is_empty() {
             cmd.arg("--branch").arg(o.branch);
         }
@@ -80,9 +84,14 @@ impl Git {
         cmd.arg("--").arg(source).arg(dst).stdin(Stdio::null());
         c.check()?;
         fs::create_dir(dst)?;
-        let child = crate::process::Running::start(&mut cmd, crate::process::Policy::Clone, c)?;
+        let mut child = crate::process::Running::start(&mut cmd, crate::process::Policy::Clone, c)?;
         stage(Stage::Cloning);
-        match child.finish() {
+        let group = child.leader_id();
+        match child.finish_with(|| {
+            if let Some(b) = &mut broker {
+                b.tick(group)
+            }
+        }) {
             Err(Error::Command(_)) => Err(Error::CloneFailed),
             other => other.map(drop),
         }
