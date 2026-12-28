@@ -9,6 +9,8 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+image.workspace = true
+unicode-segmentation.workspace = true
 flux-core.workspace = true
 flux-git.workspace = true
 gpui.workspace = true
