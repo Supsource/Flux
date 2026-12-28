@@ -27,3 +27,7 @@ Undo commit is session-only for an ordinary Flux branch commit with a parent. It
 ## Switching and merging
 
 Branch edits close the composer and retain the worktree draft. Recheck the active branch and draft before submitting. A [clean merge](merging.md) uses a separate editable message, existing identity policy and two verified parents. It cannot consume an ordinary draft or staged changes. Merge commits are outside limited commit undo.
+
+## [Commit history](history.md)
+
+Commit detail reads an immutable object and can show separate author and committer identities. Signature headers are unverified. Selecting a commit never copies its message into a draft or starts an amend. Copy message is an explicit clipboard operation.
