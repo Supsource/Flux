@@ -1,8 +1,12 @@
 # Committing from Flux
 
-Stage changes, inspect Staged and press F9. The composer shows the branch or detached state, staged count, author and any different committer. A nonblank one-line subject is required. The 72-character guide is advisory. An optional multiline body follows a blank line. Flux preserves entered whitespace and adds a missing final LF. Cmd+Enter on macOS or Ctrl+Enter elsewhere reviews the operation. Confirm with F12 or the button. Escape dismisses the prompt or returns to review.
+Stage changes, inspect Staged and press F9. The composer shows the branch or detached state, staged count, author and any different committer. A nonblank one-line subject is required. The 72-character guide is advisory. An optional multiline body follows a blank line. Flux preserves entered whitespace and adds a missing final LF. Cmd+Enter on macOS or Ctrl+Enter elsewhere reviews the operation. Activate Confirm with the pointer or keyboard. F12 works only while Confirm has focus. Escape dismisses the prompt or returns to review.
 
-Drafts belong to open repository tabs. They survive file changes, tab switching and failed commits. Clear draft explicitly to discard one. A successful commit clears its submitted revision. Closing the tab or quitting loses the in-memory draft. Messages are excluded from preferences, logs and the session registry.
+## Private local drafts
+
+Save drafts locally in the composer controls persistence for all worktrees. The default is on, including for older libraries. Subject and body survive failed commits, tab changes and normal restarts. Reopen the composer to restore them. Identity fields and amend mode are excluded. A successful commit removes its submitted draft if no newer edit superseded it. Clear draft deletes the selected message. Turning persistence off prevents saving new messages and loading old ones on launch. It does not purge existing files. Clear saved messages explicitly before disabling if necessary.
+
+The private plaintext file `commit-drafts-v1.json` lives in local application data outside the repository. Keys are SHA-256 fingerprints of canonical per-worktree Git directories. Path reuse can reattach a draft, while relocation can strand one. Protect local data and backups. The file is limited to 4 MiB total. Invalid or inaccessible files are preserved and drafts stay session-only. No message contents enter diagnostics. A 300 ms debounce and best-effort quit flush reduce disk writes. A crash, slow shutdown or storage error can lose the latest edit or leave an old draft after commit. Check history before retrying.
 
 ## Identity and policy
 
