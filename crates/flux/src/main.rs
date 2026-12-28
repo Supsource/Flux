@@ -1,6 +1,7 @@
 mod commands;
 #[cfg(feature = "gallery")]
 mod gallery;
+mod repository;
 mod shell;
 use flux_core::Appearance;
 use gpui::WindowAppearance;
@@ -12,7 +13,18 @@ use gpui::{
 };
 use tracing::{error, info, warn};
 
-actions!(flux, [ToggleSidebar, OpenPalette, OpenSettings, Quit]);
+actions!(
+    flux,
+    [
+        ToggleSidebar,
+        OpenPalette,
+        OpenSettings,
+        OpenRepo,
+        RefreshRepo,
+        CloseRepo,
+        Quit
+    ]
+);
 
 #[derive(Default)]
 struct Session {
@@ -115,7 +127,7 @@ fn start(cx: &mut App) {
     ]);
 
     cx.on_action(|_: &Quit, cx| cx.quit());
-    cx.set_menus([
+    let mut menus = vec![
         Menu::new("Flux").items([
             MenuItem::action("Appearance…", OpenSettings),
             MenuItem::separator(),
@@ -125,8 +137,39 @@ fn start(cx: &mut App) {
             MenuItem::action("Command Palette…", OpenPalette),
             MenuItem::action("Toggle Sidebar", ToggleSidebar),
         ]),
-    ]);
-
+    ];
+    if !cfg!(feature = "gallery") {
+        cx.bind_keys([
+            KeyBinding::new(
+                if commands::MAC { "cmd-o" } else { "ctrl-o" },
+                OpenRepo,
+                None,
+            ),
+            KeyBinding::new(
+                if commands::MAC { "cmd-r" } else { "ctrl-r" },
+                RefreshRepo,
+                None,
+            ),
+            KeyBinding::new(
+                if commands::MAC {
+                    "cmd-shift-w"
+                } else {
+                    "ctrl-shift-w"
+                },
+                CloseRepo,
+                None,
+            ),
+        ]);
+        menus.insert(
+            1,
+            Menu::new("Repository").items([
+                MenuItem::action("Open Repository…", OpenRepo),
+                MenuItem::action("Refresh Repository", RefreshRepo),
+                MenuItem::action("Close Repository", CloseRepo),
+            ]),
+        );
+    }
+    cx.set_menus(menus);
     let bounds = Bounds::centered(None, size(px(1000.), px(660.)), cx);
     let open = cx.open_window(
         WindowOptions {
@@ -141,7 +184,15 @@ fn start(cx: &mut App) {
         |w, cx| {
             w.observe_window_appearance(|w, cx| sync_theme(w.appearance(), cx))
                 .detach();
-            cx.new(|cx| shell::Shell::new(w, cx))
+            cx.new(|cx| {
+                let mut shell = shell::Shell::new(w, cx);
+                if !cfg!(feature = "gallery")
+                    && let Some(path) = std::env::args_os().nth(1)
+                {
+                    shell.open_repository(path.into(), cx);
+                }
+                shell
+            })
         },
     );
     cx.spawn(async move |cx| match open.await {

@@ -3,6 +3,9 @@ use flux_ui::Icon;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Command {
+    Open,
+    Refresh,
+    Close,
     Toggle,
     Settings,
     Theme(Appearance),
@@ -67,9 +70,32 @@ pub const COMMANDS: &[Entry] = &[
         icon: Icon::Close,
         hint: if MAC { "⌘Q" } else { "Ctrl+Q" },
     },
+    Entry {
+        command: Command::Open,
+        name: "Open repository",
+        icon: Icon::Folder,
+        hint: if MAC { "⌘O" } else { "Ctrl+O" },
+    },
+    Entry {
+        command: Command::Refresh,
+        name: "Refresh repository",
+        icon: Icon::Fetch,
+        hint: if MAC { "⌘R" } else { "Ctrl+R" },
+    },
+    Entry {
+        command: Command::Close,
+        name: "Close repository",
+        icon: Icon::Close,
+        hint: if MAC { "⇧⌘W" } else { "Ctrl+Shift+W" },
+    },
 ];
-pub fn search(q: &str) -> impl Iterator<Item = &'static Entry> + '_ {
+pub fn search(q: &str, active: bool) -> impl Iterator<Item = &'static Entry> + '_ {
     COMMANDS.iter().filter(move |e| {
+        match e.command {
+            Command::Open if cfg!(feature = "gallery") => return false,
+            Command::Refresh | Command::Close if !active => return false,
+            _ => (),
+        }
         q.split_whitespace().all(|term| {
             e.name
                 .as_bytes()
@@ -89,7 +115,7 @@ impl Command {
                     ..Default::default()
                 }
             }
-            Self::Settings | Self::Quit => (),
+            Self::Open | Self::Refresh | Self::Close | Self::Settings | Self::Quit => (),
         }
     }
 }
@@ -106,10 +132,10 @@ mod tests {
             );
         }
         assert_eq!(
-            search(" DARK app ").next().map(|e| e.command),
+            search(" DARK app ", false).next().map(|e| e.command),
             Some(Command::Theme(Appearance::Dark))
         );
-        assert_eq!(search("clone").count(), 0);
+        assert_eq!(search("clone", false).count(), 0);
     }
     #[test]
     fn reset_preserves_theme() {
