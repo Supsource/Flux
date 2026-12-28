@@ -138,17 +138,40 @@ impl Catalog {
             "%(*objectname)%00%(*objecttype)%00%(upstream)%00%(symref)%00",
             "%(authorname)%00%(authordate:short)%00%(subject)%00"
         );
-        let raw = b.run(
-            &[
-                "for-each-ref",
-                "--sort=refname",
-                format,
-                "refs/heads/",
-                "refs/remotes/",
-                "refs/tags/",
-            ],
-            &[],
-        )?;
+        // Large catalogs defer commit decoration. Tags still require object peeling.
+        let raw = if snap.metadata.references.len() > 512 {
+            let compact = concat!(
+                "--format=%(refname)%00%(objectname)%00%(objecttype)%00%00%00",
+                "%(upstream)%00%(symref)%00%00%00%00"
+            );
+            let mut refs = b.run(
+                &[
+                    "for-each-ref",
+                    "--sort=refname",
+                    compact,
+                    "refs/heads/",
+                    "refs/remotes/",
+                ],
+                &[],
+            )?;
+            refs.extend(b.run(
+                &["for-each-ref", "--sort=refname", format, "refs/tags/"],
+                &[],
+            )?);
+            refs
+        } else {
+            b.run(
+                &[
+                    "for-each-ref",
+                    "--sort=refname",
+                    format,
+                    "refs/heads/",
+                    "refs/remotes/",
+                    "refs/tags/",
+                ],
+                &[],
+            )?
+        };
         let checked = occupied(&b)?;
         let current = snap
             .metadata
@@ -411,6 +434,8 @@ impl Catalog {
     }
 }
 mod compare;
-pub use compare::{Comparison, Delta, Relationship, Summary};
+pub use compare::{Comparison, Delta, FileComparison, Relationship, Summary};
 mod merge;
 pub use merge::{Plan, Strategy};
+
+pub mod history;
