@@ -9,6 +9,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+flux-auth.workspace = true
 image.workspace = true
 unicode-segmentation.workspace = true
 flux-core.workspace = true
