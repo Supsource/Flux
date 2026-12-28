@@ -40,6 +40,8 @@ pub enum Sort {
 }
 #[derive(Clone, Serialize, Deserialize, Default)]
 pub struct Registry {
+    #[serde(default)]
+    pub review: ReviewPreferences,
     last: Id,
     pub entries: BTreeMap<Id, Entry>,
     pub tabs: Vec<Id>,
@@ -48,6 +50,26 @@ pub struct Registry {
     pub sort: Sort,
     pub no_restore: bool,
     pub collapsed: bool,
+}
+#[derive(Clone, Copy, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct ReviewPreferences {
+    pub split: bool,
+    pub spaces: bool,
+    pub ignore: bool,
+    pub wrap: bool,
+    pub plain: bool,
+    pub no_inline: bool,
+    pub context_index: u8,
+    pub font_index: u8,
+}
+impl ReviewPreferences {
+    pub fn context(self) -> usize {
+        [3, 6, 12, 0][self.context_index as usize % 4]
+    }
+    pub fn font(self) -> f32 {
+        [12., 13., 14., 16., 11.][self.font_index as usize % 5]
+    }
 }
 impl Registry {
     pub fn record(&mut self, root: &Path, git: &Path, relocate: Option<Id>) -> Option<Id> {
@@ -302,4 +324,19 @@ mod session_tests {
         fs::write(&f, serde_json::to_vec(&r).unwrap()).unwrap();
         assert_eq!(read(&f).unwrap().entries[&id].root, path);
     }
+}
+
+#[test]
+fn review_preferences_are_optional_and_round_trip() {
+    let mut old = serde_json::to_value(Registry::default()).unwrap();
+    old.as_object_mut().unwrap().remove("review");
+    let mut r: Registry = serde_json::from_value(old).unwrap();
+    assert_eq!(r.review.context(), 3);
+    assert!(!r.review.ignore);
+    r.review.split = true;
+    r.review.font_index = 2;
+    r.review.ignore = true;
+    let next: Registry = serde_json::from_slice(&serde_json::to_vec(&r).unwrap()).unwrap();
+    assert!(next.review.split && next.review.ignore);
+    assert_eq!(next.review.font(), 14.);
 }
