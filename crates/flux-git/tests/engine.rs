@@ -116,7 +116,10 @@ fn submodule() {
     let s = status(&f);
     assert_eq!(before, fs::metadata(dir).unwrap().modified().unwrap());
     assert_eq!(s.summary.unstaged, 1);
-    assert!(s.files.unwrap()[0].submodule.unwrap().tracked)
+    assert!(s.files.unwrap()[0].submodule.unwrap().tracked);
+    let result = comparison(&f, "lib");
+    assert!(matches!(result.body, diff::Body::Submodule));
+    assert_eq!(result.files[0].id, result.files[1].id);
 }
 #[test]
 fn status_and_integrity() {
@@ -228,6 +231,7 @@ fn conflict() {
     f.commit();
     assert!(!f.run(&["merge", "side"]).status.success());
     assert_eq!(status(&f).summary.conflicts, 1);
+    assert!(matches!(comparison(&f, "a").body, diff::Body::Conflict));
 }
 #[test]
 fn cancellation_and_cli() {
@@ -340,6 +344,27 @@ fn staged_copy_option() {
     let rows = s.files.unwrap();
     assert_eq!(rows[0].index, Change::Copied);
     assert_eq!(rows[0].original.as_deref(), Some(Path::new("src")));
+    let r = open(&f.root);
+    let c = Cancel::default();
+    let s = r
+        .snapshot(
+            1,
+            Options {
+                rewrites: Rewrites::RenamesAndCopies,
+                ..Default::default()
+            },
+            &c,
+        )
+        .unwrap();
+    let d = r
+        .compare(
+            &s,
+            diff::Request::new(&s, "dest".into(), diff::Comparison::Staged, false),
+            &c,
+        )
+        .unwrap();
+    assert_eq!(d.files[0].path, Path::new("src"));
+    assert_eq!(d.files[0].id, d.files[1].id);
 }
 
 #[test]
@@ -365,4 +390,16 @@ fn inspection_does_not_create_transient_entries() {
     r.snapshot(1, Options::default(), &Cancel::default())
         .unwrap();
     assert_eq!(stamp(), before);
+}
+
+fn comparison(f: &Fixture, name: &str) -> diff::ComparisonResult {
+    let r = open(&f.root);
+    let c = Cancel::default();
+    let snap = r.snapshot(2, Options::default(), &c).unwrap();
+    r.compare(
+        &snap,
+        diff::Request::new(&snap, name.into(), diff::Comparison::Combined, false),
+        &c,
+    )
+    .unwrap()
 }
