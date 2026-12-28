@@ -251,6 +251,17 @@ impl Running {
         };
         (status, self.out)
     }
+    pub(crate) fn begin_page(&mut self) {
+        self.started = Instant::now()
+    }
+    pub(crate) fn chunk(&mut self) -> Result<Option<Vec<u8>>> {
+        while self.out.is_empty() {
+            if self.poll()? {
+                return Ok(None);
+            }
+        }
+        Ok(Some(std::mem::take(&mut self.out)))
+    }
     fn poll(&mut self) -> Result<bool> {
         self.cancel.check()?;
         if self.started.elapsed() >= self.policy.deadline() {
