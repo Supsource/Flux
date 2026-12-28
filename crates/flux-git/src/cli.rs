@@ -12,7 +12,7 @@ use std::{
 
 #[derive(Debug)]
 pub struct Git {
-    executable: PathBuf,
+    pub(crate) executable: PathBuf,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Version(pub u32, pub u32, pub u32);
