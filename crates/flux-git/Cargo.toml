@@ -9,6 +9,14 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+gix-imara-diff.workspace = true
+image.workspace = true
+tree-sitter-highlight.workspace = true
+tree-sitter-rust.workspace = true
+tree-sitter-javascript.workspace = true
+tree-sitter-python.workspace = true
+tree-sitter-json.workspace = true
+unicode-segmentation.workspace = true
 gix.workspace = true
 notify.workspace = true
 url.workspace = true
@@ -20,3 +28,7 @@ harness = false
 
 [target.'cfg(unix)'.dependencies]
 rustix.workspace = true
+
+[[bench]]
+name = "diff"
+harness = false
