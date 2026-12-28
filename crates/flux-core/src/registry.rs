@@ -10,6 +10,10 @@ use std::{
 pub type Id = u64;
 #[derive(Clone, Serialize, Deserialize, Debug)]
 pub struct Entry {
+    #[serde(default)]
+    pub github: Option<u64>,
+    #[serde(default)]
+    pub remote_accounts: BTreeMap<String, u64>,
     pub root: OsString,
     pub identity: OsString,
     pub alias: String,
@@ -97,6 +101,8 @@ impl Registry {
             self.last
         };
         let e = self.entries.entry(id).or_insert_with(|| Entry {
+            github: None,
+            remote_accounts: BTreeMap::new(),
             root: root.into(),
             identity: git.into(),
             alias: String::new(),
@@ -345,4 +351,26 @@ fn review_preferences_are_optional_and_round_trip() {
     assert!(next.review.split && next.review.ignore);
     assert_eq!(next.review.font(), 14.);
     assert!(next.no_drafts);
+}
+
+#[test]
+fn account_links_upgrade_and_roundtrip() {
+    let temp = tempfile::tempdir().unwrap();
+    let mut r = Registry::default();
+    let id = r
+        .record(temp.path(), &temp.path().join(".git"), None)
+        .unwrap();
+    let e = r.entries.get_mut(&id).unwrap();
+    let mut old = serde_json::to_value(&*e).unwrap();
+    old.as_object_mut().unwrap().remove("github");
+    old.as_object_mut().unwrap().remove("remote_accounts");
+    let legacy: Entry = serde_json::from_value(old).unwrap();
+    assert!(legacy.github.is_none() && legacy.remote_accounts.is_empty());
+    e.github = Some(13);
+    e.remote_accounts.insert("origin".into(), 42);
+    let path = temp.path().join("library");
+    std::fs::write(&path, serde_json::to_vec(&r).unwrap()).unwrap();
+    let restored = read(&path).unwrap();
+    assert_eq!(restored.entries[&id].github, Some(13));
+    assert_eq!(restored.entries[&id].remote_accounts["origin"], 42)
 }
