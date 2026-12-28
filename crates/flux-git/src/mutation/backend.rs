@@ -13,6 +13,12 @@ pub(super) struct Backend<'a> {
 }
 impl<'a> Backend<'a> {
     pub fn new(s: &'a Snapshot, c: &Cancel) -> Result<Self> {
+        Self::open(s, c, true)
+    }
+    pub(super) fn inspect(s: &'a Snapshot, c: &Cancel) -> Result<Self> {
+        Self::open(s, c, false)
+    }
+    fn open(s: &'a Snapshot, c: &Cancel, copy: bool) -> Result<Self> {
         let loc = &*s.location;
         let git = crate::cli::Git::discover()?;
         let mut builder = tempfile::Builder::new();
@@ -24,7 +30,7 @@ impl<'a> Backend<'a> {
         }
         let dir = builder.tempdir()?;
         let index = dir.path().join("index");
-        if s.index_stamp.is_some() {
+        if copy && s.index_stamp.is_some() {
             fs::write(&index, reviewed_index(s)?)?;
         }
         let b = Self {
