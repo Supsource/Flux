@@ -57,3 +57,7 @@ Use GPUI roles, accessible names, selected or toggled states and visible focus i
 Run `cargo run -p flux --features gallery`. Controls demonstrates interactive states and overlays. Foundations displays typography, spacing, Git colors and icons. Virtual list contains 10,000 generated rows. Switch themes in Controls or Foundations. The gallery stays out of default builds and never writes preferences.
 
 Before adding a component, look for an existing primitive with the same interaction. Place reusable presentation in flux-ui and feature behavior in flux. Add a gallery example and tests for keyboard and failure paths. Run the [development checks](development.md), compare both themes at default and minimum dimensions, then update references when changes are intentional.
+
+## Repository workspace
+
+The shell uses compact dynamic tabs with stable IDs, a virtualized repository navigator and a single active dialog. Keep display names independent of element IDs. Truncate long labels and keep underlying native paths intact. Pair the favorite star and warning icon with the organization or recovery controls. Reuse Input, choice, dialog, tabs, tab, action and spinner. Show real operation stages without guessed percentages. Verify both themes against the [light workspace](screenshots/workspace-restore.png), [dark workspace](screenshots/workspace-tabs.png) and [quick switcher](screenshots/workspace-quick.png).
