@@ -4,6 +4,7 @@ pub mod credential;
 pub mod diff;
 mod model;
 pub mod mutation;
+pub use mutation::branches::history;
 pub use mutation::{branches, remote};
 mod process;
 pub mod provision;
