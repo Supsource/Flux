@@ -380,3 +380,159 @@ fn modes_and_symlink_match_git() {
     f.git(&["add", "-A"]);
     assert_eq!(rows, f.git(&["ls-files", "-s", "-z"]));
 }
+
+#[test]
+fn explicit_conversion_parity() {
+    let f = Fixture::new();
+    f.write("keep", "base\n");
+    f.commit();
+    f.write("keep", "staged\n");
+    f.git(&["add", "keep"]);
+    f.write("keep", "later\n");
+    f.git(&["config", "core.safecrlf", "false"]);
+    for (crlf, attr) in [
+        ("input", "text"),
+        ("true", "text eol=lf"),
+        ("true", "text eol=crlf"),
+        ("true", "-text eol=lf"),
+        ("input", "binary"),
+        ("false", "text eol=crlf"),
+    ] {
+        f.git(&["config", "core.autocrlf", crlf]);
+        f.write(".gitattributes", format!("a {attr}\n"));
+        f.write("a", b"a\r\nb\nc\r\nd");
+        run(&f, Stage, &["a"]);
+        let ours = f.git(&["ls-files", "-s", "-z"]);
+        run(&f, Unstage, &["a"]);
+        f.git(&["add", "a"]);
+        assert_eq!(ours, f.git(&["ls-files", "-s", "-z"]), "{crlf} {attr}");
+        f.git(&["restore", "--staged", "a"]);
+        assert_eq!(fs::read(f.root.join("keep")).unwrap(), b"later\n");
+    }
+}
+#[cfg(unix)]
+#[test]
+fn byte_paths_and_replacement_parent() {
+    use std::os::unix::{ffi::OsStringExt, fs::symlink};
+    let f = Fixture::new();
+    // APFS refuses ill-formed UTF-8 filenames. Linux can exercise those bytes on disk.
+    let bytes: &[u8] = if cfg!(target_os = "macos") {
+        "file-λ".as_bytes()
+    } else {
+        b"file-\xff"
+    };
+    let mut expected = bytes.to_vec();
+    expected.push(0);
+    let name = std::path::PathBuf::from(std::ffi::OsString::from_vec(bytes.to_vec()));
+    f.write(&name, "native");
+    let c = Cancel::default();
+    Files::prepare(snap(&f), Stage, vec![name], None, &c)
+        .unwrap()
+        .execute(&c)
+        .result
+        .unwrap();
+    assert_eq!(f.git(&["ls-files", "-z"]), expected);
+    f.write("folder/a", "text");
+    let pending = plan(&f, Stage, &["folder/a"]);
+    fs::rename(f.root.join("folder"), f.root.join("moved")).unwrap();
+    symlink("moved", f.root.join("folder")).unwrap();
+    assert!(pending.execute(&c).result.is_err());
+    assert_eq!(f.git(&["ls-files", "-z"]), expected);
+}
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[test]
+fn corrupt_recovery_preserved() {
+    let f = Fixture::new();
+    f.write("a", "old");
+    f.commit();
+    f.write("a", "precious");
+    let c = Cancel::default();
+    restore(&f).unwrap().execute(&c).result.unwrap();
+    let root = f.temp.path().join("recovery");
+    let slot = fs::read_dir(&root).unwrap().next().unwrap().unwrap().path();
+    fs::write(&slot, b"damaged").unwrap();
+    assert!(Restoration::recovery(snap(&f), root, &c).is_err());
+    f.write("a", "later");
+    assert_eq!(
+        restore(&f).unwrap().execute(&c).result.unwrap_err(),
+        Failure::Recovery
+    );
+    assert_eq!(fs::read(slot).unwrap(), b"damaged");
+    assert_eq!(fs::read(f.root.join("a")).unwrap(), b"later");
+}
+
+#[test]
+fn local_identity_review_expires() {
+    let f = Fixture::new();
+    identity(&f);
+    let s = snap(&f);
+    let c = Cancel::default();
+    let info = CommitInfo::read(&s, &c).unwrap();
+    f.git(&["config", "user.name", "Changed elsewhere"]);
+    assert_eq!(
+        info.configure(
+            &s,
+            Person {
+                name: "Old proposal".into(),
+                email: "local@example.invalid".into()
+            },
+            &c
+        )
+        .result
+        .unwrap_err(),
+        Failure::Stale
+    );
+    assert_eq!(
+        f.git(&["config", "--local", "user.name"]),
+        b"Changed elsewhere\n"
+    );
+}
+#[test]
+fn sha256_index_and_root_commit() {
+    let mut f = Fixture::new();
+    f.git(&["init", "--object-format=sha256", "-b", "main", "sha"]);
+    f.root.push("sha");
+    f.git(&["config", "core.autocrlf", "false"]);
+    identity(&f);
+    f.write("item", "sha256");
+    run(&f, Stage, &["item"]);
+    run(&f, Unstage, &["item"]);
+    assert!(f.git(&["ls-files"]).is_empty());
+    run(&f, Stage, &["item"]);
+    commit(&f, "first", false)
+        .execute(&Cancel::default())
+        .result
+        .unwrap();
+    assert_eq!(f.git(&["show", "HEAD:item"]), b"sha256");
+    assert_eq!(f.git(&["rev-parse", "HEAD"]).len(), 65);
+}
+
+#[test]
+fn index_hook_is_neither_run_nor_silently_skipped() {
+    let f = Fixture::new();
+    f.write("a", "one");
+    f.write(".git/hooks/post-index-change", "touch marker");
+    assert_eq!(
+        plan(&f, Stage, &["a"])
+            .execute(&Cancel::default())
+            .result
+            .unwrap_err(),
+        Failure::Hooks
+    );
+    assert!(!f.root.join("marker").exists());
+    assert!(f.git(&["ls-files"]).is_empty());
+}
+
+#[test]
+fn split_index_refused_without_rewriting() {
+    let f = Fixture::new();
+    f.write("a", "old");
+    f.commit();
+    f.git(&["update-index", "--split-index"]);
+    let index = fs::read(f.root.join(".git/index")).unwrap();
+    f.write("a", "new");
+    let result = plan(&f, Stage, &["a"]).execute(&Cancel::default()).result;
+    assert_eq!(result.unwrap_err(), Failure::Unsupported);
+    assert_eq!(fs::read(f.root.join(".git/index")).unwrap(), index);
+    assert_eq!(f.git(&["show", ":a"]), b"old");
+}
