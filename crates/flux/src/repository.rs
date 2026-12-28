@@ -112,6 +112,11 @@ impl Shell {
         .detach()
     }
     pub(crate) fn close_repository(&mut self, cx: &mut Context<Self>) {
+        if let Some(id) = self.lib.data.active
+            && self.pending_write(id, cx)
+        {
+            return;
+        }
         if self.lib.opening {
             self.lib.queue.clear();
             self.lib.opening = false;
