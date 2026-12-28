@@ -53,3 +53,7 @@ At startup the shell paints before the registry loads. With restoration enabled 
 ## Interaction references
 
 The workflow draws on [GitHub Desktop](https://docs.github.com/en/desktop/adding-and-cloning-repositories/cloning-and-forking-repositories-from-github-desktop), [GitKraken](https://github.com/gitkraken/gitkraken-desktop-docs/blob/main/gitkraken-desktop/interface.md), [Fork](https://git-fork.com/), [Sublime Merge](https://forum.sublimetext.com/t/sublime-merge-remove-items-on-switch-repo-list/39013), [GitButler](https://docs.gitbutler.com/getting-started), [Zed](https://zed.dev/docs/windows-and-projects), [VS Code](https://code.visualstudio.com/docs/editing/getting-started/tips-and-tricks) and [Lazygit](https://github.com/jesseduffield/lazygit). Key decisions were one window with tabs, fast keyboard switching, explicit stale-entry recovery and separating registration from filesystem changes.
+
+## Remotes
+
+F4 or Settings → Repository remotes opens [remote configuration and transfers](remote-operations.md). Select a destination for each operation. Distinct tabs can transfer concurrently subject to the shared writer lease and a three-job desktop cap. Progress belongs to the originating repository. Switching tabs keeps the job alive. Cancel on the original tab. Closing a busy repository is refused until completion. Return to the tab to see refreshed state. Session restoration never initiates a network request.
