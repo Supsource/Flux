@@ -117,6 +117,8 @@ impl Shell {
         {
             return;
         }
+        #[cfg(not(feature = "gallery"))]
+        self.sync.deactivate(cx);
         if self.lib.opening {
             self.lib.queue.clear();
             self.lib.opening = false;
@@ -141,6 +143,8 @@ impl Shell {
         cx.notify()
     }
     pub(crate) fn open_repository(&mut self, path: PathBuf, cx: &mut Context<Self>) {
+        #[cfg(not(feature = "gallery"))]
+        self.sync.deactivate(cx);
         if let Some(id) = self.lib.data.active
             && !self.lib.opening
             && self.repo.error.is_none()
@@ -356,7 +360,8 @@ impl Shell {
         #[cfg(not(feature = "gallery"))]
         if state.accepts(generation) {
             if state.error.is_none() {
-                self.sync_review(cx)
+                self.sync_review(cx);
+                self.inspect_remotes(cx)
             } else {
                 self.review.suspend(cx)
             }
@@ -498,6 +503,7 @@ impl Shell {
                     .when(state.running.is_some(), |e| {
                         e.child(spinner(t.muted, "refresh", cx.reduce_motion()))
                     })
+                    .child(self.sync_button(t, cx))
                     .child(refresh)
                     .child(close),
             )
