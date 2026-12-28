@@ -6,7 +6,7 @@ use std::{
     path::{Component, Path},
 };
 
-fn validate(path: &Path) -> Result<()> {
+pub(crate) fn validate(path: &Path) -> Result<()> {
     if path.as_os_str().is_empty()
         || path.components().any(|v| {
             !matches!(v, Component::Normal(_)) || v.as_os_str().eq_ignore_ascii_case(".git")
@@ -117,7 +117,7 @@ pub(super) fn load(
     Ok(Some(repo.find_blob(id)?.take_data()))
 }
 
-fn worktree(root: &Path, m: &mut Metadata, c: &Cancel) -> Result<Vec<u8>> {
+pub(crate) fn worktree(root: &Path, m: &mut Metadata, c: &Cancel) -> Result<Vec<u8>> {
     #[cfg(unix)]
     let file = {
         use rustix::fs::{AtFlags, FileType, Mode, OFlags, open, openat, readlinkat, statat};
