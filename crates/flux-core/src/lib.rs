@@ -214,4 +214,13 @@ mod tests {
         }
     }
 }
+pub mod branches;
 pub mod registry;
+impl Storage {
+    pub fn isolated(data: PathBuf) -> Self {
+        Self {
+            config: data.clone(),
+            data,
+        }
+    }
+}

@@ -58,6 +58,7 @@ pub(super) fn load(
     c.check()?;
     validate(&m.path)?;
     let entry = match m.endpoint {
+        Endpoint::Commit => return Err(Error::Invalid),
         Endpoint::Head if repo.head()?.is_unborn() => None,
         Endpoint::Head => repo
             .head_tree()?

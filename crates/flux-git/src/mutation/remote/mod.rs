@@ -15,7 +15,7 @@ use std::{
     sync::Arc,
 };
 mod config;
-mod pull;
+pub(super) mod pull;
 mod transport;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -264,7 +264,7 @@ fn check_name(name: &str, branch: bool) -> Result<()> {
     }
     Ok(())
 }
-fn counts(b: &Backend, local: &str, other: &str) -> Result<Divergence> {
+pub(super) fn counts(b: &Backend, local: &str, other: &str) -> Result<Divergence> {
     if b.loc.common_dir.join("shallow").try_exists()?
         || b.loc.common_dir.join("info/grafts").try_exists()?
     {
@@ -287,6 +287,14 @@ fn counts(b: &Backend, local: &str, other: &str) -> Result<Divergence> {
     }
 }
 impl State {
+    /// Validate before a desktop job records any user-entered target.
+    pub fn publication_destination(&self, name: &str, branch: &str) -> Result<&str> {
+        check_name(branch, true)?;
+        self.remote(name)?.destination(true)
+    }
+    pub fn common(&self) -> &Path {
+        &self.snapshot.location.common_dir
+    }
     pub fn root(&self) -> &Path {
         &self.snapshot.location.root
     }

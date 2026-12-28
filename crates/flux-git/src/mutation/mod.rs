@@ -8,6 +8,7 @@ pub use commit::{CommitInfo, CommitPlan, Person, Undo, configure};
 mod partial;
 pub use partial::{Lines, Partial};
 mod backend;
+pub mod branches;
 mod index;
 pub mod remote;
 use crate::{Cancel, Error, Location, Repository, Snapshot};

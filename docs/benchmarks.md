@@ -181,3 +181,25 @@ Repeated inspectors still pay for local config processes. No history traversal r
 The existing 10,000-entry registry load/search measured 26.006/3.834 ms. Five activations took 10.136 ms warm. Warm 5,000-path refresh measured 5.087 ms. Warm 2,500/50,000-line comparisons took 1.614/265.949 ms. Debug review jumps took 109.307/136.896 ms for twenty inline/split moves. Account load, resolution, persisted switch, page parsing and search measured 60.156 µs, 17 ns, 4.098 ms, 2.212 ms and 367.304 µs.
 
 Three runs measured line staging at 56.878, 56.853 and 51.388 ms and 5,000-path unstaging at 66.801, 67.805 and 61.971 ms. The medians rose from 53.881 and 65.733 ms in 7B to 56.853 and 66.801 ms. Large staging ranged from 419.271 to 682.763 ms. Account load also rose from 38.112 µs. Repeat under controlled host load before attributing regressions to specific changes. No safety checks were removed.
+
+## Phase 8
+
+On Apple M2, macOS 15.5 arm64, Rust 1.101.0 and Apple Git 2.39.5, run `cargo bench -p flux-git --bench branches`. The optimized fixture imports one changing file across a linear history with a named tip at each step and one initial commit. It then advances halfway through the middle fixture, adds independent local content and merges the remaining changes. Setup and fast-import are outside the timed intervals.
+
+| Branches | Snapshot and tip metadata | 100 in-memory searches | Direct comparison |
+|---:|---:|---:|---:|
+| 100 | 59.36 ms | 1.18 ms | 117.03 ms |
+| 1,000 | 101.15 ms | 6.53 ms | 99.20 ms |
+| 10,000 | 871.37 ms | 55.66 ms | 165.22 ms |
+
+At 1,000 branches, create took 158.28 ms, rename 136.27 ms, switch 227.98 ms, return 226.41 ms and safe delete 115.06 ms. Fast-forward preview and execution took 272.43 and 451.21 ms. Diverged comparison took 99.37 ms. Clean three-way preview and execution took 334.04 and 562.05 ms.
+
+Catalog timing includes discovery, Gitoxide snapshot and metadata checks, Git startup, ref formatting, worktree enumeration and search preparation. Search times cover the engine query only. Comparison includes endpoint validation, counts, merge-base enumeration, file metadata and the first summary page. Edit and merge measurements start with a catalog in memory. They include subprocess startup, filesystem work and safety checks. Execution repeats the plan. These are wall-clock samples, without a GPU frame timer or a claim of isolated backend costs.
+
+The 10,000-branch catalog varied from 0.87 to 1.77 seconds across development runs. Start with profiling redundant inspection and lazy tip enrichment. Do not put cold enumeration in the render path. A separate native fixture exposed 10,013 entries and narrowed to one on a four-digit query.
+
+### Existing workloads
+
+Same commands as Phase 7C. Warm 5,000-path refresh was 5.009 ms. Five activations took 11.045 ms. Registry load and search at 10,000 took 25.904 and 4.187 ms. Authentication metadata load averaged 49.505 μs, resolution 16 ns and persisted account switch 3.437 ms. The warm 2,500 and 50,000-line computations were 2.789 and 279.116 ms. Debug GPUI review_scale took 1.502 seconds through initial inline layout, 33.797 ms to switch to cached split and 128.562 and 154.478 ms for twenty inline and split jumps.
+
+Median line staging across three runs rose from 56.853 to 65.602 ms. Median 5,000-path unstaging rose from 66.801 to 81.669 ms. Large staging ranged from 467.693 to 492.076 ms. Against the previous single sample, 10,000-commit local fetch rose from 268.13 to 298.95 ms, push from 172.05 to 201.81 ms and pull changed from 334.45 to 333.75 ms. At 20 commits fetch, push and pull took 119.50, 100.64 and 289.43 ms. These slower samples warrant controlled repeats. They do not establish causation. All transport writes targeted temporary local bare repositories.

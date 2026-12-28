@@ -71,3 +71,7 @@ The compact file-first workflow draws on [GitHub Desktop](https://docs.github.co
 ## Repository actions
 
 Use the compact action row above Changes. Reserve its space for the current confirmation, cancellation or outcome. Keep an explicit verb, count or path and separate confirmation even for shortcuts. Pair semantic colors with Index and Disk letters, checkmarks and changed-line markers. Compose with the same single and multiline inputs used elsewhere. Test split, inline and narrow layouts in both themes.
+
+## Branch controls
+
+Use a searchable virtual list for choosing references. Pair identity and text status with the branch glyph. Keep the highlighted row separate from the current marker. Emphasize destructive confirmation only in its review. Branch comparisons use the shared code viewer and an explicit read-only label. Check [native branch captures](branches.md#native-macos-captures) in both themes.

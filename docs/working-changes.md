@@ -46,3 +46,7 @@ Edit externally and Reveal require a regular local working file. The editor acti
 ## Local edits
 
 Use the [staging controls](staging.md) for files, hunks, lines and supported restoration. F9 opens the [composer](commits.md). Review and confirm before publication. If an external edit invalidates a plan, [refresh and review again](screenshots/staging-stale.png).
+
+## Comparing commits
+
+[View diff](branch-comparison.md) opens a separate read-only file navigator. Select a file for inline or split review. Hunk navigation and text search remain available. Staging shortcuts, restoration, external editing and commit controls are unavailable. Choose Working changes to leave the comparison.

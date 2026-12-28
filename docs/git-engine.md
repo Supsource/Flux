@@ -71,3 +71,7 @@ Errors retain safe categories, I/O kinds or process exit codes. Detailed backend
 ## Remote boundary
 
 [Remote operations](remote-operations.md) use the full snapshot plus separate local Git configuration and ancestry probes. Remote inspection can spawn supervised local Git commands. Ordinary Gitoxide inspection remains independent of installed Git. The locked Gitoxide feature set provides refs and status without enabling network transport. Remote state retains the exact snapshot used for review. Rebuild it after any local or external mutation. A missing or incomplete graph must never become a fabricated zero count.
+
+## Branch engine
+
+Use [Catalog](branches.md) for local and remote-tracking refs. Gitoxide supplies snapshot checks and bounded object reads. Git 2.39+ supplies worktree-aware enumeration, revision counts, all merge bases, tree deltas and locking. Use pinned [comparisons](branch-comparison.md) and opaque [merge plans](merging.md) on workers. Branches never resolve credentials or request missing objects.

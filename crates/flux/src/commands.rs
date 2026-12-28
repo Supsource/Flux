@@ -22,6 +22,8 @@ pub enum Command {
     Close,
     Toggle,
     #[cfg(not(feature = "gallery"))]
+    Branch(crate::branches::Action),
+    #[cfg(not(feature = "gallery"))]
     Remote(crate::sync::Action),
     #[cfg(not(feature = "gallery"))]
     Accounts,
@@ -46,6 +48,62 @@ pub const THEMES: [(Appearance, Icon); 3] = [
     (Appearance::Dark, Icon::Dark),
 ];
 pub const COMMANDS: &[Entry] = &[
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Branch(crate::branches::Action::Favorite),
+        name: "Toggle favorite current branch",
+        icon: Icon::Branch,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Branch(crate::branches::Action::Copy),
+        name: "Copy current branch name",
+        icon: Icon::Branch,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Branch(crate::branches::Action::Merge),
+        name: "Preview branch merge…",
+        icon: Icon::Branch,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Branch(crate::branches::Action::Compare),
+        name: "Compare branches…",
+        icon: Icon::Branch,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Branch(crate::branches::Action::Rename),
+        name: "Rename current branch…",
+        icon: Icon::Branch,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Branch(crate::branches::Action::Create),
+        name: "Create branch…",
+        icon: Icon::Branch,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Branch(crate::branches::Action::Manage),
+        name: "Manage branches…",
+        icon: Icon::Branch,
+        hint: "⇧F2",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Branch(crate::branches::Action::Quick),
+        name: "Switch branch…",
+        icon: Icon::Branch,
+        hint: "F2",
+    },
     #[cfg(not(feature = "gallery"))]
     Entry {
         command: Command::Remote(crate::sync::Action::Manage),

@@ -60,3 +60,7 @@ The workspace remains MIT. gix-imara-diff is Apache-2.0. image 0.25.10 is MIT or
 ## Mutation consumers
 
 Each loaded side records a digest where available. [Partial staging](staging.md) rechecks exact text and modes with a new comparison and addresses changed source lines by side and zero-based index. The comparison API itself remains read-only. Ignore-space and combined projections cannot authorize a partial write.
+
+## Commit endpoints
+
+[Branch comparison](branch-comparison.md) loads immutable blob pairs with Endpoint::Commit. The branch worker owns endpoint selection and mode metadata. Both paths feed the existing bounded compute, image and syntax layers. No worktree or index bytes supply a commit endpoint.

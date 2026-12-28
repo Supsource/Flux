@@ -435,14 +435,16 @@ impl Shell {
                     .flex_wrap()
                     .py(XS)
                     .bg(t.panel)
-                    .children(
-                        [
-                            (Comparison::Combined, "Combined"),
-                            (Comparison::Staged, "Staged"),
-                            (Comparison::Unstaged, "Unstaged"),
-                        ]
-                        .map(|(a, name)| control(t, name, Compare(a), tab.mode == a, cx)),
-                    )
+                    .when(!r.comparing(), |el| {
+                        el.children(
+                            [
+                                (Comparison::Combined, "Combined"),
+                                (Comparison::Staged, "Staged"),
+                                (Comparison::Unstaged, "Unstaged"),
+                            ]
+                            .map(|(a, name)| control(t, name, Compare(a), tab.mode == a, cx)),
+                        )
+                    })
                     .child(spacer())
                     .when(text.is_some(), |e| {
                         e.when(r.viewport() >= SPLIT_MIN, |e| {
@@ -540,7 +542,9 @@ impl Shell {
         let [a, b] = &doc.result.files;
         let [index, work] = doc.result.changes;
         let mut info = vec![format!("{:?} → {:?}", a.endpoint, b.endpoint)];
-        if index != Change::Clean {
+        if r.comparing() {
+            info.push(format!("{index:?}"))
+        } else if index != Change::Clean {
             info.push(format!("Index {index:?}"))
         }
         if work != Change::Clean {
@@ -720,4 +724,96 @@ fn special(t: Theme, d: &Document, zoom: usize) -> Div {
             side
         }),
     ))
+}
+impl Shell {
+    pub(crate) fn show_delta(
+        &mut self,
+        v: Arc<flux_git::branches::Comparison>,
+        i: usize,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(delta) = v.files.get(i) else { return };
+        let r = &mut self.review;
+        if let Some(c) = r.navigation.take() {
+            c.cancel()
+        }
+        r.clear(cx);
+        r.cancel_preview();
+        r.tab.path = Some(delta.path.clone());
+        r.tab.mode = Comparison::Combined;
+        r.tab.browsing = false;
+        r.tab.scroll = Default::default();
+        r.gaps.clear();
+        r.full = false;
+        r.options = false;
+        r.comparison = Some((v, i));
+        self.schedule(cx)
+    }
+    pub(crate) fn comparison_view(&self, t: Theme, cx: &mut Context<Self>) -> Div {
+        let r = &self.review;
+        let Some((v, i)) = &r.comparison else {
+            return column();
+        };
+        let list = v.clone();
+        let weak = cx.weak_entity();
+        let selected = *i;
+        let nav = uniform_list("delta-list", list.files.len(), move |range, _, _| {
+            range
+                .map(|j| {
+                    let v = list.clone();
+                    let f = &list.files[j];
+                    let weak = weak.clone();
+                    item(t, ("delta", j), selected == j, move |_, _, cx| {
+                        let _ = weak.update(cx, |s, cx| s.show_delta(v.clone(), j, cx));
+                    })
+                    .w_full()
+                    .child(div().truncate().child(format!(
+                        "{:?}  {}",
+                        f.change,
+                        path(&f.path)
+                    )))
+                })
+                .collect()
+        })
+        .flex_1()
+        .min_h_0();
+        let label = format!(
+            "{} → {}  ·  {} files",
+            if v.relative {
+                "Merge base".into()
+            } else {
+                display(&v.from)
+            },
+            display(&v.to),
+            v.files.len()
+        );
+        column()
+            .flex_1()
+            .min_h_0()
+            .child(
+                row()
+                    .px(SM)
+                    .h(ROW)
+                    .flex_none()
+                    .child(badge(t, "Read only"))
+                    .child(div().flex_1().truncate().child(label))
+                    .child(
+                        action(t, "end-delta", cx.listener(|s, _, _, cx| s.exit_delta(cx)))
+                            .child("Working changes"),
+                    ),
+            )
+            .child(divider(t))
+            .child(
+                row()
+                    .items_stretch()
+                    .flex_1()
+                    .min_h_0()
+                    .when(r.nav_size() > 0., |el| {
+                        el.child(column().w(px(r.nav_size())).bg(t.panel).child(nav))
+                    })
+                    .when(!r.tab.browsing, |el| {
+                        el.child(self.viewer(t, &v.files[*i].path, cx))
+                    }),
+            )
+    }
 }

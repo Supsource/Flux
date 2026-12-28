@@ -118,7 +118,10 @@ impl Shell {
             return;
         }
         #[cfg(not(feature = "gallery"))]
-        self.sync.deactivate(cx);
+        {
+            self.sync.deactivate(cx);
+            self.branches.invalidate();
+        }
         if self.lib.opening {
             self.lib.queue.clear();
             self.lib.opening = false;
@@ -144,7 +147,10 @@ impl Shell {
     }
     pub(crate) fn open_repository(&mut self, path: PathBuf, cx: &mut Context<Self>) {
         #[cfg(not(feature = "gallery"))]
-        self.sync.deactivate(cx);
+        {
+            self.sync.deactivate(cx);
+            self.branches.invalidate();
+        }
         if let Some(id) = self.lib.data.active
             && !self.lib.opening
             && self.repo.error.is_none()
@@ -475,8 +481,21 @@ impl Shell {
                     .px(MD)
                     .flex_none()
                     .child(div().truncate().typeface(Type::Label).child(title))
-                    .child(Icon::Branch.draw(t.accent))
-                    .child(div().truncate().text_color(t.accent).child(head))
+                    .child(
+                        action(
+                            t,
+                            "switch-branch",
+                            cx.listener(|s, _, w, cx| {
+                                s.branches(crate::branches::Action::Quick, w, cx)
+                            }),
+                        )
+                        .max_w(MENU)
+                        .aria_label("Switch branch")
+                        .child(Icon::Branch.draw(t.accent))
+                        .child(div().truncate().text_color(t.accent).child(head))
+                        .child("⌄")
+                        .tooltip(tooltip(t, "Switch branch · F2")),
+                    )
                     .when(snap.location.kind != Kind::WorkingTree, |el| {
                         el.child(badge(t, format!("{:?}", snap.location.kind)))
                     })
@@ -503,6 +522,26 @@ impl Shell {
                     .when(state.running.is_some(), |e| {
                         e.child(spinner(t.muted, "refresh", cx.reduce_motion()))
                     })
+                    .when_some(
+                        self.branches
+                            .stop
+                            .as_ref()
+                            .filter(|(path, _)| *path == snap.location.git_dir)
+                            .map(|(_, c)| c.clone()),
+                        |el, c| {
+                            el.child(
+                                action(
+                                    t,
+                                    "cancel-branch",
+                                    cx.listener(move |_, _, _, cx| {
+                                        c.cancel();
+                                        cx.notify()
+                                    }),
+                                )
+                                .child("Cancel branch job"),
+                            )
+                        },
+                    )
                     .child(self.sync_button(t, cx))
                     .child(refresh)
                     .child(close),
@@ -520,6 +559,9 @@ impl Shell {
         };
         if self.lib.opening {
             return pane.child("Rechecking…");
+        }
+        if self.review.comparing() {
+            return pane.child(self.comparison_view(t, cx));
         }
         pane.child(self.write_bar(t, status, cx))
             .child(divider(t))

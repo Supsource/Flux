@@ -114,6 +114,17 @@ impl Shell {
                     ),
             )
             .child(divider(t));
+        if let Some(p) = &self.sync.uncertain
+            && matches!(page, Action::Manage | Action::Verify)
+        {
+            body = body.child(meta(format!(
+                "Pending {} · verify {} / {} · intended {}",
+                p.operation,
+                crate::repository::display(&p.remote),
+                crate::repository::display(&p.branch),
+                p.intended
+            )))
+        }
         let target = self.sync.fields[0].read(cx).value().to_owned();
         if matches!(
             page,
@@ -432,9 +443,12 @@ impl Shell {
             {
                 body=body.child(meta("GitHub requires Contents write access. Workflow edits may require additional approval.".into()))
             }
-            if self.sync.uncertain.contains_key(&r.id) {
+            if let Some(p) = &self.sync.uncertain {
                 enabled = false;
-                body = body.child(Issue::Uncertain.message())
+                body = body.child(format!(
+                    "Verify {} / {} before pushing. Intended {}",
+                    p.remote, p.branch, p.intended
+                ))
             }
             if page == Action::Push
                 && state

@@ -80,6 +80,9 @@ impl Writes {
 }
 impl Review {
     pub(super) fn partial_label(&self) -> Option<&'static str> {
+        if self.comparing() {
+            return None;
+        }
         let d = self.cache.doc.as_ref()?;
         let l = self.cache.layout.as_ref()?;
         if self.running.is_some()
@@ -324,6 +327,9 @@ impl Shell {
         .detach();
     }
     pub(super) fn write_action(&mut self, a: Write, _w: &mut Window, cx: &mut Context<Self>) {
+        if self.review.comparing() {
+            return;
+        }
         let Some((_, snap)) = self.repo.current.clone() else {
             return;
         };

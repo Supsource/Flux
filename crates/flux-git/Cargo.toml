@@ -46,3 +46,7 @@ command-group.workspace = true
 [[bench]]
 name = "remote"
 harness = false
+
+[[bench]]
+name = "branches"
+harness = false

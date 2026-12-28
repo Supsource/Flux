@@ -31,3 +31,7 @@ Recovery checks ownership, private permissions, link count, checksum, tracked en
 ## Transfers and local integration
 
 [Remote jobs](remote-operations.md) share the common-directory lease with index and commit operations. Fetch can retain objects after cancellation. It publishes only selected tracking refs and optional new tags. Pull checks the current index and working tree again after fetching, then delegates actual checkout locking to Git. It never implicitly restores files. A failed integration may follow successful fetch. A confirmed server update may precede failure of the local tracking transaction. Preserve these partial outcomes.
+
+## Branch mutations
+
+[Branch edits](branches.md) share writer exclusion. Create and safe delete use prepared Git transactions. Switch, rename and [local merge](merging.md) use supervised Git with a final state check. A successful create may precede a failed checkout. The profile retains limited commit hints for branch creation. It provides no blanket undo. Remote uncertainty uses [durable verification](remote-operations.md#persistent-verification).
