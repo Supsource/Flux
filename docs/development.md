@@ -123,3 +123,9 @@ The GitHub adapter uses ureq 3.6.1 with rustls 0.23.49 and WebPKI roots, keyring
 Run `cargo test -p flux-git --test remote`, `cargo test -p flux remote_review_and_tab_isolation`, `cargo test -p flux-git process::tests` and `cargo bench -p flux-git --bench remote` alongside workspace checks. Use a clean test profile. Fixtures create temporary bare servers, local clones and synthetic history. No live network or account is needed for the automated suite.
 
 For native QA, use an isolated profile, one fresh bare repository and two disposable clones. Publish a branch, advance the peer, fetch and pull cleanly. Diverge the two tips and check rejection. Change the server after reviewing an explicit lease and verify its newer ref survives. Inspect the active index and a separate unrelated branch after every operation. Verify light and dark screens, narrow layouts, keyboard focus, tab switching, cancellation and shutdown. Only test hosted writes against an explicitly authorized disposable installation.
+
+## Branch verification
+
+Run `cargo test -p flux-git --test branches`, `cargo test -p flux branch`, `cargo test -p flux-core restart_and_rename` and `cargo bench -p flux-git --bench branches`. The engine suite uses disposable refs. The app tests exercise picker keys, comparison action restrictions and interrupted push verification across independent requests.
+
+For native QA use an isolated profile and temporary repositories. Create linear, diverged and conflicting tips plus a linked checkout. Exercise F2 and Shift+F2, resize in both themes, check favorite restoration and confirm that shortcuts cannot stage from a comparison. Compare the preview against Git merge-tree, then inspect status, tree and ordered parents. Verify stale source and dirty checkout rejection. Use a disposable bare remote for interruption tests. Never push the project or use real account data for QA.
