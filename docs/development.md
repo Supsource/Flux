@@ -55,3 +55,17 @@ cargo build -p flux --features gallery
 The gallery ignores saved preferences and writes none. Run without the feature to return to Flux. The test target enables GPUI test support for simulated input and a controlled clock. Run `cargo test -p flux --features gallery` for the shell and gallery suites.
 
 Compare the [reference images](screenshots/) with a 1000 × 660 content area at 2× scale. The production shots use a 279-pixel sidebar, the gallery uses the default 224. Inspect the selected option, focus ring, shortcuts, cropped text and divider alignment. Repeat at 600 × 360 and check that the palette remains usable. Test system changes separately from manual overrides. A screenshot is a reference, not an automated pixel comparison.
+
+## Repository validation
+
+Use a recent Git on PATH for the tests and benchmarks (tested with Apple Git 2.39.5, including SHA-256, init -b and local submodules). The desktop inspector itself runs without Git. Fixture helpers clear inherited configuration and use temporary directories. Run the following from the workspace root.
+
+```sh
+cargo test -p flux-git
+cargo test -p flux picker_refresh
+cargo bench -p flux-git --bench inspection
+cargo build --workspace --locked
+cargo run -p flux -- "/path/to/temporary/fixture"
+```
+
+Use a disposable repository outside the checkout. Open a nested folder, edit a file externally, stage it with Git, then edit it again. Check both status columns, manual refresh and the idle state. Switch during a refresh, cancel an open, close the repository and quit while a scan runs. Repeat with linked, detached and unborn fixtures. Try a non-repository folder. Compare [clean](screenshots/repository-clean.png), [changes](screenshots/repository-changes.png) and [error](screenshots/repository-error.png) at the default sidebar width. See [benchmarks](benchmarks.md) for methodology.
