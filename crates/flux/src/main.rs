@@ -1,6 +1,7 @@
 mod commands;
 #[cfg(feature = "gallery")]
 mod gallery;
+mod library;
 mod repository;
 mod shell;
 use flux_core::Appearance;
@@ -21,6 +22,12 @@ actions!(
         OpenSettings,
         OpenRepo,
         RefreshRepo,
+        CreateAction,
+        CloneRepoAction,
+        SwitchAction,
+        NextAction,
+        PreviousAction,
+        ReopenAction,
         CloseRepo,
         Quit
     ]
@@ -141,6 +148,36 @@ fn start(cx: &mut App) {
     if !cfg!(feature = "gallery") {
         cx.bind_keys([
             KeyBinding::new(
+                if commands::MAC { "cmd-n" } else { "ctrl-n" },
+                CreateAction,
+                None,
+            ),
+            KeyBinding::new(
+                if commands::MAC {
+                    "cmd-shift-c"
+                } else {
+                    "ctrl-shift-c"
+                },
+                CloneRepoAction,
+                None,
+            ),
+            KeyBinding::new(
+                if commands::MAC { "cmd-p" } else { "ctrl-p" },
+                SwitchAction,
+                None,
+            ),
+            KeyBinding::new("ctrl-tab", NextAction, None),
+            KeyBinding::new("ctrl-shift-tab", PreviousAction, None),
+            KeyBinding::new(
+                if commands::MAC {
+                    "cmd-shift-t"
+                } else {
+                    "ctrl-shift-t"
+                },
+                ReopenAction,
+                None,
+            ),
+            KeyBinding::new(
                 if commands::MAC { "cmd-o" } else { "ctrl-o" },
                 OpenRepo,
                 None,
@@ -164,6 +201,12 @@ fn start(cx: &mut App) {
             1,
             Menu::new("Repository").items([
                 MenuItem::action("Open Repository…", OpenRepo),
+                MenuItem::action("Create repository", CreateAction),
+                MenuItem::action("Clone repository", CloneRepoAction),
+                MenuItem::action("Switch repository", SwitchAction),
+                MenuItem::action("Next tab", NextAction),
+                MenuItem::action("Previous tab", PreviousAction),
+                MenuItem::action("Reopen closed tab", ReopenAction),
                 MenuItem::action("Refresh Repository", RefreshRepo),
                 MenuItem::action("Close Repository", CloseRepo),
             ]),
@@ -186,10 +229,8 @@ fn start(cx: &mut App) {
                 .detach();
             cx.new(|cx| {
                 let mut shell = shell::Shell::new(w, cx);
-                if !cfg!(feature = "gallery")
-                    && let Some(path) = std::env::args_os().nth(1)
-                {
-                    shell.open_repository(path.into(), cx);
+                if !cfg!(feature = "gallery") {
+                    shell.restore_library(cx);
                 }
                 shell
             })
