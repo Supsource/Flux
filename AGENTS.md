@@ -39,3 +39,10 @@ Read README.md, docs/architecture.md and docs/development.md before changing bou
 ## Before handing off
 
 Add focused tests for behavior and failure cases. Use isolated temporary directories. Run all five commands in docs/development.md. Launch the real app after UI or lifecycle changes, exercise input, resize and shutdown, and check logs. Report actual results, skipped platforms and remaining risks. Update docs when behavior or workflows change. Label future work clearly.
+
+## Working changes
+
+- Read docs/diff-engine.md and docs/working-changes.md before changing review. Reuse flux_git::diff and the shared edit script. Resolve HEAD, index and disk independently. Keep GPUI out of retrieval, comparison and highlighting.
+- Treat paths, objects, source, grammars and image inputs as untrusted. Keep limits and explicit fallback states. Never run repository filters, hooks, drivers, scripts or network fetches to preview content.
+- Keep reads, diffing, navigation indexing, search, parsing and decoding off the UI thread. Virtualize rows. Cancel old work, validate identity and generation, and invalidate on every snapshot replacement. Do not use timestamps alone as cache keys.
+- Use semantic Git tokens in both themes. Test compact layouts, split alignment, source copying, rapid switches, pathological inputs and repository integrity. Run normal UI tests as well as all-feature tests because gallery replaces the production workspace. Rerun the diff and inspection benchmarks for performance-sensitive changes.
