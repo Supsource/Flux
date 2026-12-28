@@ -4,7 +4,7 @@ pub mod credential;
 pub mod diff;
 mod model;
 pub mod mutation;
-pub use mutation::remote;
+pub use mutation::{branches, remote};
 mod process;
 pub mod provision;
 mod repository;
