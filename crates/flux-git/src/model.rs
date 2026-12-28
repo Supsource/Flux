@@ -150,6 +150,7 @@ pub struct Options {
 
 #[derive(Debug)]
 pub struct Snapshot {
+    pub(crate) index_stamp: Option<[u8; 32]>,
     pub generation: u64,
     pub location: Arc<Location>,
     pub metadata: Arc<Metadata>,

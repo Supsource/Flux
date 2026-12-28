@@ -242,3 +242,72 @@ fn review_scale(cx: &mut TestAppContext) {
     cx.run_until_parked();
     cx.update(|_, cx| assert!(v.read(cx).review.cache.doc.is_none()));
 }
+
+#[gpui::test]
+fn write_workflow(cx: &mut TestAppContext) {
+    use super::Write;
+    use std::fs;
+    let a = Fixture::new();
+    let b = Fixture::new();
+    a.write("file", "base\n");
+    a.commit();
+    a.write("file", "next\n");
+    a.git(&["config", "user.name", "Local"]);
+    a.git(&["config", "user.email", "local@example.invalid"]);
+    cx.update(|cx| {
+        cx.set_global(Session::default());
+        cx.set_global(Theme::new(true));
+        cx.set_reduce_motion(true)
+    });
+    let (v, cx) = cx.add_window_view(Shell::new);
+    cx.simulate_resize(size(px(1120.), px(740.)));
+    let open = |f: &Fixture, cx: &mut VisualTestContext| {
+        cx.update(|_, cx| v.update(cx, |s, cx| s.open_repository(f.root.clone(), cx)));
+        cx.run_until_parked()
+    };
+    open(&a, cx);
+    let act = |op, cx: &mut VisualTestContext| {
+        cx.update(|w, cx| v.update(cx, |s, cx| s.review_action(Mutate(op), w, cx)));
+        cx.run_until_parked()
+    };
+    cx.simulate_keystrokes("f6");
+    cx.run_until_parked();
+    act(Write::Confirm, cx);
+    assert_eq!(a.git(&["show", ":file"]), b"next\n");
+    act(Write::Dismiss, cx);
+    cx.simulate_keystrokes("f9");
+    cx.run_until_parked();
+    cx.simulate_input("Only A");
+    cx.run_until_parked();
+    let draft = |cx: &mut VisualTestContext| {
+        cx.update(|_, cx| {
+            v.read(cx)
+                .review
+                .tab
+                .draft
+                .as_ref()
+                .unwrap()
+                .subject
+                .read(cx)
+                .value()
+                .to_owned()
+        })
+    };
+    assert_eq!(draft(cx), "Only A");
+    open(&b, cx);
+    act(Write::Compose, cx);
+    assert!(draft(cx).is_empty());
+    open(&a, cx);
+    assert_eq!(draft(cx), "Only A");
+    let lock = a.root.join(".git/index.lock");
+    fs::write(&lock, "foreign").unwrap();
+    act(Write::Submit, cx);
+    act(Write::Confirm, cx);
+    assert_eq!(draft(cx), "Only A");
+    fs::remove_file(lock).unwrap();
+    act(Write::Dismiss, cx);
+    act(Write::Submit, cx);
+    act(Write::Confirm, cx);
+    assert_eq!(a.git(&["log", "-1", "--format=%s"]), b"Only A\n");
+    assert!(draft(cx).is_empty());
+}

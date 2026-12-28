@@ -2,6 +2,7 @@
 pub mod cli;
 pub mod diff;
 mod model;
+pub mod mutation;
 pub mod provision;
 mod repository;
 mod status;

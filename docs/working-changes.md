@@ -42,3 +42,7 @@ Edit externally and Reveal require a regular local working file. The editor acti
 ## Native captures
 
 [Dark inline](screenshots/diff-inline-dark.png) · [Light inline](screenshots/diff-inline-light.png) · [Tree and split](screenshots/diff-split.png) · [Staged](screenshots/diff-staged.png) · [Unstaged](screenshots/diff-unstaged.png) · [Find](screenshots/diff-search.png) · [Images](screenshots/diff-image.png) · [Binary metadata](screenshots/diff-binary.png) · [Large file](screenshots/diff-limit.png)
+
+## Local edits
+
+Use the [staging controls](staging.md) for files, hunks, lines and supported restoration. F9 opens the [composer](commits.md). Review and confirm before publication. If an external edit invalidates a plan, [refresh and review again](screenshots/staging-stale.png).

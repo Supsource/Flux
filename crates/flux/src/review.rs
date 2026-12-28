@@ -1,8 +1,10 @@
 //! Tab-local navigation and a single cancellable comparison pipeline.
 mod actions;
 mod code;
+mod composer;
 mod layout;
 mod view;
+mod write;
 use crate::{repository::display, shell::Shell};
 use flux_core::registry::{Id, ReviewPreferences};
 use flux_git::{
@@ -18,9 +20,11 @@ use std::{
     path::{Path, PathBuf},
     sync::Arc,
 };
+pub use write::Write;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Action {
+    Mutate(Write),
     Files,
     Viewer,
     Next,
@@ -60,6 +64,10 @@ pub enum Action {
 use self::Action::*;
 #[derive(Default)]
 struct Tab {
+    git_dir: Option<PathBuf>,
+    composing: bool,
+    draft: Option<composer::Draft>,
+    marked: HashSet<PathBuf>,
     browsing: bool,
     path: Option<PathBuf>,
     mode: Comparison,
@@ -118,6 +126,7 @@ struct Cache {
     error: Option<&'static str>,
 }
 pub struct Review {
+    writes: write::Writes,
     active: Option<Id>,
     tabs: HashMap<Id, Tab>,
     tab: Tab,
@@ -151,6 +160,7 @@ pub struct Review {
 impl Review {
     pub fn new(cx: &mut Context<Shell>) -> Self {
         Self {
+            writes: Default::default(),
             active: None,
             tabs: Default::default(),
             tab: Default::default(),
@@ -183,6 +193,8 @@ impl Review {
         }
     }
     fn clear(&mut self, cx: &mut App) {
+        self.writes.marks.clear();
+        self.writes.anchor = None;
         self.epoch += 1;
         if let Some(c) = &self.running {
             c.cancel()
@@ -206,6 +218,7 @@ impl Review {
         self.tabs.remove(&id);
     }
     pub fn suspend(&mut self, cx: &mut App) {
+        self.leave();
         self.clear(cx);
         if let Some(id) = self.active.take() {
             self.tabs.insert(id, std::mem::take(&mut self.tab));
@@ -228,6 +241,7 @@ impl Review {
         }
         let d = self.cache.doc.as_ref();
         match a {
+            Mutate(a) => self.can_write(a),
             Files | Filter | Tree | Ignored | Group => true,
             Next | Prev | Viewer | Absolute | Relative | Options | Compare(_) => {
                 self.tab.path.is_some()
@@ -347,6 +361,30 @@ impl Shell {
                 find: Some(input("Find in unfolded lines", true, cx)),
                 ..Default::default()
             });
+        }
+        if let Some((_, snap)) = &self.repo.current {
+            let dir = &snap.location.git_dir;
+            if r.tab.git_dir.as_ref().is_some_and(|v| v != dir) {
+                r.leave();
+                r.tab.draft = None;
+                r.tab.composing = false;
+                r.tab.marked.clear();
+            }
+            r.tab.git_dir = Some(dir.clone());
+        }
+        if let Some(d) = &mut r.tab.draft {
+            d.info = None;
+            if d.undo.as_ref().is_some_and(|u| {
+                self.repo
+                    .current
+                    .as_ref()
+                    .is_none_or(|(_, s)| !u.matches(s))
+            }) {
+                d.undo = None;
+            }
+        }
+        if self.review.tab.composing {
+            self.load_identity(cx)
         }
         self.rebuild(cx)
     }
@@ -486,6 +524,7 @@ impl Shell {
             return;
         }
         if path != r.tab.path {
+            r.cancel_preview();
             r.tab.path = path;
             r.tab.scroll = Default::default();
             r.gaps.clear();

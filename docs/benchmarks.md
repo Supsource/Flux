@@ -85,3 +85,18 @@ Registry load / search means in ms for 100, 1,000 and 10,000 entries were 0.654 
 | Native enumeration | 2.241 | 8.706 |
 
 Small enumeration increased from 2.027 ms to 2.241 ms. Some other medians decreased. These single reruns during development cannot distinguish contention from a persistent regression. Repeat on an idle machine before attributing changes.
+
+## Phase 6 local writes
+
+Run `cargo bench -p flux-git --bench mutations`. Apple M2, macOS 15.5, Apple Git 2.39.5, Rust 1.101.0. Single optimized wall-clock samples in ms, one changed middle line per three-line file in one directory. Each Flux index timing includes preparation and publication from an existing snapshot. Refresh separately opens and snapshots. Git add and restore run afterward with warm caches and different validation work. No UI latency is included.
+
+| Paths | Stage | Refresh | Unstage | Git add -A | Git restore --staged |
+|---:|---:|---:|---:|---:|---:|
+|1|90.395|1.199|42.862|8.564|8.647|
+|100|89.206|2.397|41.599|11.458|8.563|
+|1,000|152.554|15.050|45.143|42.424|9.993|
+|5,000|441.113|79.948|68.305|184.773|15.538|
+
+One selected addition took 55.287 ms, both halves of the replacement 55.576 ms, commit 79.336 ms and amend 78.287 ms. Commit timings start after identity inspection. Initial 5,000-path unstaging took 756.839 ms. Sharing tree scans across sibling paths reduced it to 68.602 ms in the next run. Concurrent build activity produced a 166.479 ms sample. Git subprocess startup, repeated checks and full-index comparisons remain substantial costs.
+
+The registry suite's median of five 10,000-entry loads was 24.720 ms. Five activations took 10.146 ms warm. Native clean / dirty warm medians were 2.013 / 2.173 ms at 250 and 4.500 / 4.497 ms at 5,000. Refresh rose from 2.085 to 2.460 ms and 4.598 to 5.016 ms respectively. The reader now hashes the index around inspection. The 2,500-line diff rose from 2.735 to 3.175 ms, while 50,000 lines went from 261.785 to 259.966 ms. Retrieval and comparison took 1.917 ms versus 1.857 previously. These runs do not isolate causes.

@@ -26,6 +26,8 @@ pub struct Shell {
     pub(crate) overlay: Option<Overlay>,
     query: Entity<Input>,
     pub(crate) index: usize,
+    #[cfg(not(feature = "gallery"))]
+    pub(crate) file_menu: bool,
     dragging: bool,
     #[cfg(feature = "gallery")]
     pub(crate) gallery: crate::gallery::Gallery,
@@ -35,6 +37,13 @@ impl Shell {
         let weak = cx.weak_entity();
         w.on_window_should_close(cx, move |_, cx| {
             weak.update(cx, |s, cx| {
+                #[cfg(not(feature = "gallery"))]
+                if s.review.writing() {
+                    s.lib.message =
+                        Some("Wait for the pending repository operation before closing.".into());
+                    cx.notify();
+                    return false;
+                }
                 if s.lib.busy() {
                     s.lib.cancel();
                     s.lib.message =
@@ -90,6 +99,8 @@ impl Shell {
             overlay: None,
             query,
             index: 0,
+            #[cfg(not(feature = "gallery"))]
+            file_menu: false,
             dragging: false,
             #[cfg(feature = "gallery")]
             gallery: crate::gallery::Gallery::new(cx),
@@ -98,6 +109,10 @@ impl Shell {
     pub(crate) fn open(&mut self, overlay: Overlay, w: &mut Window, cx: &mut Context<Self>) {
         if self.overlay.is_none() {
             self.restore = w.focused(cx)
+        }
+        #[cfg(not(feature = "gallery"))]
+        {
+            self.file_menu = false;
         }
         self.overlay = Some(overlay);
         self.index = 0;
@@ -143,6 +158,13 @@ impl Shell {
             _ => (),
         }
         if cmd == Command::Quit {
+            #[cfg(not(feature = "gallery"))]
+            if self.review.writing() {
+                self.lib.message =
+                    Some("Wait for the pending repository operation before quitting.".into());
+                cx.notify();
+                return;
+            }
             if self.lib.busy() {
                 self.lib.cancel();
                 self.lib.message = Some("Cancelling operation. Quit again when finished.".into());
@@ -192,7 +214,9 @@ impl Shell {
                                 .nth(self.index)
                                 .map(|e| e.command)
                         } else {
-                            Some(COMMANDS[self.index].command)
+                            self.menu_entries("", true)
+                                .nth(self.index)
+                                .map(|e| e.command)
                         };
                         if let Some(cmd) = cmd {
                             self.execute(cmd, w, cx)
@@ -316,6 +340,23 @@ impl Shell {
             _ => true,
         })
     }
+    fn menu_entries<'a>(
+        &'a self,
+        q: &'a str,
+        context: bool,
+    ) -> impl Iterator<Item = &'static Entry> + 'a {
+        self.available(q).filter(move |entry| {
+            #[cfg(not(feature = "gallery"))]
+            if context && self.file_menu {
+                use crate::review::{Action, Write};
+                return matches!(
+                    entry.command,
+                    Command::Review(Action::Mutate(Write::Stage | Write::Unstage))
+                );
+            }
+            !context || COMMANDS[..2].iter().any(|e| e.command == entry.command)
+        })
+    }
     fn options(&self, t: Theme, context: bool, cx: &mut Context<Self>) -> Div {
         let q = if context {
             ""
@@ -325,7 +366,7 @@ impl Shell {
         let mut list = column().gap_0();
         let mut found = false;
         for (i, e) in self
-            .available(q)
+            .menu_entries(q, context)
             .enumerate()
             .skip(if context {
                 0

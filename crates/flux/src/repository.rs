@@ -504,7 +504,9 @@ impl Shell {
         if self.lib.opening {
             return pane.child("Rechecking…");
         }
-        pane.child(self.changes_view(t, status, cx))
+        pane.child(self.write_bar(t, status, cx))
+            .child(divider(t))
+            .child(self.changes_view(t, status, cx))
     }
 }
 #[cfg(not(feature = "gallery"))]

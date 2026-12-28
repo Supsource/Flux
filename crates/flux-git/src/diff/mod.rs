@@ -1,5 +1,5 @@
 //! Read-only, bounded comparisons. All functions that inspect a repository run on workers.
-mod endpoints;
+pub(crate) mod endpoints;
 pub mod syntax;
 mod text;
 use crate::{Cancel, Change, Error, Identity, ObjectId, Repository, Result, Snapshot};
@@ -44,6 +44,7 @@ pub enum Endpoint {
 }
 #[derive(Debug)]
 pub struct Metadata {
+    pub(crate) digest: Option<[u8; 32]>,
     pub endpoint: Endpoint,
     pub path: PathBuf,
     pub id: Option<ObjectId>,
@@ -106,6 +107,7 @@ impl Repository {
             path
         };
         let meta = |endpoint, path: &PathBuf| Metadata {
+            digest: None,
             endpoint,
             path: path.clone(),
             id: None,
@@ -125,6 +127,12 @@ impl Repository {
             let index = repo.index_or_empty()?;
             let left = endpoints::load(&repo, &index, &mut files[0], file, c)?;
             let right = endpoints::load(&repo, &index, &mut files[1], file, c)?;
+            use sha2::{Digest, Sha256};
+            for (m, b) in files.iter_mut().zip([&left, &right]) {
+                if let Some(b) = b {
+                    m.digest = Some(Sha256::digest(b).into())
+                }
+            }
             c.check()?;
             if repo.head()?.id().map(|id| id.to_string()) != start {
                 return Err(Error::Changed);

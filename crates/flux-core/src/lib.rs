@@ -55,6 +55,9 @@ pub struct Storage {
 }
 
 impl Storage {
+    pub fn recovery_dir(&self) -> PathBuf {
+        self.data.join("recovery-v1")
+    }
     pub fn discover() -> io::Result<Self> {
         let dirs = ProjectDirs::from("org", "fluxdesktop", "Flux")
             .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "no user directories"))?;
