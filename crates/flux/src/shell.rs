@@ -8,6 +8,8 @@ pub(crate) enum Overlay {
     Palette,
     Library(library::Panel),
     #[cfg(not(feature = "gallery"))]
+    Remotes,
+    #[cfg(not(feature = "gallery"))]
     Accounts,
     Settings,
     Context(Point<Pixels>),
@@ -18,6 +20,8 @@ pub(crate) enum Overlay {
 }
 
 pub struct Shell {
+    #[cfg(not(feature = "gallery"))]
+    pub(crate) sync: crate::sync::Panel,
     #[cfg(not(feature = "gallery"))]
     pub(crate) accounts: crate::accounts::Panel,
     #[cfg(not(feature = "gallery"))]
@@ -42,7 +46,7 @@ impl Shell {
         w.on_window_should_close(cx, move |_, cx| {
             weak.update(cx, |s, cx| {
                 #[cfg(not(feature = "gallery"))]
-                if s.review.writing() {
+                if s.review.writing() || s.sync.busy() {
                     s.lib.message =
                         Some("Wait for the pending repository operation before closing.".into());
                     cx.notify();
@@ -87,6 +91,8 @@ impl Shell {
             #[cfg(not(feature = "gallery"))]
             s.accounts.stop();
             #[cfg(not(feature = "gallery"))]
+            s.sync.stop();
+            #[cfg(not(feature = "gallery"))]
             s.review.stop_writes();
             #[cfg(not(feature = "gallery"))]
             s.review.suspend(cx);
@@ -113,6 +119,8 @@ impl Shell {
             lib: library::Library::new(cx),
             #[cfg(not(feature = "gallery"))]
             accounts: crate::accounts::Panel::new(cx),
+            #[cfg(not(feature = "gallery"))]
+            sync: crate::sync::Panel::new(cx),
             root,
             restore: None,
             controls: std::array::from_fn(|_| cx.focus_handle()),
@@ -138,6 +146,10 @@ impl Shell {
         if self.overlay == Some(Overlay::Accounts) {
             self.accounts.stop()
         }
+        #[cfg(not(feature = "gallery"))]
+        if self.overlay == Some(Overlay::Remotes) {
+            self.sync.unreview(cx)
+        }
         self.overlay = Some(overlay);
         self.index = 0;
         if overlay == Overlay::Palette {
@@ -162,12 +174,20 @@ impl Shell {
         if self.overlay == Some(Overlay::Accounts) {
             self.accounts.stop()
         }
+        #[cfg(not(feature = "gallery"))]
+        if self.overlay == Some(Overlay::Remotes) {
+            self.sync.unreview(cx)
+        }
         if self.overlay.take().is_some() {
             w.focus(self.restore.take().as_ref().unwrap_or(&self.root), cx);
             cx.notify();
         }
     }
     pub(crate) fn execute(&mut self, cmd: Command, w: &mut Window, cx: &mut Context<Self>) {
+        #[cfg(not(feature = "gallery"))]
+        if let Command::Remote(a) = cmd {
+            return self.remote_action(a, w, cx);
+        }
         #[cfg(not(feature = "gallery"))]
         if cmd == Command::Accounts {
             return self.open_accounts(w, cx);
@@ -191,7 +211,7 @@ impl Shell {
         }
         if cmd == Command::Quit {
             #[cfg(not(feature = "gallery"))]
-            if self.review.writing() {
+            if self.review.writing() || self.sync.busy() {
                 self.lib.message =
                     Some("Wait for the pending repository operation before quitting.".into());
                 cx.notify();
@@ -217,17 +237,29 @@ impl Shell {
         let key = e.keystroke.key.as_str();
         let shift = e.keystroke.modifiers.shift;
         #[cfg(not(feature = "gallery"))]
+        if self.overlay.is_none() && key == "f4" {
+            self.remote_action(crate::sync::Action::Manage, w, cx);
+            cx.stop_propagation();
+            return;
+        }
+        #[cfg(not(feature = "gallery"))]
         if self.overlay.is_none() && self.review_key(e, w, cx) {
             w.prevent_default();
             cx.stop_propagation();
             return;
         }
         #[cfg(not(feature = "gallery"))]
-        if self.overlay == Some(Overlay::Accounts) && key != "escape" {
+        if matches!(self.overlay, Some(Overlay::Accounts | Overlay::Remotes)) && key != "escape" {
             if key == "tab" {
                 if shift {
                     w.focus_prev(cx)
                 } else {
+                    w.focus_next(cx)
+                }
+                if self.overlay == Some(Overlay::Remotes)
+                    && !self.sync.focus.contains_focused(w, cx)
+                {
+                    w.focus(&self.sync.focus, cx);
                     w.focus_next(cx)
                 }
                 w.prevent_default();
@@ -314,15 +346,29 @@ impl Shell {
     fn appearance(&self, t: Theme, p: Preferences, cx: &mut Context<Self>) -> impl IntoElement {
         let panel = dialog(t, "Appearance");
         #[cfg(not(feature = "gallery"))]
-        let panel = panel.child(
-            action(
-                t,
-                "accounts",
-                cx.listener(|s, _, w, cx| s.open_accounts(w, cx)),
-            )
-            .child(Icon::Account.draw(t.subtle))
-            .child("GitHub accounts…"),
-        );
+        let panel = panel
+            .when(self.repo.current.is_some(), |panel| {
+                panel.child(
+                    action(
+                        t,
+                        "repository-remotes",
+                        cx.listener(|s, _, w, cx| {
+                            s.remote_action(crate::sync::Action::Manage, w, cx)
+                        }),
+                    )
+                    .child(Icon::Fetch.draw(t.subtle))
+                    .child("Repository remotes…"),
+                )
+            })
+            .child(
+                action(
+                    t,
+                    "accounts",
+                    cx.listener(|s, _, w, cx| s.open_accounts(w, cx)),
+                )
+                .child(Icon::Account.draw(t.subtle))
+                .child("GitHub accounts…"),
+            );
         panel
             .child(div().typeface(Type::Heading).child("Appearance"))
             .child(
@@ -385,6 +431,8 @@ impl Shell {
     }
     fn available<'a>(&'a self, q: &'a str) -> impl Iterator<Item = &'static Entry> + 'a {
         search(q, self.repo.active()).filter(|e| match e.command {
+            #[cfg(not(feature = "gallery"))]
+            Command::Remote(a) => self.remote_available(a),
             #[cfg(not(feature = "gallery"))]
             Command::Review(a) => self.review.available(a),
             Command::Next | Command::Previous => self.lib.data.tabs.len() > 1,
@@ -476,6 +524,11 @@ impl Shell {
             );
         let stop = |_: &MouseDownEvent, _: &mut Window, cx: &mut App| cx.stop_propagation();
         match overlay {
+            #[cfg(not(feature = "gallery"))]
+            Overlay::Remotes => layer.bg(t.overlay).child(
+                self.remote_dialog(t, cx)
+                    .on_mouse_down(MouseButton::Left, stop),
+            ),
             #[cfg(not(feature = "gallery"))]
             Overlay::Accounts => layer.bg(t.overlay).child(
                 self.account_dialog(t, cx)
