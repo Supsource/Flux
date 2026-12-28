@@ -8,6 +8,8 @@ pub(crate) enum Overlay {
     Palette,
     Library(library::Panel),
     #[cfg(not(feature = "gallery"))]
+    Branches,
+    #[cfg(not(feature = "gallery"))]
     Remotes,
     #[cfg(not(feature = "gallery"))]
     Accounts,
@@ -20,6 +22,8 @@ pub(crate) enum Overlay {
 }
 
 pub struct Shell {
+    #[cfg(not(feature = "gallery"))]
+    pub(crate) branches: crate::branches::Panel,
     #[cfg(not(feature = "gallery"))]
     pub(crate) sync: crate::sync::Panel,
     #[cfg(not(feature = "gallery"))]
@@ -46,7 +50,7 @@ impl Shell {
         w.on_window_should_close(cx, move |_, cx| {
             weak.update(cx, |s, cx| {
                 #[cfg(not(feature = "gallery"))]
-                if s.review.writing() || s.sync.busy() {
+                if s.review.writing() || s.sync.busy() || s.branches.writing {
                     s.lib.message =
                         Some("Wait for the pending repository operation before closing.".into());
                     cx.notify();
@@ -120,6 +124,8 @@ impl Shell {
             #[cfg(not(feature = "gallery"))]
             accounts: crate::accounts::Panel::new(cx),
             #[cfg(not(feature = "gallery"))]
+            branches: crate::branches::Panel::new(cx),
+            #[cfg(not(feature = "gallery"))]
             sync: crate::sync::Panel::new(cx),
             root,
             restore: None,
@@ -135,6 +141,10 @@ impl Shell {
         }
     }
     pub(crate) fn open(&mut self, overlay: Overlay, w: &mut Window, cx: &mut Context<Self>) {
+        #[cfg(not(feature = "gallery"))]
+        if self.overlay == Some(Overlay::Branches) {
+            self.branches.cancel()
+        }
         if self.overlay.is_none() {
             self.restore = w.focused(cx)
         }
@@ -178,12 +188,20 @@ impl Shell {
         if self.overlay == Some(Overlay::Remotes) {
             self.sync.unreview(cx)
         }
+        #[cfg(not(feature = "gallery"))]
+        if self.overlay == Some(Overlay::Branches) {
+            self.branches.cancel()
+        }
         if self.overlay.take().is_some() {
             w.focus(self.restore.take().as_ref().unwrap_or(&self.root), cx);
             cx.notify();
         }
     }
     pub(crate) fn execute(&mut self, cmd: Command, w: &mut Window, cx: &mut Context<Self>) {
+        #[cfg(not(feature = "gallery"))]
+        if let Command::Branch(a) = cmd {
+            return self.branches(a, w, cx);
+        }
         #[cfg(not(feature = "gallery"))]
         if let Command::Remote(a) = cmd {
             return self.remote_action(a, w, cx);
@@ -211,7 +229,7 @@ impl Shell {
         }
         if cmd == Command::Quit {
             #[cfg(not(feature = "gallery"))]
-            if self.review.writing() || self.sync.busy() {
+            if self.review.writing() || self.sync.busy() || self.branches.writing {
                 self.lib.message =
                     Some("Wait for the pending repository operation before quitting.".into());
                 cx.notify();
@@ -236,6 +254,28 @@ impl Shell {
     fn key(&mut self, e: &KeyDownEvent, w: &mut Window, cx: &mut Context<Self>) {
         let key = e.keystroke.key.as_str();
         let shift = e.keystroke.modifiers.shift;
+        #[cfg(not(feature = "gallery"))]
+        if self.overlay.is_none() && key == "f2" {
+            self.branches(
+                if shift {
+                    branches::Action::Manage
+                } else {
+                    branches::Action::Quick
+                },
+                w,
+                cx,
+            );
+            cx.stop_propagation();
+            return;
+        }
+        #[cfg(not(feature = "gallery"))]
+        if self.overlay == Some(Overlay::Branches) && key != "escape" {
+            if self.branch_key(key, shift, w, cx) {
+                cx.stop_propagation();
+                w.prevent_default()
+            }
+            return;
+        }
         #[cfg(not(feature = "gallery"))]
         if self.overlay.is_none() && key == "f4" {
             self.remote_action(crate::sync::Action::Manage, w, cx);
@@ -432,6 +472,8 @@ impl Shell {
     fn available<'a>(&'a self, q: &'a str) -> impl Iterator<Item = &'static Entry> + 'a {
         search(q, self.repo.active()).filter(|e| match e.command {
             #[cfg(not(feature = "gallery"))]
+            Command::Branch(_) => self.repo.current.is_some() && !self.branches.writing,
+            #[cfg(not(feature = "gallery"))]
             Command::Remote(a) => self.remote_available(a),
             #[cfg(not(feature = "gallery"))]
             Command::Review(a) => self.review.available(a),
@@ -524,6 +566,11 @@ impl Shell {
             );
         let stop = |_: &MouseDownEvent, _: &mut Window, cx: &mut App| cx.stop_propagation();
         match overlay {
+            #[cfg(not(feature = "gallery"))]
+            Overlay::Branches => layer.bg(t.overlay).child(
+                self.branch_dialog(t, cx)
+                    .on_mouse_down(MouseButton::Left, stop),
+            ),
             #[cfg(not(feature = "gallery"))]
             Overlay::Remotes => layer.bg(t.overlay).child(
                 self.remote_dialog(t, cx)
@@ -778,6 +825,10 @@ impl Render for Shell {
                 s.execute(Command::Quit, w, cx)
             }))
             .on_action(cx.listener(|s, _: &OpenRepo, w, cx| s.execute(Command::Open, w, cx)))
+            .on_action(cx.listener(|_s, _: &ManageBranches, _w, _cx| {
+                #[cfg(not(feature = "gallery"))]
+                _s.branches(crate::branches::Action::Manage, _w, _cx);
+            }))
             .on_action(cx.listener(|s, _: &RefreshRepo, w, cx| s.execute(Command::Refresh, w, cx)))
             .on_action(cx.listener(|s, _: &CloseRepo, w, cx| s.execute(Command::Close, w, cx)))
             .on_action(cx.listener(|s, _: &ToggleSidebar, w, cx| s.execute(Command::Toggle, w, cx)))
