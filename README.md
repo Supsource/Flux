@@ -6,7 +6,6 @@ Flux is an open-source native Git desktop client in early development. The goal 
 
 [Working changes](docs/working-changes.md) · [Diff engine](docs/diff-engine.md) · [Repository management and shortcuts](docs/repository-management.md) · [Dark appearance](docs/screenshots/workspace-tabs.png) · [Design system](docs/design-system.md)
 
-**Phase 7A** adds [supervised Git processes](docs/process-supervision.md), guarded local writes and private, worktree-specific commit drafts. Use **Save drafts locally** in the composer to change the default. Only one production process can use a profile. Review [platform and Git compatibility](docs/compatibility.md) before relying on a workflow.
 
 ## Run from source
 
