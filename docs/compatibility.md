@@ -58,3 +58,7 @@ Remote transfers require a supported complete working repository, ordinary SHA-1
 ## Phase 8
 
 The [branch subset](branches.md) requires Git 2.39+, SHA-1 commit identities and UTF-8 ref names. Checkout accepts ordinary UTF-8 paths under the conservative pull policy. Comparisons require complete history and bounded command output. Unsupported configurations, partial histories and ambiguous bases restrict [merges](merging.md). Native captures and local runs cover Apple Silicon macOS only. Windows and Linux branch validation, hosted authorization, production token rotation, live SSH and Windows authenticated transport remain outstanding. No CI was dispatched.
+
+## [Commit history](history.md)
+
+The history catalog inherits Git 2.39+, SHA-1 and UTF-8 ref limits. Bare and shallow fixtures have engine coverage. Missing parents, unsupported object storage and incomplete clones can restrict inspection. No implicit fetching, signature verification or remote tag operations. Native testing covered Apple Silicon macOS only. Windows and Linux CI, production GitHub authorization, live SSH, token rotation and authenticated Windows transport remain outstanding.
