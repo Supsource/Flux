@@ -1,5 +1,6 @@
 //! Synchronous Git operations. Run from a worker.
 pub mod cli;
+pub mod credential;
 pub mod diff;
 mod model;
 pub mod mutation;
@@ -46,6 +47,12 @@ pub enum Error {
     Branch,
     Source,
     CloneFailed,
+    SshHostChanged,
+    SshUnknown,
+    SshDenied,
+    SshUnavailable,
+    SshConfig,
+    TransportDenied,
     Busy,
     Invalid,
     Permission,
@@ -73,6 +80,22 @@ impl Error {
             Self::Branch => "Choose a valid Git branch name.",
             Self::Source => {
                 "Use HTTPS, SSH, user@host:path or a local repository. Omit credentials."
+            }
+            Self::SshHostChanged => {
+                "SSH host key changed. Stop and verify the server fingerprint independently."
+            }
+            Self::SshUnknown => {
+                "Host key verification failed. Verify the host and known_hosts outside Flux."
+            }
+            Self::SshDenied => {
+                "SSH authentication rejected. Check SSH_AUTH_SOCK, loaded keys, default identities and repository access."
+            }
+            Self::SshUnavailable => "OpenSSH unavailable. Install ssh and check PATH.",
+            Self::SshConfig => {
+                "SSH host or configuration unsupported. Use a full hostname. Flux ignores SSH aliases and config."
+            }
+            Self::TransportDenied => {
+                "HTTPS access denied. Check GitHub App access or reconnect via Browse GitHub. External helpers are disabled."
             }
             Self::CloneFailed => {
                 "Clone failed. Check access, branch, network and SSH agent or host trust."
