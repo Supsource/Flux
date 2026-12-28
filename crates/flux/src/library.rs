@@ -39,7 +39,9 @@ pub struct Library {
     pub relocate: Option<Id>,
     pub queue: VecDeque<PathBuf>,
     pub message: Option<String>,
-    fields: [Entity<Input>; 4],
+    pub(crate) fields: [Entity<Input>; 4],
+    pub(crate) selected_account: Option<(u64, String, String)>,
+    pub(crate) cloned: Option<(PathBuf, u64)>,
     #[cfg(not(feature = "gallery"))]
     filter: Entity<Input>,
     #[cfg(not(feature = "gallery"))]
@@ -84,6 +86,8 @@ impl Library {
         }
         Self {
             data: Registry::default(),
+            selected_account: None,
+            cloned: None,
             missing: Default::default(),
             closed: None,
             opening: false,
@@ -343,7 +347,8 @@ impl Shell {
             self.persist(cx)
         }
     }
-    fn show(&mut self, p: Panel, w: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn show(&mut self, p: Panel, w: &mut Window, cx: &mut Context<Self>) {
+        self.lib.selected_account = None;
         self.lib.flags = [false; 5];
         self.lib.ignore = 0;
         self.lib.license = 0;
@@ -365,7 +370,12 @@ impl Shell {
             w.focus(&self.lib.modal, cx)
         } else {
             w.focus(
-                &self.lib.fields[if p == Panel::Clone { 3 } else { 0 }].focus_handle(cx),
+                &self.lib.fields[if p == Panel::Clone && self.lib.selected_account.is_none() {
+                    3
+                } else {
+                    0
+                }]
+                .focus_handle(cx),
                 cx,
             )
         }
@@ -507,8 +517,14 @@ impl Shell {
                     w.focus(&self.lib.modal, cx);
                     if !matches!(p, Panel::Remove(_)) {
                         w.focus(
-                            &self.lib.fields[if p == Panel::Clone { 3 } else { 0 }]
-                                .focus_handle(cx),
+                            &self.lib.fields[if p == Panel::Clone
+                                && self.lib.selected_account.is_none()
+                            {
+                                3
+                            } else {
+                                0
+                            }]
+                            .focus_handle(cx),
                             cx,
                         )
                     } else {
@@ -644,15 +660,35 @@ impl Shell {
             return;
         }
         let dest = req.parent.join(&req.name);
+        let selected = self
+            .lib
+            .selected_account
+            .take()
+            .filter(|_| matches!(req.operation, Operation::Clone(_)));
+        let associate = selected.as_ref().map(|v| v.0);
         self.lib.message = None;
         let cancel = Cancel::default();
         self.lib.job = Some(cancel.clone());
         self.lib.stage = Stage::Checking;
         let (tx, rx) = std::sync::mpsc::channel();
         let task = cx.background_spawn(async move {
-            req.run(&cancel, |stage| {
+            let credential = if let Some((id, url, _)) = selected {
+                if !matches!(&req.operation, Operation::Clone(o) if o.source==url) {
+                    return Err("Source changed. Select the GitHub repository again.".to_string());
+                }
+                let store = flux_core::Storage::discover().map_err(|_| "Profile unavailable")?;
+                Some(
+                    flux_auth::Service::new(store.accounts_path())
+                        .credential(id, &url, &cancel)
+                        .map_err(|e| e.message())?,
+                )
+            } else {
+                None
+            };
+            req.run_with(&cancel, credential, |stage| {
                 let _ = tx.send(stage);
             })
+            .map_err(|e| e.to_string())
         });
         cx.spawn(async move |weak, cx| {
             loop {
@@ -683,7 +719,10 @@ impl Shell {
             let _ = weak.update(cx, |s, cx| {
                 s.lib.job = None;
                 match result {
-                    Ok(path) => s.open_many(vec![path], cx),
+                    Ok(path) => {
+                        s.lib.cloned = associate.map(|id| (path.clone(), id));
+                        s.open_many(vec![path], cx)
+                    }
                     Err(e) => {
                         s.lib.message = Some(format!(
                             "{} Inspect {} for any partial output.",
