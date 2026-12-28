@@ -412,6 +412,15 @@ impl Shell {
                     .when(r.running.is_some(), |e| {
                         e.child(spinner(t.accent, "diff-load", cx.reduce_motion()))
                     })
+                    .when(!r.comparing() && file.to_str().is_some(), |el| {
+                        let path = file.to_string_lossy().into_owned();
+                        el.child(icon_button(
+                            t,
+                            Icon::History,
+                            "File history",
+                            cx.listener(move |s, _, w, cx| s.file_history(path.clone(), w, cx)),
+                        ))
+                    })
                     .when(r.available(Find), |e| {
                         e.child(icon_button(
                             t,
@@ -728,7 +737,7 @@ fn special(t: Theme, d: &Document, zoom: usize) -> Div {
 impl Shell {
     pub(crate) fn show_delta(
         &mut self,
-        v: Arc<flux_git::branches::Comparison>,
+        v: Arc<flux_git::branches::FileComparison>,
         i: usize,
         cx: &mut Context<Self>,
     ) {
@@ -782,9 +791,9 @@ impl Shell {
             if v.relative {
                 "Merge base".into()
             } else {
-                display(&v.from)
+                revision_label(&v.from)
             },
-            display(&v.to),
+            revision_label(&v.to),
             v.files.len()
         );
         column()
@@ -798,8 +807,13 @@ impl Shell {
                     .child(badge(t, "Read only"))
                     .child(div().flex_1().truncate().child(label))
                     .child(
-                        action(t, "end-delta", cx.listener(|s, _, _, cx| s.exit_delta(cx)))
-                            .child("Working changes"),
+                        action(t, "end-delta", cx.listener(|s, _, _, cx| s.exit_delta(cx))).child(
+                            if self.history.active {
+                                "History"
+                            } else {
+                                "Working changes"
+                            },
+                        ),
                     ),
             )
             .child(divider(t))
@@ -815,5 +829,13 @@ impl Shell {
                         el.child(self.viewer(t, &v.files[*i].path, cx))
                     }),
             )
+    }
+}
+
+fn revision_label(v: &str) -> String {
+    if v.len() == 40 && v.bytes().all(|b| b.is_ascii_hexdigit()) {
+        v[..10].to_owned()
+    } else {
+        display(v)
     }
 }

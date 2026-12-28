@@ -127,7 +127,7 @@ struct Cache {
     error: Option<&'static str>,
 }
 pub struct Review {
-    comparison: Option<(Arc<flux_git::branches::Comparison>, usize)>,
+    comparison: Option<(Arc<flux_git::branches::FileComparison>, usize)>,
     writes: write::Writes,
     active: Option<Id>,
     tabs: HashMap<Id, Tab>,
@@ -136,7 +136,7 @@ pub struct Review {
     files: Vec<usize>,
     pub ignored: bool,
     navigation: Option<Cancel>,
-    width: f32,
+    pub(crate) width: f32,
     nav_width: f32,
     drag: Option<(Pixels, f32)>,
     options: bool,
@@ -227,6 +227,9 @@ impl Review {
     pub fn end_composition(&mut self) {
         self.tab.composing = false;
         self.cancel_preview()
+    }
+    pub fn selected_path(&self) -> Option<&str> {
+        self.tab.path.as_deref()?.to_str()
     }
     pub fn comparing(&self) -> bool {
         self.comparison.is_some()
@@ -377,6 +380,17 @@ impl Shell {
         }
     }
     pub fn sync_review(&mut self, cx: &mut Context<Self>) {
+        self.sync_history(cx);
+        if self.history.active
+            && let Some((v, _)) = &self.review.comparison
+            && self
+                .repo
+                .current
+                .as_ref()
+                .is_some_and(|(_, snap)| v.matches_refs(snap))
+        {
+            return;
+        }
         let unchanged = self
             .repo
             .current

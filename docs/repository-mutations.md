@@ -35,3 +35,7 @@ Recovery checks ownership, private permissions, link count, checksum, tracked en
 ## Branch mutations
 
 [Branch edits](branches.md) share writer exclusion. Create and safe delete use prepared Git transactions. Switch, rename and [local merge](merging.md) use supervised Git with a final state check. A successful create may precede a failed checkout. The profile retains limited commit hints for branch creation. It provides no blanket undo. Remote uncertainty uses [durable verification](remote-operations.md#persistent-verification).
+
+## [Commit history](history.md)
+
+Historical selection, comparison and tree browsing do not require checkout. The only new mutation is [local tag management](tags.md). Reuse the prepared ref transaction and expected raw object ID. Never infer permission to delete a remote tag or replace an existing tag.

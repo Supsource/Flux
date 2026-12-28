@@ -497,7 +497,7 @@ impl Shell {
                                 el.child(compact(t, "View diff", cx, |s, w, cx| {
                                     if let Some(v) = s.branches.comparison.clone() {
                                         s.dismiss(w, cx);
-                                        s.show_delta(v, 0, cx)
+                                        s.show_delta(v.delta.clone(), 0, cx)
                                     }
                                 }))
                             }),

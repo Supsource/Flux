@@ -53,3 +53,7 @@ The desktop sync.rs module schedules background inspections and reviewed request
 ## Branch management
 
 The desktop branches module coordinates a virtual picker, management panel, comparisons and review dialogs. flux-core owns local organization and verification files. The framework-independent flux-git mutation/branches module owns [identity and edits](branches.md), [comparison](branch-comparison.md) and [merge planning](merging.md). It shares the existing supervisor, common-directory lease and checkout policy. The review module renders immutable commit files with writes disabled. The remote desktop request now takes a profile publication lock and records [pending verification](remote-operations.md#persistent-verification) before sending.
+
+## [Commit history](history.md)
+
+The desktop owns the active query, generation, selection, inspector and worktree-specific return state. The worker owns the supervised cursor while paging. The engine computes graph topology without GPUI. Only visible rows create native graph elements. Selection uses a separate cancellation token so changing rows does not kill pagination. FileComparison carries immutable endpoints independently of a branch relationship.

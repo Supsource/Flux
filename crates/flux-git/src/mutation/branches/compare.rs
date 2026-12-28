@@ -32,18 +32,29 @@ pub struct Summary {
 pub struct Delta {
     pub path: PathBuf,
     pub change: Change,
-    ids: [String; 2],
-    modes: [u32; 2],
+    pub(super) ids: [String; 2],
+    pub(super) modes: [u32; 2],
 }
-pub struct Comparison {
-    catalog: Arc<Catalog>,
-    pub relationship: Relationship,
+/// Immutable file endpoints shared by branch comparisons, historical changes and previews.
+pub struct FileComparison {
+    pub(super) catalog: Arc<Catalog>,
+
     pub from: String,
     pub to: String,
     pub relative: bool,
     pub files: Vec<Delta>,
+}
+pub struct Comparison {
+    pub delta: Arc<FileComparison>,
+    pub relationship: Relationship,
     pub commits: Vec<Summary>,
     pub offset: usize,
+}
+impl std::ops::Deref for Comparison {
+    type Target = FileComparison;
+    fn deref(&self) -> &FileComparison {
+        &self.delta
+    }
 }
 fn bases(b: &Backend, left: &str, right: &str) -> Result<Vec<String>> {
     let mut cmd = b.cmd(&["merge-base", "--all", left, right]);
@@ -135,46 +146,19 @@ impl Catalog {
             ],
             &[],
         )?;
-        let mut rows = raw.split(|v| *v == 0);
-        let mut files = vec![];
-        while let Some(h) = rows.next().filter(|h| !h.is_empty()) {
-            c.check()?;
-            let mut it = text(h)?.trim_start_matches(':').split(' ');
-            let mut next = || it.next().ok_or(Issue::History);
-            let modes = [next()?, next()?].map(|m| u32::from_str_radix(m, 8).unwrap_or_default());
-            let ids = [next()?.to_owned(), next()?.to_owned()];
-            if !ids.iter().all(|s| oid(s)) {
-                return Err(Issue::History);
-            }
-            let change = match next()? {
-                "A" => Change::Added,
-                "D" => Change::Deleted,
-                "M" => Change::Modified,
-                "T" => Change::Type,
-                _ => return Err(Issue::History),
-            };
-            let path =
-                gix::path::from_bstr(gix::bstr::BStr::new(rows.next().ok_or(Issue::History)?))
-                    .map_err(|_| Issue::History)?
-                    .into_owned();
-            diff::endpoints::validate(&path)?;
-            files.push(Delta {
-                path,
-                change,
-                ids,
-                modes,
-            });
-        }
+        let files = parse(&raw, c)?;
         let commits = page(&b, &r, 0)?;
         self.resolve(&b, from)?;
         self.resolve(&b, to)?;
         Ok(Comparison {
-            catalog: self.clone(),
             relationship: r,
-            from: from.into(),
-            to: to.into(),
-            relative,
-            files,
+            delta: Arc::new(FileComparison {
+                catalog: self.clone(),
+                from: from.into(),
+                to: to.into(),
+                relative,
+                files,
+            }),
             commits,
             offset: 0,
         })
@@ -221,6 +205,11 @@ impl Comparison {
         self.catalog.resolve(&b, &self.from)?;
         self.catalog.resolve(&b, &self.to)?;
         page(&b, &self.relationship, offset)
+    }
+}
+impl FileComparison {
+    pub fn matches_refs(&self, s: &crate::Snapshot) -> bool {
+        self.catalog.snap.location == s.location && self.catalog.snap.metadata == s.metadata
     }
     pub fn file(
         &self,
@@ -275,4 +264,37 @@ impl Comparison {
             body,
         })
     }
+}
+
+pub(super) fn parse(raw: &[u8], c: &Cancel) -> Result<Vec<Delta>> {
+    let mut rows = raw.split(|v| *v == 0);
+    let mut files = vec![];
+    while let Some(h) = rows.next().filter(|h| !h.is_empty()) {
+        c.check()?;
+        let mut it = text(h)?.trim_start_matches(':').split(' ');
+        let mut next = || it.next().ok_or(Issue::History);
+        let modes = [next()?, next()?].map(|m| u32::from_str_radix(m, 8).unwrap_or_default());
+        let ids = [next()?.to_owned(), next()?.to_owned()];
+        if !ids.iter().all(|s| oid(s)) {
+            return Err(Issue::History);
+        }
+        let change = match next()? {
+            "A" => Change::Added,
+            "D" => Change::Deleted,
+            "M" => Change::Modified,
+            "T" => Change::Type,
+            _ => return Err(Issue::History),
+        };
+        let path = gix::path::from_bstr(gix::bstr::BStr::new(rows.next().ok_or(Issue::History)?))
+            .map_err(|_| Issue::History)?
+            .into_owned();
+        diff::endpoints::validate(&path)?;
+        files.push(Delta {
+            path,
+            change,
+            ids,
+            modes,
+        });
+    }
+    Ok(files)
 }

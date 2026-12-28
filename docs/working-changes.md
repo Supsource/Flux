@@ -50,3 +50,7 @@ Use the [staging controls](staging.md) for files, hunks, lines and supported res
 ## Comparing commits
 
 [View diff](branch-comparison.md) opens a separate read-only file navigator. Select a file for inline or split review. Hunk navigation and text search remain available. Staging shortcuts, restoration, external editing and commit controls are unavailable. Choose Working changes to leave the comparison.
+
+## [Commit history](history.md)
+
+The clock beside a file in the viewer searches HEAD for its literal path. A new untracked path can have no results. History remains read-only even if a historical name matches a dirty local file. F3 returns to Working Changes.

@@ -13,3 +13,7 @@ Supported checkout trees contain ordinary files. Refuse unsupported modes, gitli
 External writers can still race the final check. After a timeout, partial checkout or uncertain result, inspect HEAD, both refs, the index, status, reflogs and any operation state before deciding how to proceed. Unreferenced objects may remain after failed execution. Flux never promises multi-file rollback. Previous HEAD is a possible source for a new branch, never authority to move an existing one.
 
 [Fast-forward](screenshots/branch-ff.png) · [Clean merge](screenshots/branch-three-way.png) · [Conflict](screenshots/branch-conflicts.png)
+
+## [Commit history](history.md)
+
+Selecting a merge in the timeline reads ordered parents. Choosing Base compares the commit tree with that specific parent tree. It does not replay the merge, calculate a conflict resolution or start a merge plan.

@@ -8,7 +8,7 @@ Remote rows reflect local tracking tips. Only a symbolic remote HEAD supplies a 
 
 ## Engine and lifetime
 
-The public synchronous API is in `flux_git::branches`. Pass a full inspected snapshot and cancellation token to `Catalog::inspect`. Gitoxide checks ownership, repository identity, HEAD, references and status. Supervised Git 2.39+ supplies a single sorted for-each-ref query and a worktree list. Tip summaries are read in the batch, without walking history. Entry uses an exact full ref and commit ID. Symbolic pointers are hints, never mutable local branches. A detached commit appears as HEAD. The UI provides an empty explanation for unborn HEAD without refs.
+The public synchronous API is in `flux_git::branches`. Pass a full inspected snapshot and cancellation token to `Catalog::inspect`. Gitoxide checks ownership, repository identity, HEAD, references and status. Supervised Git 2.39+ supplies sorted for-each-ref output and a worktree list. Up to 512 refs, summaries are read in the batch. Above that threshold Flux separates peeled tags from compact branch records and omits branch author, date and subject. Subject matching is limited to available summaries. Use History to inspect individual commits. Entry uses an exact full ref and commit ID. Symbolic pointers are hints, never mutable local branches. A detached commit appears as HEAD. The UI provides an empty explanation for unborn HEAD without refs.
 
 Search uses precomputed text. The virtual list creates controls for visible rows. Catalog and comparison state belong to the active repository. Replacement jobs cancel older reads and discard late generations. Reopening an unchanged snapshot can reuse the catalog. Refresh explicitly after external config or linked checkout changes. Metadata is advisory until execution.
 
@@ -40,3 +40,7 @@ Only disposable repositories and a separate profile were used. Several views wer
 [Dirty detached checkout](screenshots/branch-dirty.png) · [Create a tracking branch](screenshots/branch-tracking.png) · [10,013 entries](screenshots/branch-scale.png)
 
 The final local QA run exercised a detached checkout with an unstaged file and two local remotes. The manager blocked switching. Keyboard confirmation created a local branch tracking archive/legacy while preserving the unstaged file and detached HEAD. The large fixture added 10,000 packed local refs pointing to one existing commit. The [benchmark](benchmarks.md#phase-8) uses distinct commits.
+
+## [Commit history](history.md)
+
+Actions in the inspector pass a full commit ID into the existing create and detach forms even when the branch catalog is loading asynchronously. Verify the source override before confirmation. The reference shown as the initial selection can differ from the override. Branch creation starts with switching and tracking disabled.

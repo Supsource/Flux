@@ -22,6 +22,10 @@ pub enum Command {
     Close,
     Toggle,
     #[cfg(not(feature = "gallery"))]
+    History,
+    #[cfg(not(feature = "gallery"))]
+    Timeline(crate::history::Action),
+    #[cfg(not(feature = "gallery"))]
     Branch(crate::branches::Action),
     #[cfg(not(feature = "gallery"))]
     Remote(crate::sync::Action),
@@ -48,6 +52,132 @@ pub const THEMES: [(Appearance, Icon); 3] = [
     (Appearance::Dark, Icon::Dark),
 ];
 pub const COMMANDS: &[Entry] = &[
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Timeline(crate::history::Action::Search),
+        name: "Search history",
+        icon: Icon::History,
+        hint: "/",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Timeline(crate::history::Action::Jump),
+        name: "Jump to commit by ID",
+        icon: Icon::History,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Timeline(crate::history::Action::Head),
+        name: "Jump to HEAD",
+        icon: Icon::History,
+        hint: "H",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Timeline(crate::history::Action::Graph),
+        name: "Focus commit graph",
+        icon: Icon::History,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Timeline(crate::history::Action::Details),
+        name: "Focus commit details",
+        icon: Icon::History,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Timeline(crate::history::Action::Files),
+        name: "Focus historical changed files",
+        icon: Icon::History,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Timeline(crate::history::Action::Copy),
+        name: "Copy selected commit ID",
+        icon: Icon::History,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Timeline(crate::history::Action::Pin),
+        name: "Pin selected commit as comparison base",
+        icon: Icon::History,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Timeline(crate::history::Action::Compare),
+        name: "Compare selected commit with HEAD",
+        icon: Icon::History,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Timeline(crate::history::Action::Path),
+        name: "Open selected file history",
+        icon: Icon::History,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Timeline(crate::history::Action::Tag),
+        name: "Create local tag at selected commit…",
+        icon: Icon::History,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Timeline(crate::history::Action::Branch),
+        name: "Create branch at selected commit…",
+        icon: Icon::History,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Timeline(crate::history::Action::Parent),
+        name: "Navigate to first parent",
+        icon: Icon::History,
+        hint: "P",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Timeline(crate::history::Action::Next),
+        name: "Select next commit",
+        icon: Icon::History,
+        hint: "↓",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Timeline(crate::history::Action::Previous),
+        name: "Select previous commit",
+        icon: Icon::History,
+        hint: "↑",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Timeline(crate::history::Action::Reload),
+        name: "Refresh history",
+        icon: Icon::History,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Timeline(crate::history::Action::Changes),
+        name: "Open working changes",
+        icon: Icon::History,
+        hint: "F3",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Timeline(crate::history::Action::Open),
+        name: "Open history",
+        icon: Icon::History,
+        hint: "F3",
+    },
     #[cfg(not(feature = "gallery"))]
     Entry {
         command: Command::Branch(crate::branches::Action::Favorite),

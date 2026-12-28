@@ -203,3 +203,41 @@ The 10,000-branch catalog varied from 0.87 to 1.77 seconds across development ru
 Same commands as Phase 7C. Warm 5,000-path refresh was 5.009 ms. Five activations took 11.045 ms. Registry load and search at 10,000 took 25.904 and 4.187 ms. Authentication metadata load averaged 49.505 μs, resolution 16 ns and persisted account switch 3.437 ms. The warm 2,500 and 50,000-line computations were 2.789 and 279.116 ms. Debug GPUI review_scale took 1.502 seconds through initial inline layout, 33.797 ms to switch to cached split and 128.562 and 154.478 ms for twenty inline and split jumps.
 
 Median line staging across three runs rose from 56.853 to 65.602 ms. Median 5,000-path unstaging rose from 66.801 to 81.669 ms. Large staging ranged from 467.693 to 492.076 ms. Against the previous single sample, 10,000-commit local fetch rose from 268.13 to 298.95 ms, push from 172.05 to 201.81 ms and pull changed from 334.45 to 333.75 ms. At 20 commits fetch, push and pull took 119.50, 100.64 and 289.43 ms. These slower samples warrant controlled repeats. They do not establish causation. All transport writes targeted temporary local bare repositories.
+
+## Phase 9
+
+Measured locally on Apple Silicon macOS in optimized Cargo bench builds. These are individual wall-clock samples, without cache flushing or statistical confidence intervals. They include process and filesystem scheduling. Run the following from the workspace root.
+
+```sh
+cargo bench -p flux-git --bench branches
+cargo bench -p flux-git --bench mutations
+cargo bench -p flux-git --bench history
+FLUX_MILLION=1 /usr/bin/time -l cargo bench -p flux-git --bench history
+```
+
+### Branch checkpoint
+
+Newly generated 10,000-branch fixtures had distinct tips. Before the change, Git startup took 10.30 ms, a refs-only query 179.58 ms, a query with subjects and authors 201.99 ms, Gitoxide discovery 0.34 ms, snapshot 219.40 ms and the complete catalog including another snapshot 709.79 ms. These independent probes warm filesystem caches and cannot be added together. The 100 in-memory search passes took 56.44 ms. Bulk ref enumeration and repeated snapshot validation are substantial even before formatting. A process per branch would compound that cost.
+
+Above 512 refs, branch records omit commit summaries, author and date. Git still checks object types. Tags retain separate peeling. The second run measured 180.30 ms for refs alone, 140.00 ms for snapshot and 629.86 ms for the complete catalog. 100 searches took 50.80 ms. Variation in snapshot time alone could account for most of the difference. No causal speedup is established. Cold ref access and revalidation remain targets. Smaller 1,000-branch catalogs varied from 75.79 to 93.53 ms. The implementation retains freshness and transaction checks.
+
+Single-line staging took 61.22 and 54.95 ms. Unstaging 5,000 files took 65.30 and 78.41 ms. Against the [previous samples](#phase-8), this does not establish a sustained regression or a fix. Full batch validation and subprocess overhead remain. The registry, account, inspection, diff, mutation, remote and branch benches ran separately.
+
+### History and graph
+
+The generator adds a changing file, skewed timestamps and one extra parent every ten commits using fast-import. The extra parent is an earlier ancestor, so these merges stress edges but do not model a wide independent branch fan-out. The root is counted. Start includes the supervised config check, decoration preparation, tip input and process launch. The first page waits for topological output. Remaining traversal includes decoding and layout in batches of 128, discarding completed batches. Layout alone reruns the first 128 decoded rows. The last two columns measure an absent full-message search and the first path page including setup.
+
+| Commits | Catalog ms | Start ms | First 128 ms | Remaining ms | Layout µs | Miss ms | Path ms |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1,001 | 29.86 | 8.11 | 11.52 | 4.79 | 18.21 | 23.71 | 26.20 |
+| 10,001 | 27.66 | 7.92 | 36.19 | 31.51 | 18.79 | 60.58 | 113.48 |
+| 100,001 | 25.51 | 8.32 | 335.08 | 308.84 | 14.58 | 355.10 | 453.71 |
+| 1,000,001 | 34.99 | 7.34 | 3,756.41 | 3,514.26 | 17.88 | 4,053.07 | 5,650.46 |
+
+At 1,000,001 commits, detail took 7.35 ms, root directory 12.60 ms, prefix lookup 16.87 ms, changed files 14.11 ms, a one-file diff 5.03 ms and eight uncached repeat detail calls 37.37 ms. An earlier run took 3.54 s for the first page. The main concern is Git's initial topology work. No commit-graph index was written by Flux. The maximum RSS reported by macOS time for the whole Cargo invocation was 810,516,480 bytes. This includes fixture generation and child processes and cannot be attributed to the cursor or desktop alone.
+
+### Native checks
+
+A separate default-feature debug app used a temporary HOME and isolated repositories. The large native fixture had 12,000 commits, skewed branch lanes with three-parent commits, detached HEAD, remote-tracking and local refs. A ps sample with 256 rows loaded showed 94,512 KiB RSS. Another large-view sample showed 98,656 KiB. These are point samples. There was no GPU frame timing or measured desktop peak.
+
+Native sessions used targeted keystrokes, temporary in-process GPUI event dispatch and command calls. The temporary driver was removed. Checked both themes, narrow and wide windows, inspector resize, selection, search, scope changes, page boundary, a second merge parent, inline and split diffs, tree preview, tag create/delete, branch creation at an older commit, comparison, tab changes and external ref refresh. On quit with a paused walk the observed Git child exited. A separate uninstrumented launch exercised F3, /, message search and Enter into a read-only diff. Further uninstrumented runs covered a fixture with 701 branch refs, PNG preview, binary metadata, a 12,000-line addition and a rename shown as add/delete. The palette opened history and jumped to a short ID. After moving keyboard focus onto the persistent pane, Escape returned from the image comparison and F3 returned from a binary comparison to Working Changes. Native coverage of hostile objects, very wide graphs, multiple independent roots in one view and other platforms remains outstanding.
