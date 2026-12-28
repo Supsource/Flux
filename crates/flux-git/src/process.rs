@@ -121,13 +121,42 @@ impl Drop for Owner {
     }
 }
 
+// Classify bounded chunks in the drain thread. Never retain or forward diagnostic text.
+fn transport_hint(bytes: &[u8]) -> Option<Error> {
+    let has = |needle: &str| bytes.windows(needle.len()).any(|b| b == needle.as_bytes());
+    if has("REMOTE HOST IDENTIFICATION HAS CHANGED") {
+        Some(Error::SshHostChanged)
+    } else if has("Host key verification failed") {
+        Some(Error::SshUnknown)
+    } else if has("Permission denied (") || has("sign_and_send_pubkey") {
+        Some(Error::SshDenied)
+    } else if has("ssh: not found") || has("cannot run ssh") || has("ssh: command not found") {
+        Some(Error::SshUnavailable)
+    } else if has("Could not resolve hostname") || has("Bad configuration option") {
+        Some(Error::SshConfig)
+    } else if has("Authentication failed")
+        || has("could not read Username")
+        || has("returned error: 403")
+    {
+        Some(Error::TransportDenied)
+    } else if has("Connection timed out") {
+        Some(Error::Timeout)
+    } else {
+        None
+    }
+}
 enum Event {
     Data(Vec<u8>),
-    Diagnostic(usize),
+    Diagnostic(usize, Option<Error>),
     Eof,
     Failed,
 }
-fn drain(mut pipe: impl Read + Send + 'static, out: bool, tx: SyncSender<Event>) -> io::Result<()> {
+fn drain(
+    mut pipe: impl Read + Send + 'static,
+    out: bool,
+    classify: bool,
+    tx: SyncSender<Event>,
+) -> io::Result<()> {
     thread::Builder::new()
         .name("git-pipe".into())
         .spawn(move || {
@@ -139,7 +168,14 @@ fn drain(mut pipe: impl Read + Send + 'static, out: bool, tx: SyncSender<Event>)
                         break;
                     }
                     Ok(n) if out => Event::Data(buf[..n].to_vec()),
-                    Ok(n) => Event::Diagnostic(n),
+                    Ok(n) => Event::Diagnostic(
+                        n,
+                        if classify {
+                            transport_hint(&buf[..n])
+                        } else {
+                            None
+                        },
+                    ),
                     Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
                     Err(_) => {
                         let _ = tx.send(Event::Failed);
@@ -158,6 +194,7 @@ pub(crate) struct Running {
     rx: Receiver<Event>,
     out: Vec<u8>,
     diagnostics: usize,
+    hint: Option<Error>,
     closed: u8,
     policy: Policy,
     started: Instant,
@@ -180,11 +217,13 @@ impl Running {
         drain(
             owner.leader().stdout.take().ok_or(Error::Internal)?,
             true,
+            false,
             tx.clone(),
         )?;
         drain(
             owner.leader().stderr.take().ok_or(Error::Internal)?,
             false,
+            matches!(policy, Policy::Clone),
             tx,
         )?;
         Ok(Self {
@@ -192,6 +231,7 @@ impl Running {
             rx,
             out: vec![],
             diagnostics: 0,
+            hint: None,
             closed: 0,
             policy,
             started,
@@ -212,7 +252,7 @@ impl Running {
                 return if status.success() {
                     Ok(true)
                 } else {
-                    Err(Error::Command(status.code()))
+                    Err(self.hint.unwrap_or(Error::Command(status.code())))
                 };
             }
             thread::sleep(Duration::from_millis(1));
@@ -225,7 +265,10 @@ impl Running {
                 }
                 self.out.extend(data);
             }
-            Ok(Event::Diagnostic(n)) => {
+            Ok(Event::Diagnostic(n, hint)) => {
+                if matches!(self.policy, Policy::Clone) && self.hint.is_none() {
+                    self.hint = hint;
+                }
                 self.diagnostics += n;
                 if self.diagnostics > 8 * 1024 * 1024 {
                     return Err(Error::OutputLimit);
@@ -237,8 +280,16 @@ impl Running {
         }
         Ok(false)
     }
-    pub(crate) fn finish(mut self) -> Result<Vec<u8>> {
-        while !self.poll()? {}
+    pub(crate) fn leader_id(&mut self) -> u32 {
+        self.owner.leader().id()
+    }
+    pub(crate) fn finish(self) -> Result<Vec<u8>> {
+        self.finish_with(|| {})
+    }
+    pub(crate) fn finish_with(mut self, mut tick: impl FnMut()) -> Result<Vec<u8>> {
+        while !self.poll()? {
+            tick()
+        }
         Ok(self.out)
     }
     // Fixed-size messages only. Bulk input is rewound anonymous storage.
