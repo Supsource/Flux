@@ -23,3 +23,7 @@ Amend HEAD preloads the previous message into a blank draft. Existing text is ke
 Undo commit is session-only for an ordinary Flux branch commit with a parent. It requires the same repository, branch, tip, index fingerprint, expected single parent and no known remote-tracking containment. Confirmation moves the branch back with a guarded reference transaction. The index and disk remain unchanged. Initial commits, detached commits and amendments issue no undo ticket. Use the reflog to investigate uncertain outcomes before attempting any manual repair.
 
 [Composer](screenshots/staging-composer.png) · [Identity](screenshots/staging-identity.png) · [Success](screenshots/staging-success.png) · [Amend](screenshots/staging-amend.png)
+
+## Switching and merging
+
+Branch edits close the composer and retain the worktree draft. Recheck the active branch and draft before submitting. A [clean merge](merging.md) uses a separate editable message, existing identity policy and two verified parents. It cannot consume an ordinary draft or staged changes. Merge commits are outside limited commit undo.
