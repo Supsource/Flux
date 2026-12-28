@@ -121,6 +121,7 @@ impl Shell {
         {
             self.sync.deactivate(cx);
             self.branches.invalidate();
+            self.history.leave(cx);
         }
         if self.lib.opening {
             self.lib.queue.clear();
@@ -150,6 +151,7 @@ impl Shell {
         {
             self.sync.deactivate(cx);
             self.branches.invalidate();
+            self.history.park(cx);
         }
         if let Some(id) = self.lib.data.active
             && !self.lib.opening
@@ -394,7 +396,12 @@ impl Shell {
             "Refresh repository",
             cx.listener(|s, _, _, cx| s.refresh(Refresh::Full, cx)),
         );
-        let mut pane = column().flex_1().min_w_0().gap_0();
+        // Keep the navigation focus in the dispatch tree when the timeline gives way to a diff.
+        let mut pane = column()
+            .track_focus(&self.history.focus)
+            .flex_1()
+            .min_w_0()
+            .gap_0();
         if let Some(error) = state.error {
             return pane
                 .items_center()
@@ -542,6 +549,19 @@ impl Shell {
                             )
                         },
                     )
+                    .child(
+                        action(
+                            t,
+                            "history",
+                            cx.listener(|s, _, w, cx| s.toggle_history(w, cx)),
+                        )
+                        .child(Icon::History.draw(t.accent))
+                        .child(if self.history.active {
+                            "Changes"
+                        } else {
+                            "History"
+                        }),
+                    )
                     .child(self.sync_button(t, cx))
                     .child(refresh)
                     .child(close),
@@ -554,15 +574,19 @@ impl Shell {
                 )
             })
             .child(divider(t));
+        if self.history.active && !self.review.comparing() {
+            return pane.child(self.history_view(t, cx));
+        }
+        if self.review.comparing() {
+            return pane.child(self.comparison_view(t, cx));
+        }
         let Some(status) = &snap.status else {
             return pane.child(centered(t, "Bare repository", "There is no working tree."));
         };
         if self.lib.opening {
             return pane.child("Rechecking…");
         }
-        if self.review.comparing() {
-            return pane.child(self.comparison_view(t, cx));
-        }
+
         pane.child(self.write_bar(t, status, cx))
             .child(divider(t))
             .child(self.changes_view(t, status, cx))
