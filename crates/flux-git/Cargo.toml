@@ -37,3 +37,6 @@ harness = false
 [[bench]]
 name = "mutations"
 harness = false
+
+[target.'cfg(windows)'.dependencies]
+command-group.workspace = true
