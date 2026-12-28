@@ -57,3 +57,7 @@ The workflow draws on [GitHub Desktop](https://docs.github.com/en/desktop/adding
 ## Remotes
 
 F4 or Settings → Repository remotes opens [remote configuration and transfers](remote-operations.md). Select a destination for each operation. Distinct tabs can transfer concurrently subject to the shared writer lease and a three-job desktop cap. Progress belongs to the originating repository. Switching tabs keeps the job alive. Cancel on the original tab. Closing a busy repository is refused until completion. Return to the tab to see refreshed state. Session restoration never initiates a network request.
+
+## Branch state
+
+[Branch organization](branches.md) uses branches-v1 files keyed by the common Git directory. Favorites, recent names and grouping follow shared refs. A remembered previous HEAD is offered only in its original worktree. Drafts remain worktree-local. Changing repositories cancels obsolete branch reviews. Reopening a tab revalidates its refs. A [pending publication](remote-operations.md#persistent-verification) remains relevant across linked tabs and restarts.
