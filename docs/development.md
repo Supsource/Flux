@@ -129,3 +129,7 @@ For native QA, use an isolated profile, one fresh bare repository and two dispos
 Run `cargo test -p flux-git --test branches`, `cargo test -p flux branch`, `cargo test -p flux-core restart_and_rename` and `cargo bench -p flux-git --bench branches`. The engine suite uses disposable refs. The app tests exercise picker keys, comparison action restrictions and interrupted push verification across independent requests.
 
 For native QA use an isolated profile and temporary repositories. Create linear, diverged and conflicting tips plus a linked checkout. Exercise F2 and Shift+F2, resize in both themes, check favorite restoration and confirm that shortcuts cannot stage from a comparison. Compare the preview against Git merge-tree, then inspect status, tree and ordered parents. Verify stale source and dirty checkout rejection. Use a disposable bare remote for interruption tests. Never push the project or use real account data for QA.
+
+## [Commit history](history.md)
+
+Run `cargo test -p flux-git --test history`, `cargo test -p flux-git octopus` and `cargo test -p flux history_selection`. Use the default desktop for UI tests. The all-features gallery omits production history. Run `cargo bench -p flux-git --bench history` for generated repositories. Set FLUX_MILLION=1 to add the million-change run. Use disposable profiles and fixtures for all writes. Check F3, /, arrows, Enter, parent changes, inspector dragging, paging, tab switches and quit during an open walk in both themes.
