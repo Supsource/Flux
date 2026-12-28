@@ -75,3 +75,7 @@ Use the compact action row above Changes. Reserve its space for the current conf
 ## Branch controls
 
 Use a searchable virtual list for choosing references. Pair identity and text status with the branch glyph. Keep the highlighted row separate from the current marker. Emphasize destructive confirmation only in its review. Branch comparisons use the shared code viewer and an explicit read-only label. Check [native branch captures](branches.md#native-macos-captures) in both themes.
+
+## [Commit history](history.md)
+
+The timeline uses a uniform list, theme graph colors, hollow merge nodes and textual decorations. The compact layout drops author and date columns before sacrificing subject space. Keep the inspector independently scrollable and the footer reachable. Compare [dark](screenshots/history-dark.png), [light](screenshots/history-light.png) and [page boundary](screenshots/history-large.png) captures.
