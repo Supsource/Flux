@@ -2,7 +2,7 @@
 
 Flux is an open-source native Git desktop client in early development. The goal is a fast, local-first alternative to GitHub Desktop for macOS, Windows and Linux.
 
-![Flux workspace](docs/screenshots/diff-split.png)
+![Flux workspace](docs/screenshots/staging-hunks.png)
 
 [Working changes](docs/working-changes.md) · [Diff engine](docs/diff-engine.md) · [Repository management and shortcuts](docs/repository-management.md) · [Dark appearance](docs/screenshots/workspace-tabs.png) · [Design system](docs/design-system.md)
 
@@ -19,9 +19,11 @@ Choose Open repository or pass a path with `cargo run -p flux -- "/path/to/repos
 
 Use Cmd on macOS or Ctrl on Windows and Linux with O to open, N to create, Shift+C to clone, P to switch, R to refresh or Shift+W to close. Right-click a sidebar entry to organize it. Use the command palette (Cmd/Ctrl+Shift+P) to toggle session restoration.
 
-Review staged, unstaged or combined changes in inline and split views. Search unfolded lines with Cmd/Ctrl+F, navigate hunks with F7 and files with F8. Diff options include context, wrap, whitespace, syntax, source copying and opening a working file externally. Review is read-only. Staging, discard, commit and conflict resolution remain future work.
+Review staged, unstaged or combined changes in inline and split views. Search unfolded lines with Cmd/Ctrl+F, navigate hunks with F7 and files with F8. Diff options include context, wrap, whitespace, syntax, source copying and opening a working file externally. Use F6 to stage, Shift+F6 to unstage, F5 for a hunk, Shift+F5 for marked lines and F9 to compose a commit. Review the proposed operation before confirming. Conflict resolution remains external.
 
-Install a maintained Git 2.30+ on PATH for cloning and the test suite. Inspection and local creation work without the Git executable. Never embed credentials in a clone URL.
+[Staging and restoration](docs/staging.md) · [Commits and identity](docs/commits.md) · [Write safety and recovery limits](docs/repository-mutations.md)
+
+Install a maintained Git 2.39+ on PATH for local writes and the test suite. Cloning requires at least 2.30. Inspection and local creation work without the Git executable. Never embed credentials in a clone URL.
 
 Developers can run the isolated component gallery with `cargo run -p flux --features gallery` using the same workspace.
 
