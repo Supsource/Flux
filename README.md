@@ -2,8 +2,6 @@
 
 Flux is an open-source native Git desktop client in early development. The goal is a fast, local-first alternative to GitHub Desktop for macOS, Windows and Linux.
 
-**Phase 1** provides a resizable desktop window, an empty repository sidebar and a persistent sidebar preference. Flux cannot open or change repositories yet. No sign-in, network service or telemetry is required.
-
 ## Run from source
 
 Install [rustup](https://rustup.rs/) and the [native build prerequisites](docs/development.md). From the repository root, run
