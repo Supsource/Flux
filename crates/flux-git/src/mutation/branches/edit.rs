@@ -129,8 +129,14 @@ impl Catalog {
         }
         Ok(())
     }
-    fn transaction(&self, b: &Backend, operation: &str, reference: &str) -> Result<()> {
-        let mut cmd = b.cmd(&["update-ref", "--no-deref", "--stdin", "-m", "Flux branch"]);
+    pub(super) fn transaction(&self, b: &Backend, operation: &str, reference: &str) -> Result<()> {
+        let mut cmd = b.cmd(&[
+            "update-ref",
+            "--no-deref",
+            "--stdin",
+            "-m",
+            "Flux reference",
+        ]);
         cmd.stdin(Stdio::piped());
         let mut child = Running::start(&mut cmd, Policy::Reference, &b.cancel)?;
         child
