@@ -162,7 +162,7 @@ impl Input {
                 }
                 self.replace_text_in_range(None, "", w, cx)
             }
-            "enter" if multi => self.replace_text_in_range(None, "\n", w, cx),
+            "enter" if multi && !cmd => self.replace_text_in_range(None, "\n", w, cx),
             "up" | "down" if multi => {
                 let p = self.locate(c) + point(px(0.), if k == "up" { -LINE } else { LINE });
                 self.move_to(self.hit(p), m.shift, w, cx);
