@@ -4,7 +4,7 @@ Use Unstaged, New and Staged above Changes to filter. A mixed file belongs to tw
 
 ## Files
 
-Click a path, modifier-click to toggle more paths (Cmd or Ctrl), or use the file context menu. Shift-click toggles membership. In Tree, Cmd/Ctrl-click a directory to mark matching descendants in the current filtered list. Checkmarks identify marked paths. F6 stages the selection and Shift+F6 unstages it. Stage all and Unstage all use the repository status across filters. New files are eligible, ignored files are excluded. Review the count and path sample, then Confirm (F12) or Escape. Inspect the full selection before confirming large batches.
+Click a path, modifier-click to toggle more paths (Cmd or Ctrl), or use the file context menu. Shift-click toggles membership. In Tree, Cmd/Ctrl-click a directory to mark matching descendants in the current filtered list. Checkmarks identify marked paths. F6 stages the selection and Shift+F6 unstages it. Stage all and Unstage all use the repository status across filters. New files are eligible, ignored files are excluded. Review the count and path sample, then Confirm (F12 only when Confirm has keyboard focus) or Escape. Inspect the full selection before confirming large batches.
 
 Staging takes the whole current file, including edits beyond any earlier staged version. Unstaging restores the HEAD entry to the index or removes the entry on an unborn branch. Disk bytes stay in place. A staged rename includes both names when unstaged. For an unstaged move select both deletion and addition. Git infers renames. Regular binary content, deletions, executable modes and symbolic link targets can be staged within the reader budgets (4 MiB per source, 64 MiB retained batch). Submodules and unsupported conversions can block a batch.
 
@@ -14,7 +14,7 @@ Choose Unstaged to stage or Staged to unstage. Turn off Ignore spaces. Use the h
 
 The engine recomputes both sides and splices source lines in aligned order. Unselected edits retain their index version. There is no fuzzy patch application. Context, wrapped fragments and display row numbers are never patch offsets. Ambiguous missing final newlines, Combined, whitespace filtering, non-text bodies, LFS pointers, changed paths or modes and normalized inputs are excluded. No automatic whole-file fallback occurs.
 
-An explicit text or EOL rule can normalize CRLF on whole-file staging. Automatic text detection, active autocrlf, external filters, ident and working-tree encoding are outside the supported conversion subset. Use standard Git for these repositories. After a stale selection or lock warning refresh and review again. Never delete another writer's lock.
+Explicit text or EOL rules can normalize CRLF on whole-file staging even with autocrlf true or input. Explicit -text keeps bytes intact. Automatic text detection, active autocrlf without explicit rules, external filters, ident and working-tree encoding remain outside the [supported subset](compatibility.md). Configured index hooks block publication. Use standard Git for these repositories. After a stale selection or lock warning refresh and review again. Never delete another writer's lock.
 
 ## Restore
 
