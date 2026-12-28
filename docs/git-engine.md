@@ -2,7 +2,7 @@
 
 ## Explicit provisioning
 
-Only `provision::Request::run` accepts creation and cloning operations. Gitoxide creates local repositories and validates both workflows. The typed clone operation uses the installed Git executable discovered by the CLI adapter, direct arguments, isolated configuration, restricted protocols, a private working directory and a cancellable child. See [repository management](repository-management.md) for destination checks, authentication, partial output and recovery. The remaining API is read-only.
+The provision request exposes run for ordinary creation and clone, plus run_with for a single-use account credential. Both share destination checks, the write lease and process supervisor. The engine rechecks the exact destination before accepting the [credential](credentials.md). Gitoxide creates local repositories and validates both workflows. The typed clone operation uses the installed Git executable discovered by the CLI adapter, direct arguments, isolated configuration, restricted protocols, a private working directory and a cancellable child. See [repository management](repository-management.md) for destination checks, authentication, partial output and recovery. Local mutations use a separate typed API.
 
 ## API and backend choices
 
