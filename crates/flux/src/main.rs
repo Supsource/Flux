@@ -256,6 +256,16 @@ fn main() {
         .with_writer(std::io::stderr)
         .init();
     info!(version = env!("CARGO_PKG_VERSION"), "starting Flux");
+    #[cfg(not(feature = "gallery"))]
+    let _profile = match Storage::discover().and_then(|s| s.lock_profile()) {
+        Ok(lock) => lock,
+        Err(_) => {
+            error!(
+                "Flux profile unavailable. Close any other Flux window or check local data permissions."
+            );
+            return;
+        }
+    };
     gpui_platform::application()
         .with_assets(flux_ui::Icons)
         .run(start);
