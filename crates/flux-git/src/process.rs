@@ -19,6 +19,7 @@ pub(crate) enum Policy {
     Commit,
     Reference,
     Clone,
+    Transfer,
 }
 impl Policy {
     fn deadline(self) -> Duration {
@@ -27,13 +28,14 @@ impl Policy {
             Self::Index => 120,
             Self::Commit => 180,
             Self::Reference => 30,
-            Self::Clone => 3600,
+            Self::Clone | Self::Transfer => 3600,
         })
     }
     fn limit(self) -> usize {
         match self {
             Self::Probe(_) | Self::Reference => 4096,
             Self::Clone => 64 * 1024,
+            Self::Transfer => 8 * 1024 * 1024,
             Self::Commit => 8 * 1024 * 1024,
             Self::Index => 64 * 1024 * 1024,
         }
@@ -223,7 +225,7 @@ impl Running {
         drain(
             owner.leader().stderr.take().ok_or(Error::Internal)?,
             false,
-            matches!(policy, Policy::Clone),
+            matches!(policy, Policy::Clone | Policy::Transfer),
             tx,
         )?;
         Ok(Self {
@@ -238,6 +240,16 @@ impl Running {
             cancel: c.clone(),
             status: None,
         })
+    }
+    pub(crate) fn transfer(mut self, mut tick: impl FnMut()) -> (Result<()>, Vec<u8>) {
+        let status = loop {
+            match self.poll() {
+                Ok(false) => tick(),
+                Ok(true) => break Ok(()),
+                Err(e) => break Err(e),
+            }
+        };
+        (status, self.out)
     }
     fn poll(&mut self) -> Result<bool> {
         self.cancel.check()?;
@@ -266,7 +278,7 @@ impl Running {
                 self.out.extend(data);
             }
             Ok(Event::Diagnostic(n, hint)) => {
-                if matches!(self.policy, Policy::Clone) && self.hint.is_none() {
+                if matches!(self.policy, Policy::Clone | Policy::Transfer) && self.hint.is_none() {
                     self.hint = hint;
                 }
                 self.diagnostics += n;
