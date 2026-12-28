@@ -5,6 +5,8 @@ mod branches;
 mod commands;
 #[cfg(feature = "gallery")]
 mod gallery;
+#[cfg(not(feature = "gallery"))]
+mod history;
 mod library;
 mod repository;
 #[cfg(not(feature = "gallery"))]
@@ -31,6 +33,7 @@ actions!(
         OpenRepo,
         RefreshRepo,
         ManageBranches,
+        ToggleHistory,
         CreateAction,
         CloneRepoAction,
         SwitchAction,
@@ -217,6 +220,7 @@ fn start(cx: &mut App) {
                 MenuItem::action("Previous tab", PreviousAction),
                 MenuItem::action("Reopen closed tab", ReopenAction),
                 MenuItem::action("Manage branches…", ManageBranches),
+                MenuItem::action("Toggle commit history", ToggleHistory),
                 MenuItem::action("Refresh Repository", RefreshRepo),
                 MenuItem::action("Close Repository", CloseRepo),
             ]),
