@@ -75,3 +75,11 @@ Test only in isolated disposable repositories and profiles. Compare index entrie
 - Preserve shared writer exclusion, process supervision, transport isolation and bounded output. Never execute arbitrary helpers or bypass required hooks, host checks, branch protection or provider permissions. Never log remote URLs, server output or credentials.
 - Keep fetch, integration, publication and tracking distinct. Preserve staged, working, ignored and untracked files. Never automatically merge, stash, rebase, force, prune or retry uncertain operations. A lease must include the single reviewed branch and exact immutable old ID. Verify the remote after uncertainty.
 - Test with isolated bare remotes and competing clones. Verify real refs, checkout bytes, stale leases, partial outcomes, per-tab routing and both themes. Never use personal remotes for write tests. Repeat the remote benchmark after changes.
+
+## Branches, comparisons and merges
+
+Read docs/branches.md, docs/branch-comparison.md and docs/merging.md. Keep branch work in flux_git::branches. Pass explicit full ref identities and reviewed object IDs. Never pass user revision syntax. Revalidate current and source refs, repository, worktree occupancy, operation state, index, hooks, signing and conversion policy before publication. Share leases, checkout checks and supported Git transaction semantics. Preserve unrelated staged, working, ignored and untracked data. No forced checkout, automatic stash, implicit network or automatic rollback.
+
+Keep direct and merge-base semantics distinct. Invalidate stale comparisons. Keep comparison mode read-only throughout render, shortcuts and command handlers. Recompute merge plans, verify the exact tree and parent order and block conflict-producing or ambiguous execution. Preserve the profile verification requirement before remote publication, including across restart and linked worktrees.
+
+Use the existing design system. Run expensive work on cancellable workers, guard results by generation and keep worktree drafts local. Test using isolated profiles, linked worktrees and disposable refs. Compare actual trees, bytes and history with Git. Exercise both themes and narrow layouts. Run the branch bench and document unsupported cases and unverified platforms.
