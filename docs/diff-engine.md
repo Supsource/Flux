@@ -64,3 +64,7 @@ Each loaded side records a digest where available. [Partial staging](staging.md)
 ## Commit endpoints
 
 [Branch comparison](branch-comparison.md) loads immutable blob pairs with Endpoint::Commit. The branch worker owns endpoint selection and mode metadata. Both paths feed the existing bounded compute, image and syntax layers. No worktree or index bytes supply a commit endpoint.
+
+## [Commit history](history.md)
+
+History supplies FileComparison through the same virtualized viewer. Raw tree comparisons use NUL-delimited paths, full IDs and modes. Rename detection, external diffs and text conversion are disabled. A tree preview compares an empty side with one stored blob. Existing byte, binary, image and gitlink limits apply. [Example split view](screenshots/history-diff.png).
