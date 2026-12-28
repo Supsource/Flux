@@ -9,6 +9,7 @@ mod partial;
 pub use partial::{Lines, Partial};
 mod backend;
 mod index;
+pub mod remote;
 use crate::{Cancel, Error, Location, Repository, Snapshot};
 use backend::Backend;
 pub use index::{Direction, Files};
