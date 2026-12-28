@@ -2,7 +2,11 @@
 
 Flux is an open-source native Git desktop client in early development. The goal is a fast, local-first alternative to GitHub Desktop for macOS, Windows and Linux.
 
-![Flux workspace](docs/screenshots/staging-hunks.png)
+![Flux history](docs/screenshots/history-dark.png)
+
+Press **F3** in a repository to explore [commit history](docs/history.md), search with **/** and open a read-only diff with **Enter**. Inspect merge parents, browse historical files and manage [local tags](docs/tags.md). This subset uses Git 2.39+ and SHA-1 repositories.
+
+[Light theme](docs/screenshots/history-light.png) · [Commit graph](docs/commit-graph.md) · [Branch management](docs/branches.md) · [History measurements](docs/benchmarks.md#phase-9)
 
 [Working changes](docs/working-changes.md) · [Diff engine](docs/diff-engine.md) · [Repository management and shortcuts](docs/repository-management.md) · [Dark appearance](docs/screenshots/workspace-tabs.png) · [Design system](docs/design-system.md)
 
