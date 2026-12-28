@@ -2,6 +2,10 @@
 
 Flux is an open-source native Git desktop client in early development. The goal is a fast, local-first alternative to GitHub Desktop for macOS, Windows and Linux.
 
+![Flux workspace](docs/screenshots/workspace-restore.png)
+
+[Repository management and shortcuts](docs/repository-management.md) · [Dark appearance](docs/screenshots/workspace-tabs.png) · [Design system](docs/design-system.md)
+
 ## Run from source
 
 Install [rustup](https://rustup.rs/) and the [native build prerequisites](docs/development.md). From the repository root, run
@@ -11,9 +15,11 @@ cargo build --workspace --locked
 cargo run -p flux
 ```
 
-Choose Open repository or pass a path with `cargo run -p flux -- "/path/to/repository"`. Nested paths work. The repository is forgotten on close. See [engine limitations](docs/git-engine.md) for ownership, filters and status differences.
+Choose Open repository or pass a path with `cargo run -p flux -- "/path/to/repository"`. Nested paths work. Pass multiple paths to open multiple tabs. Closing a tab keeps its library entry. Removing the entry leaves files on disk. See [engine limitations](docs/git-engine.md) for ownership, filters and status differences.
 
-Repository shortcuts: open (Cmd+O / Ctrl+O), refresh (Cmd+R / Ctrl+R), close (Cmd+Shift+W / Ctrl+Shift+W). Closing the last window exits.
+Use Cmd on macOS or Ctrl on Windows and Linux with O to open, N to create, Shift+C to clone, P to switch, R to refresh or Shift+W to close. Right-click a sidebar entry to organize it. Use the command palette (Cmd/Ctrl+Shift+P) to toggle session restoration.
+
+Install a maintained Git 2.30+ on PATH for cloning and the test suite. Inspection and local creation work without the Git executable. Never embed credentials in a clone URL.
 
 Developers can run the isolated component gallery with `cargo run -p flux --features gallery` using the same workspace.
 
