@@ -3,7 +3,7 @@ use crate::shell::Shell;
 use flux_core::registry::Id;
 use flux_git::{Cancel, Error, Monitor, Options, Refresh, Repository, Snapshot};
 #[cfg(not(feature = "gallery"))]
-use flux_git::{Change, Head, Kind};
+use flux_git::{Head, Kind};
 #[cfg(not(feature = "gallery"))]
 use flux_ui::*;
 use gpui::{prelude::*, *};
@@ -18,7 +18,7 @@ pub(crate) struct Workspace {
     generation: u64,
     running: Option<Cancel>,
     pending: Option<Refresh>,
-    current: Option<Loaded>,
+    pub(crate) current: Option<Loaded>,
     parked: VecDeque<(Id, Loaded)>,
     monitor: Option<Monitor>,
     polling: Option<Task<()>>,
@@ -116,14 +116,20 @@ impl Shell {
             self.lib.queue.clear();
             self.lib.opening = false;
             self.lib.relocate = None;
+            #[cfg(not(feature = "gallery"))]
+            self.review.suspend(cx);
             self.repo.stop(cx);
             self.resume(cx);
             return;
         }
+        #[cfg(not(feature = "gallery"))]
+        self.review.suspend(cx);
         self.repo.stop(cx);
         if let Some(id) = self.lib.data.active {
             self.lib.closed = Some(id);
             self.lib.data.close(id);
+            #[cfg(not(feature = "gallery"))]
+            self.review.forget(id);
             self.persist(cx);
         }
         self.resume(cx);
@@ -137,6 +143,8 @@ impl Shell {
             self.repo.park(id, cx);
         }
         self.lib.opening = true;
+        #[cfg(not(feature = "gallery"))]
+        self.review.suspend(cx);
         self.repo.stop(cx);
         if let Some(i) = self
             .repo
@@ -175,6 +183,11 @@ impl Shell {
             .map(|e| e.identity.clone());
         tracing::debug!(generation, ?scope, "starting inspection");
         state.error = None;
+        let options = Options {
+            #[cfg(not(feature = "gallery"))]
+            ignored: self.review.ignored,
+            ..Default::default()
+        };
         let task = cx.background_spawn(async move {
             let repo = match &prior {
                 Some((repo, _)) if scope == Refresh::Files => repo.clone(),
@@ -198,9 +211,9 @@ impl Shell {
             cancel.check()?;
             let snapshot = match prior {
                 Some((_, last)) if scope == Refresh::Files => {
-                    repo.refresh_files(&last, generation, Options::default(), &cancel)?
+                    repo.refresh_files(&last, generation, options, &cancel)?
                 }
-                _ => repo.snapshot(generation, Options::default(), &cancel)?,
+                _ => repo.snapshot(generation, options, &cancel)?,
             };
             cancel.check()?;
             Ok::<_, Error>(Inspection {
@@ -328,7 +341,16 @@ impl Shell {
             self.open_repository(path, cx);
             return;
         }
-        if let Some(scope) = state.pending.take() {
+        let pending = state.pending.take();
+        #[cfg(not(feature = "gallery"))]
+        if state.accepts(generation) {
+            if state.error.is_none() {
+                self.sync_review(cx)
+            } else {
+                self.review.suspend(cx)
+            }
+        }
+        if let Some(scope) = pending {
             self.refresh(scope, cx)
         }
         cx.notify();
@@ -433,28 +455,10 @@ impl Shell {
         pane = pane
             .child(
                 row()
-                    .h(BAR)
+                    .h(ROW)
+                    .px(MD)
                     .flex_none()
-                    .px(LG)
-                    .child(
-                        div()
-                            .flex_1()
-                            .truncate()
-                            .typeface(Type::Heading)
-                            .child(title),
-                    )
-                    .when(state.running.is_some(), |e| {
-                        e.child(spinner(t.muted, "refresh", cx.reduce_motion()))
-                    })
-                    .when(self.lib.opening, |el| el.child("Rechecking…"))
-                    .child(refresh)
-                    .child(close),
-            )
-            .child(
-                row()
-                    .px(LG)
-                    .pb(MD)
-                    .flex_wrap()
+                    .child(div().truncate().typeface(Type::Label).child(title))
                     .child(Icon::Branch.draw(t.accent))
                     .child(div().truncate().text_color(t.accent).child(head))
                     .when(snap.location.kind != Kind::WorkingTree, |el| {
@@ -462,34 +466,29 @@ impl Shell {
                     })
                     .when_some(meta.operation, |el, op| {
                         el.child(badge(t, format!("{op:?} in progress")))
-                    }),
-            )
-            .child(
-                row()
-                    .px(LG)
-                    .pb(LG)
-                    .text_color(t.muted)
-                    .child(Icon::Commit.draw(t.muted))
-                    .when_else(
-                        meta.head.commit().is_some(),
-                        |el| {
-                            let Some(commit) = meta.head.commit() else {
-                                return el;
-                            };
-                            el.child(
-                                div()
-                                    .typeface(Type::Key)
-                                    .child(commit.id.0.chars().take(10).collect::<String>()),
-                            )
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .truncate()
-                                    .child(display(&String::from_utf8_lossy(&commit.summary))),
-                            )
-                        },
-                        |el| el.child("No commits yet"),
-                    ),
+                    })
+                    .child(
+                        div()
+                            .flex_1()
+                            .truncate()
+                            .text_color(t.muted)
+                            .typeface(Type::Meta)
+                            .child(meta.head.commit().map_or_else(
+                                || "No commits yet".into(),
+                                |v| {
+                                    format!(
+                                        "{:.8}  {}",
+                                        v.id.0,
+                                        display(&String::from_utf8_lossy(&v.summary))
+                                    )
+                                },
+                            )),
+                    )
+                    .when(state.running.is_some(), |e| {
+                        e.child(spinner(t.muted, "refresh", cx.reduce_motion()))
+                    })
+                    .child(refresh)
+                    .child(close),
             )
             .when(state.watch_failed, |el| {
                 el.child(
@@ -502,68 +501,10 @@ impl Shell {
         let Some(status) = &snap.status else {
             return pane.child(centered(t, "Bare repository", "There is no working tree."));
         };
-        let sum = status.summary;
-        if sum.clean() {
-            return pane.child(centered(
-                t,
-                "Working tree clean",
-                "No staged or unstaged changes.",
-            ));
+        if self.lib.opening {
+            return pane.child("Rechecking…");
         }
-        let count = status.files.as_ref().map_or(0, Vec::len);
-        pane.child(
-            row()
-                .flex_wrap()
-                .px(LG)
-                .py(MD)
-                .typeface(Type::Meta)
-                .text_color(t.subtle)
-                .child(format!("{} staged", sum.staged))
-                .child(format!("{} unstaged", sum.unstaged))
-                .child(format!("{} untracked", sum.untracked))
-                .when(sum.conflicts > 0, |el| {
-                    el.child(format!("{} conflicts", sum.conflicts))
-                }),
-        )
-        .child(
-            row()
-                .bg(t.panel)
-                .h(CONTROL)
-                .px(LG)
-                .typeface(Type::Label)
-                .text_color(t.muted)
-                .child("Path")
-                .child(spacer())
-                .child(div().w(SWATCH).child("Index"))
-                .child(div().w(SWATCH).child("Worktree")),
-        )
-        .child(
-            uniform_list(("changes", self.repo.session), count, move |range, _, _| {
-                let Some(files) = snap.status.as_ref().and_then(|s| s.files.as_ref()) else {
-                    return Vec::new();
-                };
-                files[range]
-                    .iter()
-                    .map(|file| {
-                        let mut name = display(&file.path.to_string_lossy());
-                        if let Some(old) = &file.original {
-                            name = format!("{} → {name}", display(&old.to_string_lossy()))
-                        }
-                        row()
-                            .w_full()
-                            .px(LG)
-                            .h(ROW)
-                            .border_b_1()
-                            .border_color(t.divider)
-                            .child(div().flex_1().truncate().child(name))
-                            .child(change(t, file.index))
-                            .child(change(t, file.worktree))
-                    })
-                    .collect()
-            })
-            .flex_1()
-            .min_h_0(),
-        )
+        pane.child(self.changes_view(t, status, cx))
     }
 }
 #[cfg(not(feature = "gallery"))]
@@ -577,7 +518,7 @@ fn centered(t: Theme, title: &'static str, description: &'static str) -> Div {
         .child(empty(t, title, description))
 }
 #[cfg(not(feature = "gallery"))]
-fn display(text: &str) -> String {
+pub(crate) fn display(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for c in text.chars() {
         if c.is_control() || matches!(c,'\u{202a}'..='\u{202e}'|'\u{2066}'..='\u{2069}') {
@@ -588,27 +529,6 @@ fn display(text: &str) -> String {
     }
     out
 }
-#[cfg(not(feature = "gallery"))]
-fn change(t: Theme, c: Change) -> Div {
-    let (color, label) = match c {
-        Change::Clean => (t.muted, "—"),
-        Change::Added => (t.git.added, "Added"),
-        Change::Deleted => (t.git.deleted, "Deleted"),
-        Change::Modified => (t.git.modified, "Modified"),
-        Change::Type => (t.git.modified, "Type change"),
-        Change::Conflict => (t.git.conflicted, "Conflict"),
-        Change::Renamed => (t.git.renamed, "Renamed"),
-        Change::Copied => (t.git.copied, "Copied"),
-        Change::Untracked => (t.git.untracked, "Untracked"),
-        Change::Ignored => (t.git.ignored, "Ignored"),
-    };
-    div()
-        .w(SWATCH)
-        .typeface(Type::Meta)
-        .text_color(color)
-        .child(label)
-}
-
 #[cfg(test)]
 #[path = "../../flux-git/tests/support/mod.rs"]
 pub(crate) mod support;
