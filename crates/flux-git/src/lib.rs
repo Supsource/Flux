@@ -1,5 +1,6 @@
 //! Synchronous Git operations. Run from a worker.
 pub mod cli;
+pub mod diff;
 mod model;
 pub mod provision;
 mod repository;
@@ -18,9 +19,10 @@ use std::{
 };
 
 #[derive(Clone, Default)]
-pub struct Cancel(Arc<AtomicBool>);
+pub struct Cancel(Arc<AtomicBool>, Arc<std::sync::atomic::AtomicUsize>);
 impl Cancel {
     pub fn cancel(&self) {
+        self.1.store(1, Ordering::Release);
         self.0.store(true, Ordering::Release)
     }
     pub fn check(&self) -> Result<()> {

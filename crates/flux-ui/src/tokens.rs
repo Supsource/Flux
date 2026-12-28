@@ -1,3 +1,7 @@
+pub const CHANGE_WIDTH: f32 = 212.;
+pub const REVIEW_MIN: f32 = 330.;
+pub const SPLIT_MIN: f32 = 500.;
+pub const GUTTER: f32 = 48.;
 use gpui::{FontWeight, Hsla, Pixels, Styled, px, rgb, rgba};
 
 pub const HAIR: Pixels = px(1.);

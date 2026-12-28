@@ -3,6 +3,8 @@ use flux_ui::Icon;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Command {
+    #[cfg(not(feature = "gallery"))]
+    Review(crate::review::Action),
     Create,
     CloneRepo,
     Path,
@@ -40,6 +42,195 @@ pub const THEMES: [(Appearance, Icon); 3] = [
     (Appearance::Dark, Icon::Dark),
 ];
 pub const COMMANDS: &[Entry] = &[
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Review(crate::review::Action::Files),
+        name: "Focus changed files",
+        icon: Icon::File,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Review(crate::review::Action::Viewer),
+        name: "Focus diff viewer",
+        icon: Icon::File,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Review(crate::review::Action::Next),
+        name: "Next changed file",
+        icon: Icon::File,
+        hint: "F8",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Review(crate::review::Action::Prev),
+        name: "Previous changed file",
+        icon: Icon::File,
+        hint: "Shift F8",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Review(crate::review::Action::Forward),
+        name: "Next hunk",
+        icon: Icon::File,
+        hint: "F7",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Review(crate::review::Action::Back),
+        name: "Previous hunk",
+        icon: Icon::File,
+        hint: "Shift F7",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Review(crate::review::Action::Mode),
+        name: "Toggle side-by-side diff",
+        icon: Icon::File,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Review(crate::review::Action::Filter),
+        name: "Search changed files",
+        icon: Icon::File,
+        hint: if MAC { "⇧⌘F" } else { "Ctrl+Shift+F" },
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Review(crate::review::Action::Find),
+        name: "Search current diff",
+        icon: Icon::File,
+        hint: if MAC { "⌘F" } else { "Ctrl+F" },
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Review(crate::review::Action::Space),
+        name: "Show whitespace",
+        icon: Icon::File,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Review(crate::review::Action::Expand),
+        name: "Expand all context",
+        icon: Icon::File,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Review(crate::review::Action::Collapse),
+        name: "Collapse context",
+        icon: Icon::File,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Review(crate::review::Action::Edit),
+        name: "Open in text editor",
+        icon: Icon::File,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Review(crate::review::Action::Relative),
+        name: "Copy relative path",
+        icon: Icon::File,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Review(crate::review::Action::Absolute),
+        name: "Copy absolute path",
+        icon: Icon::File,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Review(crate::review::Action::Reveal),
+        name: "Reveal file in folder",
+        icon: Icon::File,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Review(crate::review::Action::Copy),
+        name: "Copy comparison text",
+        icon: Icon::File,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Review(crate::review::Action::Hunk),
+        name: "Copy current hunk text",
+        icon: Icon::File,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Review(crate::review::Action::Tree),
+        name: "Toggle file tree",
+        icon: Icon::File,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Review(crate::review::Action::Ignore),
+        name: "Ignore whitespace",
+        icon: Icon::File,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Review(crate::review::Action::Wrap),
+        name: "Wrap lines",
+        icon: Icon::File,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Review(crate::review::Action::Syntax),
+        name: "Syntax highlighting",
+        icon: Icon::File,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Review(crate::review::Action::Inline),
+        name: "Intraline highlights",
+        icon: Icon::File,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Review(crate::review::Action::Font),
+        name: "Cycle font size",
+        icon: Icon::File,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Review(crate::review::Action::Lines),
+        name: "Cycle context lines",
+        icon: Icon::File,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Review(crate::review::Action::Ignored),
+        name: "Show ignored files",
+        icon: Icon::File,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Review(crate::review::Action::Ref),
+        name: "Copy line reference",
+        icon: Icon::File,
+        hint: "",
+    },
     Entry {
         command: Command::Toggle,
         name: "Toggle sidebar",

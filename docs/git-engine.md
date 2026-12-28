@@ -61,3 +61,7 @@ Errors retain safe categories, I/O kinds or process exit codes. Detailed backend
 ## Technical references
 
 [Git status](https://git-scm.com/docs/git-status) and [wt-status](https://github.com/git/git/blob/master/wt-status.c) inform the two columns and NUL-delimited differential tests. [Gitoxide](https://github.com/GitoxideLabs/gitoxide), [GitUI](https://github.com/gitui-org/gitui/tree/HEAD/asyncgit), [Desktop](https://github.com/desktop/desktop/tree/HEAD/app/src/lib/git), [rgitui](https://github.com/noahbclarkson/rgitui), [Lazygit](https://github.com/jesseduffield/lazygit) and [GitButler](https://github.com/gitbutlerapp/gitbutler) informed the separation of repository reads, scheduling, compatibility and views. No reference application source was imported.
+
+## Selected-file comparisons
+
+[Read-only comparisons](diff-engine.md) reuse Repository, Snapshot, FileStatus and Cancel. Request full status for selectable rows. Submodule status also records the observed checkout ID when Gitoxide supplies it. The desktop only requests ignored entries after explicit opt-in. Status reports changed paths independently of the selected comparison and its whitespace options. No staging API is exposed.

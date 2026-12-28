@@ -232,6 +232,8 @@ impl Shell {
             self.repo.discard(id, cx);
             self.lib.closed = Some(id);
             self.lib.data.close(id);
+            #[cfg(not(feature = "gallery"))]
+            self.review.forget(id);
             self.persist(cx)
         }
     }
@@ -481,10 +483,14 @@ impl Shell {
                 self.lib.queue.clear();
                 self.lib.relocate = None;
                 if active {
+                    #[cfg(not(feature = "gallery"))]
+                    self.review.suspend(cx);
                     self.repo.stop(cx);
                     self.lib.opening = false;
                     self.resume(cx)
                 }
+                #[cfg(not(feature = "gallery"))]
+                self.review.forget(id);
                 self.persist(cx)
             }
             Panel::Create | Panel::Clone => {

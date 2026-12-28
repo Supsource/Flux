@@ -106,6 +106,8 @@ impl Repository {
                         ..
                     } = delta
                     {
+                        f.submodule_head =
+                            sub.checked_out_head_id.map(|id| ObjectId(id.to_string()));
                         let mut state = Submodule {
                             new_commit: sub.index_id != sub.checked_out_head_id,
                             tracked: false,

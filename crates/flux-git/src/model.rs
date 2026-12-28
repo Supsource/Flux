@@ -114,6 +114,7 @@ pub struct FileStatus {
     pub index: Change,
     pub worktree: Change,
     pub submodule: Option<Submodule>,
+    pub submodule_head: Option<ObjectId>,
 }
 #[derive(Default, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Summary {
