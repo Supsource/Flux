@@ -45,3 +45,7 @@ Introduce modules when features arrive. Split into crates when sharing, build co
 [GitUI](https://github.com/gitui-org/gitui/tree/HEAD/asyncgit) separates asynchronous Git work from input. [GitHub Desktop](https://github.com/desktop/desktop/blob/HEAD/app/src/lib/git/core.ts) centralizes process errors. [rgitui](https://github.com/noahbclarkson/rgitui/blob/HEAD/Cargo.toml) demonstrates how GPUI, Git and graph modules can grow independently. The component library is independent of repository concepts beyond semantic color names and icons.
 
 Flux source is MIT. Dependency licenses remain separate. Include applicable licenses and notices with distributions and audit the resolved target-specific tree before packaging.
+
+## Remote synchronization
+
+The desktop sync.rs module schedules background inspections and reviewed requests. sync/views.rs composes the repository toolbar and modal. Requests retain their selected account and reviewed state. Registry IDs route progress. The common Git directory identifies the writer domain. The engine exposes [flux_git::remote](remote-operations.md) from mutation/remote, with separate config, transport and pull modules. No new crate, runtime or provider SDK was added. Gitoxide handles repository discovery and snapshots. Standard Git handles config compatibility, ancestry traversal, transfers and checkout.
