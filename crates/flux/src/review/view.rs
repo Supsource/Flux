@@ -1,7 +1,7 @@
 use super::Action;
 use super::*;
 
-fn control(
+pub(super) fn control(
     t: Theme,
     label: impl Into<SharedString>,
     a: Action,
@@ -146,8 +146,28 @@ impl Shell {
                             Some(match r.nodes.get(i)? {
                                 Node::Dir(dir, n) => {
                                     let p = dir.clone();
-                                    item(t, ("folder", i), false, move |_, _, cx| {
+                                    item(t, ("folder", i), false, move |event, _, cx| {
                                         v.update(cx, |s, cx| {
+                                            if event.modifiers().platform
+                                                || event.modifiers().control
+                                            {
+                                                if let Some(files) =
+                                                    s.repo.current.as_ref().and_then(|(_, v)| {
+                                                        v.status.as_ref()?.files.as_ref()
+                                                    })
+                                                {
+                                                    s.review.tab.marked = s
+                                                        .review
+                                                        .files
+                                                        .iter()
+                                                        .filter_map(|&i| files.get(i))
+                                                        .filter(|f| f.path.starts_with(&p))
+                                                        .map(|f| f.path.clone())
+                                                        .collect();
+                                                }
+                                                cx.notify();
+                                                return;
+                                            }
                                             if !s.review.tab.closed.remove(&p) {
                                                 s.review.tab.closed.insert(p.clone());
                                             }
@@ -178,14 +198,66 @@ impl Shell {
                                     let j = *j;
                                     let f = files.get(j)?;
                                     let selected = Some(&f.path) == r.tab.path.as_ref();
-                                    item(t, ("change", i), selected, move |_, w, cx| {
+                                    let menu_view = v.clone();
+                                    item(t, ("change", i), selected, move |event, w, cx| {
                                         v.update(cx, |s, cx| {
+                                            let tab = &mut s.review.tab;
+                                            if event.modifiers().platform
+                                                || event.modifiers().control
+                                                || event.modifiers().shift
+                                            {
+                                                if let Some(p) = s
+                                                    .repo
+                                                    .current
+                                                    .as_ref()
+                                                    .and_then(|(_, snap)| {
+                                                        snap.status.as_ref()?.files.as_ref()?.get(j)
+                                                    })
+                                                    .map(|f| f.path.clone())
+                                                {
+                                                    if tab.marked.is_empty()
+                                                        && let Some(old) = &tab.path
+                                                    {
+                                                        tab.marked.insert(old.clone());
+                                                    }
+                                                    if !tab.marked.remove(&p) {
+                                                        tab.marked.insert(p);
+                                                    }
+                                                }
+                                            } else {
+                                                tab.marked.clear()
+                                            }
+                                            s.review.tab.composing = false;
                                             s.review.tab.browsing = false;
                                             w.focus(&s.review.list, cx);
                                             s.select_file(Some(j), cx)
                                         })
                                     })
                                     .w_full()
+                                    .on_mouse_down(MouseButton::Right, move |e, w, cx| {
+                                        cx.stop_propagation();
+                                        menu_view.update(cx, |s, cx| {
+                                            if let Some(p) =
+                                                s.repo.current.as_ref().and_then(|(_, snap)| {
+                                                    snap.status.as_ref()?.files.as_ref()?.get(j)
+                                                })
+                                                && !s.review.tab.marked.contains(&p.path)
+                                            {
+                                                s.review.tab.marked.clear();
+                                            }
+                                            s.review.tab.composing = false;
+                                            s.select_file(Some(j), cx);
+                                            s.open(
+                                                crate::shell::Overlay::Context(e.position),
+                                                w,
+                                                cx,
+                                            );
+                                            s.file_menu = true;
+                                        })
+                                    })
+                                    .when(r.tab.marked.contains(&f.path), |e| {
+                                        e.child(Icon::Check.draw(t.accent))
+                                    })
                                     .h(if r.tab.tree { CONTROL } else { BAR })
                                     .pl(if r.tab.tree { indent(&f.path) + SM } else { MD })
                                     .gap(XS)
@@ -273,7 +345,9 @@ impl Shell {
             )
             .when(r.nav_size() > 0., |e| e.child(nav))
             .when(!tab.browsing, |el| {
-                el.child(if let Some(p) = &tab.path {
+                el.child(if tab.composing {
+                    self.composer(t, cx)
+                } else if let Some(p) = &tab.path {
                     self.viewer(t, p, cx)
                 } else {
                     column().flex_1().items_center().justify_center().child(
