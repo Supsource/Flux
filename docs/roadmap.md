@@ -6,6 +6,7 @@
 4. **Repository management (implemented)** — local library, tabs, session restoration, create and clone, switching and relocation.
 5. **Working changes (implemented)** — [read-only file navigation](working-changes.md), staged, unstaged and combined comparisons, virtualized inline and split text, syntax, search and bounded image previews. History and graph navigation remain future work.
 6. **Local writes (implemented subset)** — [staging](staging.md), [commits](commits.md), guarded undo and [single-file recovery](repository-mutations.md). Broader conversion support, Windows restoration, hook trust and signing remain open. Branch management and merges are future work.
-7. **Remote workflows (planned)** — credential stores, fetch and push, then optional provider integrations. Evaluate CLI and agent clients against stable core APIs.
+7. **7A reliability (implemented subset)** — [Git supervision](process-supervision.md), persistent drafts, single-writer profile, index and ref revalidation, conversion parity and cross-platform CI. [Compatibility](compatibility.md) records open validation work.
+8. **7B remote workflows (planned)** — credential stores, fetch and push, then optional provider integrations. Evaluate CLI and agent clients against stable core APIs.
 
 Later milestones are provisional. Each needs correctness tests and native platform checks before release.
