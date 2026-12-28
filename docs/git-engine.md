@@ -1,4 +1,8 @@
-# Read-only repository inspection
+# Git engine and read-only inspection
+
+## Explicit provisioning
+
+Only `provision::Request::run` accepts creation and cloning operations. Gitoxide creates local repositories and validates both workflows. The typed clone operation uses the installed Git executable discovered by the CLI adapter, direct arguments, isolated configuration, restricted protocols, a private working directory and a cancellable child. See [repository management](repository-management.md) for destination checks, authentication, partial output and recovery. The remaining API is read-only.
 
 ## API and backend choices
 
@@ -20,12 +24,13 @@ fn inspect(path: &Path, cancel: &Cancel) -> Result<Snapshot> {
 | model | Flux-owned values for locations, refs, commits, operations and changes |
 | status | Combine tree-to-index and index-to-worktree deltas by native path |
 | watch | Monitor lifetime and coalesced invalidation signals |
-| cli | Optional installed Git capability and ref-format probes |
+| cli | Installed Git capability and ref-format probes, dedicated clone transport and process cleanup |
+| provision | Destination checks, Gitoxide initialization, optional files and result validation |
 | lib | Public exports, cooperative Cancel and structured Error |
 
 [Gitoxide 0.91.0](https://docs.rs/gix/0.91.0/gix/) (MIT OR Apache-2.0) supplies all production repository reads. Default features are off. We enable sha1, sha256, status and parallel. A thread-safe handle shares the object store and each operation creates a thread-local handle. No history walk, remote transport or speculative blob preload is involved. Status may read changed contents for hashing or rename matching. Flux does not apply index updates from the iterator.
 
-The optional `cli::Git` looks for a native executable in absolute PATH entries. The host must provide a trusted PATH. Only version and check-ref-format are callable. Version extracts a numeric triplet under the C locale and exposes a porcelain v2 capability estimate. Ref validation requires a refs/ prefix and uses the exit code. Arguments go directly to the executable with an explicit working directory, closed stdin, a cleared environment, disabled interactive prompts, protocols, pager and optional locks. Anonymous files from tempfile 3.27 (MIT OR Apache-2.0) capture both streams without pipe backpressure. The small stdout result is read after exit. Raw stderr is discarded for privacy. Cancellation or timeout kills and waits for the direct child. Setup, spawn and cleanup can exceed the supplied execution deadline. There is no general-purpose command runner or automatic fallback. Git status can invoke configured clean filters, so the only CLI status comparison runs in isolated tests and benchmarks.
+The optional `cli::Git` looks for a native executable in absolute PATH entries. The host must provide a trusted PATH. Its public probes are version and check-ref-format. Provisioning separately uses the executable for clone. Version extracts a numeric triplet under the C locale and exposes a porcelain v2 capability estimate. Ref validation requires a refs/ prefix and uses the exit code. Arguments go directly to the executable with an explicit working directory, closed stdin, a cleared environment, disabled interactive prompts, protocols, pager and optional locks. Anonymous files from tempfile 3.27 (MIT OR Apache-2.0) capture both streams without pipe backpressure. The small stdout result is read after exit. Raw stderr is discarded for privacy. Cancellation or timeout kills and waits for the direct child. Setup, spawn and cleanup can exceed the supplied execution deadline. There is no general-purpose command runner or automatic fallback. Git status can invoke configured clean filters, so the only CLI status comparison runs in isolated tests and benchmarks.
 
 ## Discovery and trust
 
@@ -33,7 +38,7 @@ The optional `cli::Git` looks for a native executable in absolute PATH entries. 
 
 Repository configuration is data. We read local remote names and branch mappings without exposing URLs. Configuration consumers requiring trusted sections receive only Flux API overrides. In particular we do not enable repository drivers. The in-memory core.symlinks override avoids gix creating a probe link in the worktree under a custom configuration filter. It assumes link support on Unix and disables it on Windows. This can differ from unusual checkout settings. Regression tests check for transient directory changes, filter execution and changes to tracked files, index, HEAD, refs and config.
 
-No production Git operation requests writes, network access, hooks, external helpers, filters or diff tools. This is a local reader, not a filesystem sandbox. Git files, linked worktrees, submodules and alternate object stores may reference other local paths. Ownership checks cannot eliminate concurrent path replacement. Large or corrupt metadata can consume resources. Review gix behavior and rerun integrity tests on every dependency or feature change. Before any write support, design explicit user intent, locking across shared worktrees, revalidation and recovery separately.
+No inspection operation requests writes, network access, hooks, external helpers, filters or diff tools. This is a local reader, not a filesystem sandbox. Git files, linked worktrees, submodules and alternate object stores may reference other local paths. Ownership checks cannot eliminate concurrent path replacement. Large or corrupt metadata can consume resources. Review gix behavior and rerun integrity tests on every dependency or feature change. Before introducing mutations of tracked state, design explicit user intent, locking across shared worktrees, revalidation and recovery separately.
 
 ## Snapshots and status
 
