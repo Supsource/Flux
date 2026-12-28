@@ -323,7 +323,7 @@ impl Shell {
                         |id| format!("Reconnect {}", a.login(id)),
                     );
                     body=body.child("Approve access in your browser.")
-                    .child(note("Flux uses a GitHub App to read your profile, repository metadata and contents. Install it only on repositories you want to browse and clone. Check the permissions on GitHub before approving.".into()))
+                    .child(note("Flux uses a GitHub App to read your profile, repository metadata and contents. Write-enabled installations can also push commits. Install it only on repositories you want to browse and clone. Check the permissions on GitHub before approving.".into()))
                     .child(note("Credentials stay in the operating system’s secure store. You can cancel with Esc.".into()))
                     .child(button(t,"start",Variant::Primary,State::Enabled,cx.listener(move|s,_,_,cx|s.account_job(Action::Connect(id),cx))).child("Request device code"));
                 }
