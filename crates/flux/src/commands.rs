@@ -21,6 +21,8 @@ pub enum Command {
     Refresh,
     Close,
     Toggle,
+    #[cfg(not(feature = "gallery"))]
+    Accounts,
     Settings,
     Theme(Appearance),
     ResetLayout,
@@ -42,6 +44,13 @@ pub const THEMES: [(Appearance, Icon); 3] = [
     (Appearance::Dark, Icon::Dark),
 ];
 pub const COMMANDS: &[Entry] = &[
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Accounts,
+        name: "Accounts · GitHub",
+        icon: Icon::Account,
+        hint: "",
+    },
     #[cfg(not(feature = "gallery"))]
     #[cfg(any(target_os = "macos", target_os = "linux"))]
     Entry {
