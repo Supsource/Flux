@@ -1,4 +1,5 @@
 //! Local application preferences. Call all storage methods from a worker.
+pub mod drafts;
 use directories::ProjectDirs;
 use std::{
     fs,
