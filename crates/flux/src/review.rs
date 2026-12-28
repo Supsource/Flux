@@ -143,6 +143,8 @@ pub struct Review {
     resizing: Option<(Pixels, f32)>,
     rendered: Option<(bool, usize)>,
     zoom: usize,
+    confirmation: FocusHandle,
+    identity_job: Option<Cancel>,
     focus: FocusHandle,
     list: FocusHandle,
     epoch: u64,
@@ -177,6 +179,8 @@ impl Review {
             resizing: None,
             rendered: None,
             zoom: 0,
+            confirmation: cx.focus_handle().tab_index(0),
+            identity_job: None,
             focus: cx.focus_handle().tab_index(0),
             list: cx.focus_handle().tab_index(0),
             epoch: 0,
@@ -219,6 +223,9 @@ impl Review {
     }
     pub fn suspend(&mut self, cx: &mut App) {
         self.leave();
+        if let Some(c) = self.identity_job.take() {
+            c.cancel()
+        }
         self.clear(cx);
         if let Some(id) = self.active.take() {
             self.tabs.insert(id, std::mem::take(&mut self.tab));
