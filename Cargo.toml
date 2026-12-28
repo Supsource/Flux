@@ -9,6 +9,10 @@ license = "MIT"
 publish = false
 
 [workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rustix = { version = "1", features = ["process"] }
+url = "2"
 flux-git = { path = "crates/flux-git" }
 gix = { version = "=0.91.0", default-features = false, features = ["sha1", "sha256", "status", "parallel"] }
 notify = "9.0.1"

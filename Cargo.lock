@@ -1709,6 +1709,8 @@ name = "flux-core"
 version = "0.1.0"
 dependencies = [
  "directories",
+ "serde",
+ "serde_json",
  "tempfile",
 ]
 
@@ -1718,7 +1720,9 @@ version = "0.1.0"
 dependencies = [
  "gix",
  "notify",
+ "rustix",
  "tempfile",
+ "url",
 ]
 
 [[package]]

@@ -6,8 +6,10 @@ Cargo resolves one lockfile for four members. The flux binary depends on flux-co
 
 - `crates/flux/src/main.rs` composes the application, registers actions and the native menu, opens one window and exits on last close. A GPUI global owns the session because preferences must survive destruction of the root view.
 - `crates/flux/src/shell.rs` renders the workspace and manages overlay focus. Commands in `commands.rs` separate preference updates from window actions. The `gallery` feature substitutes an in-memory showcase for production content and skips preference loading.
-- `crates/flux/src/repository.rs` owns one desktop session, cancellation, refresh coalescing, picker results and a virtualized change list. Snapshot generation checks happen before delivery.
-- `crates/flux-git` owns repository identity, backend selection, typed metadata, status, process probes and watcher signals. Its synchronous [engine API](git-engine.md) runs on workers. It has no UI or runtime dependency.
+- `crates/flux-core/src/registry.rs` stores local library metadata and tab order separately from preferences. The versioned file keeps native paths. No database or runtime dependency is required.
+- `crates/flux/src/library.rs` coordinates registry saves, restoration, selection and background writes. Its views module composes the navigator, tabs, progress and dialogs. See [repository management](repository-management.md).
+- `crates/flux/src/repository.rs` owns active and suspended repository state, cancellation, refresh coalescing, picker results and a virtualized change list. Snapshot generation checks happen before delivery.
+- `crates/flux-git` owns repository identity, backend selection, typed metadata, status, process probes, explicit creation and cloning, and watcher signals. Its synchronous [engine API](git-engine.md) runs on workers. It has no UI or runtime dependency.
 - `crates/flux-ui` provides design tokens, original vector icons, controls and short-text editing. It has two consumers within the desktop application, the shell and development gallery. See [design system](design-system.md).
 - `crates/flux-core/src/lib.rs` defines typed preferences and a small concrete storage adapter. Keeping them together avoids a separate infrastructure crate for three fields. Only the adapter knows the disk format.
 

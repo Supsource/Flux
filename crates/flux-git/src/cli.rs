@@ -1,4 +1,5 @@
-//! Explicit compatibility probes only. Repository inspection does not spawn Git.
+//! Explicit compatibility probes and clone transport. Repository inspection does not spawn Git.
+mod clone;
 use crate::{Cancel, Error, Result};
 use std::{
     env,

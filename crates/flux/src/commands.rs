@@ -3,6 +3,18 @@ use flux_ui::Icon;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Command {
+    Create,
+    CloneRepo,
+    Path,
+    Switch,
+    Next,
+    Previous,
+    Reopen,
+    Favorite,
+    Reveal,
+    Manage,
+    Remove,
+    Restore,
     Open,
     Refresh,
     Close,
@@ -88,12 +100,111 @@ pub const COMMANDS: &[Entry] = &[
         icon: Icon::Close,
         hint: if MAC { "⇧⌘W" } else { "Ctrl+Shift+W" },
     },
+    Entry {
+        command: Command::Create,
+        name: "Create repository",
+        icon: Icon::Repository,
+        hint: if MAC { "⌘N" } else { "Ctrl+N" },
+    },
+    Entry {
+        command: Command::CloneRepo,
+        name: "Clone repository",
+        icon: Icon::Pull,
+        hint: if MAC { "⇧⌘C" } else { "Ctrl+Shift+C" },
+    },
+    Entry {
+        command: Command::Path,
+        name: "Open by path",
+        icon: Icon::Folder,
+        hint: "",
+    },
+    Entry {
+        command: Command::Switch,
+        name: "Switch repository",
+        icon: Icon::Search,
+        hint: if MAC { "⌘P" } else { "Ctrl+P" },
+    },
+    Entry {
+        command: Command::Next,
+        name: "Next tab",
+        icon: Icon::Right,
+        hint: if MAC { "⌃TAB" } else { "Ctrl+Tab" },
+    },
+    Entry {
+        command: Command::Previous,
+        name: "Previous tab",
+        icon: Icon::Left,
+        hint: if MAC { "⌃⇧TAB" } else { "Ctrl+Shift+Tab" },
+    },
+    Entry {
+        command: Command::Reopen,
+        name: "Reopen closed tab",
+        icon: Icon::History,
+        hint: if MAC { "⇧⌘T" } else { "Ctrl+Shift+T" },
+    },
+    Entry {
+        command: Command::Favorite,
+        name: "Toggle favorite",
+        icon: Icon::Check,
+        hint: "",
+    },
+    Entry {
+        command: Command::Reveal,
+        name: "Reveal in file manager",
+        icon: Icon::Folder,
+        hint: "",
+    },
+    Entry {
+        command: Command::Manage,
+        name: "Organize repository",
+        icon: Icon::Settings,
+        hint: "",
+    },
+    Entry {
+        command: Command::Remove,
+        name: "Remove from Flux",
+        icon: Icon::Close,
+        hint: "",
+    },
+    Entry {
+        command: Command::Restore,
+        name: "Toggle session restoration",
+        icon: Icon::History,
+        hint: "",
+    },
 ];
 pub fn search(q: &str, active: bool) -> impl Iterator<Item = &'static Entry> + '_ {
     COMMANDS.iter().filter(move |e| {
         match e.command {
-            Command::Open if cfg!(feature = "gallery") => return false,
-            Command::Refresh | Command::Close if !active => return false,
+            Command::Open
+            | Command::Create
+            | Command::CloneRepo
+            | Command::Path
+            | Command::Switch
+            | Command::Next
+            | Command::Previous
+            | Command::Reopen
+            | Command::Favorite
+            | Command::Reveal
+            | Command::Manage
+            | Command::Remove
+            | Command::Restore
+                if cfg!(feature = "gallery") =>
+            {
+                return false;
+            }
+            Command::Favorite
+            | Command::Manage
+            | Command::Reveal
+            | Command::Remove
+            | Command::Next
+            | Command::Previous
+            | Command::Refresh
+            | Command::Close
+                if !active =>
+            {
+                return false;
+            }
             _ => (),
         }
         q.split_whitespace().all(|term| {
@@ -115,7 +226,7 @@ impl Command {
                     ..Default::default()
                 }
             }
-            Self::Open | Self::Refresh | Self::Close | Self::Settings | Self::Quit => (),
+            _ => (),
         }
     }
 }
@@ -135,7 +246,10 @@ mod tests {
             search(" DARK app ", false).next().map(|e| e.command),
             Some(Command::Theme(Appearance::Dark))
         );
-        assert_eq!(search("clone", false).count(), 0);
+        assert_eq!(
+            search("clone", false).count(),
+            usize::from(!cfg!(feature = "gallery"))
+        );
     }
     #[test]
     fn reset_preserves_theme() {

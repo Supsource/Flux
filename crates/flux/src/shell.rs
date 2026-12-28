@@ -6,6 +6,7 @@ use gpui::{prelude::*, *};
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) enum Overlay {
     Palette,
+    Library(library::Panel),
     Settings,
     Context(Point<Pixels>),
     #[cfg(feature = "gallery")]
@@ -15,19 +16,35 @@ pub(crate) enum Overlay {
 }
 
 pub struct Shell {
+    pub(crate) lib: library::Library,
     pub(crate) repo: repository::Workspace,
     root: FocusHandle,
     restore: Option<FocusHandle>,
     controls: [FocusHandle; 5],
     pub(crate) overlay: Option<Overlay>,
     query: Entity<Input>,
-    index: usize,
+    pub(crate) index: usize,
     dragging: bool,
     #[cfg(feature = "gallery")]
     pub(crate) gallery: crate::gallery::Gallery,
 }
 impl Shell {
     pub fn new(w: &mut Window, cx: &mut Context<Self>) -> Self {
+        let weak = cx.weak_entity();
+        w.on_window_should_close(cx, move |_, cx| {
+            weak.update(cx, |s, cx| {
+                if s.lib.busy() {
+                    s.lib.cancel();
+                    s.lib.message =
+                        Some("Cancelling operation. Close again after it finishes.".into());
+                    cx.notify();
+                    false
+                } else {
+                    true
+                }
+            })
+            .unwrap_or(true)
+        });
         let root = cx.focus_handle();
         w.focus(&root, cx);
         let query = cx.new(|cx| Input::new(Field::Search, "Search commands", cx));
@@ -42,14 +59,23 @@ impl Shell {
             }
         })
         .detach();
-        cx.on_release(|s, cx| s.repo.stop(cx)).detach();
+        cx.on_release(|s, cx| {
+            s.lib.cancel();
+            s.repo.stop(cx)
+        })
+        .detach();
         cx.on_app_quit(|s, cx| {
             s.repo.stop(cx);
-            async {}
+            s.lib.cancel();
+            let save = s.lib.flush(cx);
+            async move {
+                let _ = save.await;
+            }
         })
         .detach();
         Self {
             repo: Default::default(),
+            lib: library::Library::new(cx),
             root,
             restore: None,
             controls: std::array::from_fn(|_| cx.focus_handle()),
@@ -97,6 +123,9 @@ impl Shell {
         if !(self.overlay == Some(Overlay::Settings) && matches!(cmd, Command::Theme(_))) {
             self.dismiss(w, cx)
         }
+        if self.library_command(cmd, w, cx) {
+            return;
+        }
         match cmd {
             Command::Open => return self.choose_repository(cx),
             Command::Refresh => return self.refresh(flux_git::Refresh::Full, cx),
@@ -104,6 +133,12 @@ impl Shell {
             _ => (),
         }
         if cmd == Command::Quit {
+            if self.lib.busy() {
+                self.lib.cancel();
+                self.lib.message = Some("Cancelling operation. Quit again when finished.".into());
+                cx.notify();
+                return;
+            }
             return cx.quit();
         }
         let session = cx.global_mut::<Session>();
@@ -119,13 +154,17 @@ impl Shell {
         let shift = e.keystroke.modifiers.shift;
         if key == "escape" && self.overlay.is_some() {
             self.dismiss(w, cx);
+        } else if let Some(Overlay::Library(panel)) = self.overlay {
+            if !self.library_key(panel, key, shift, w, cx) {
+                return;
+            }
         } else if key == "f10" && shift {
             self.open(Overlay::Context(w.mouse_position()), w, cx)
         } else if let Some(overlay) = self.overlay {
             let reverse = matches!(key, "up" | "left") || key == "tab" && shift;
             if overlay == Overlay::Palette || matches!(overlay, Overlay::Context(_)) {
                 let count = if overlay == Overlay::Palette {
-                    search(self.query.read(cx).value(), self.repo.active()).count()
+                    self.available(self.query.read(cx).value()).count()
                 } else {
                     2
                 };
@@ -133,7 +172,7 @@ impl Shell {
                     "up" | "down" | "tab" => self.index = cycle(self.index, count, reverse),
                     "enter" | "space" if key == "enter" || overlay != Overlay::Palette => {
                         let cmd = if overlay == Overlay::Palette {
-                            search(self.query.read(cx).value(), self.repo.active())
+                            self.available(self.query.read(cx).value())
                                 .nth(self.index)
                                 .map(|e| e.command)
                         } else {
@@ -171,6 +210,8 @@ impl Shell {
             } else {
                 return;
             }
+        } else if key == "enter" && self.sidebar_enter(w, cx) {
+            cx.notify()
         } else if key == "tab" {
             if shift {
                 w.focus_prev(cx)
@@ -246,6 +287,17 @@ impl Shell {
                     ),
             )
     }
+    fn available<'a>(&'a self, q: &'a str) -> impl Iterator<Item = &'static Entry> + 'a {
+        search(q, self.repo.active()).filter(|e| match e.command {
+            Command::Next | Command::Previous => self.lib.data.tabs.len() > 1,
+            Command::Reopen => self.lib.closed.is_some(),
+            Command::Favorite | Command::Reveal | Command::Manage | Command::Remove => {
+                self.lib.data.active.is_some()
+            }
+            Command::Create | Command::CloneRepo => !self.lib.busy(),
+            _ => true,
+        })
+    }
     fn options(&self, t: Theme, context: bool, cx: &mut Context<Self>) -> Div {
         let q = if context {
             ""
@@ -254,9 +306,15 @@ impl Shell {
         };
         let mut list = column().gap_0();
         let mut found = false;
-        for (i, e) in search(q, self.repo.active())
-            .take(if context { 2 } else { COMMANDS.len() })
+        for (i, e) in self
+            .available(q)
             .enumerate()
+            .skip(if context {
+                0
+            } else {
+                self.index.saturating_sub(8)
+            })
+            .take(if context { 2 } else { 10 })
         {
             found = true;
             list = list.child(
@@ -303,12 +361,18 @@ impl Shell {
             );
         let stop = |_: &MouseDownEvent, _: &mut Window, cx: &mut App| cx.stop_propagation();
         match overlay {
+            Overlay::Library(panel) => layer.bg(t.overlay).child(
+                self.library_dialog(panel, t, cx)
+                    .on_mouse_down(MouseButton::Left, stop),
+            ),
             Overlay::Palette => layer.bg(t.overlay).child(
                 dialog(t, "Command palette")
                     .gap(SM)
                     .p(SM)
                     .on_mouse_down(MouseButton::Left, stop)
                     .child(self.query.clone())
+                    .max_h(relative(0.9))
+                    .overflow_y_scroll()
                     .child(self.options(t, false, cx))
                     .child(divider(t))
                     .child(
@@ -358,8 +422,12 @@ impl Shell {
             .child(Icon::Flux.draw(t.accent).size(MARK))
             .child(empty(
                 t,
-                "No repository open",
-                "Choose a local Git repository to inspect.",
+                if self.lib.data.entries.is_empty() {
+                    "Welcome to Flux"
+                } else {
+                    "Select a repository"
+                },
+                "Open, create or clone a Git repository.",
             ))
             .child(
                 column()
@@ -377,31 +445,16 @@ impl Shell {
                         .child("Open repository"),
                     )
                     .gap(XS)
-                    .child(
-                        item(
-                            t,
-                            "quick-palette",
-                            false,
-                            cx.listener(|s, _, w, cx| s.open(Overlay::Palette, w, cx)),
-                        )
-                        .child(Icon::Command.draw(t.subtle))
-                        .aria_label("Command palette")
-                        .child("Command palette")
-                        .child(spacer())
-                        .child(shortcut(t, PALETTE)),
-                    )
-                    .child(
-                        item(
-                            t,
-                            "quick-settings",
-                            false,
-                            cx.listener(|s, _, w, cx| s.open(Overlay::Settings, w, cx)),
-                        )
-                        .child(Icon::Settings.draw(t.subtle))
-                        .aria_label("Appearance")
-                        .child("Appearance")
-                        .child(spacer())
-                        .child(shortcut(t, SETTINGS)),
+                    .children(
+                        [
+                            Command::CloneRepo,
+                            Command::Create,
+                            Command::Path,
+                            Command::Switch,
+                        ]
+                        .into_iter()
+                        .filter(|cmd| *cmd != Command::Switch || !self.lib.data.entries.is_empty())
+                        .map(|cmd| self.command_row(cmd, t, cx)),
                     ),
             )
     }
@@ -444,11 +497,18 @@ impl Shell {
         }
         #[cfg(not(feature = "gallery"))]
         {
-            center = center.child(if self.repo.active() || self.repo.failed() {
-                self.repository_view(t, cx)
-            } else {
-                self.welcome(t, cx)
-            });
+            center = center.child(
+                column()
+                    .flex_1()
+                    .min_w_0()
+                    .gap_0()
+                    .child(self.tab_strip(t, cx))
+                    .child(if self.repo.active() || self.repo.failed() {
+                        self.repository_view(t, cx)
+                    } else {
+                        self.welcome(t, cx)
+                    }),
+            );
         }
         center
     }
@@ -515,6 +575,25 @@ impl Render for Shell {
             .typeface(Type::Body)
             .track_focus(&self.root)
             .on_key_down(cx.listener(Self::key))
+            .on_action(cx.listener(|s, _: &CreateAction, w, cx| s.execute(Command::Create, w, cx)))
+            .on_action(
+                cx.listener(|s, _: &CloneRepoAction, w, cx| s.execute(Command::CloneRepo, w, cx)),
+            )
+            .on_action(cx.listener(|s, _: &SwitchAction, w, cx| s.execute(Command::Switch, w, cx)))
+            .on_action(cx.listener(|s, _: &NextAction, w, cx| s.execute(Command::Next, w, cx)))
+            .on_action(
+                cx.listener(|s, _: &PreviousAction, w, cx| s.execute(Command::Previous, w, cx)),
+            )
+            .on_action(cx.listener(|s, _: &ReopenAction, w, cx| s.execute(Command::Reopen, w, cx)))
+            .on_drop(cx.listener(|s, paths: &ExternalPaths, _, cx| {
+                if !cfg!(feature = "gallery") {
+                    s.open_many(paths.0.to_vec(), cx)
+                }
+            }))
+            .on_action(cx.listener(|s, _: &Quit, w, cx| {
+                cx.stop_propagation();
+                s.execute(Command::Quit, w, cx)
+            }))
             .on_action(cx.listener(|s, _: &OpenRepo, w, cx| s.execute(Command::Open, w, cx)))
             .on_action(cx.listener(|s, _: &RefreshRepo, w, cx| s.execute(Command::Refresh, w, cx)))
             .on_action(cx.listener(|s, _: &CloseRepo, w, cx| s.execute(Command::Close, w, cx)))
@@ -545,6 +624,9 @@ impl Render for Shell {
             )
             .child(bar)
             .child(self.workspace(t, p, w, cx))
+            .when(!cfg!(feature = "gallery"), |el| {
+                el.child(self.notice(t, cx))
+            })
             .child(status)
             .when_some(self.overlay, |el, overlay| {
                 el.child(self.layer(overlay, t, p, cx))

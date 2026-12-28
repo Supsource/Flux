@@ -11,9 +11,12 @@ workspace = true
 [dependencies]
 gix.workspace = true
 notify.workspace = true
-
+url.workspace = true
 tempfile.workspace = true
 
 [[bench]]
 name = "inspection"
 harness = false
+
+[target.'cfg(unix)'.dependencies]
+rustix.workspace = true

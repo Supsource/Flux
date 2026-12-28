@@ -69,6 +69,12 @@ impl Input {
     pub fn value(&self) -> &str {
         &self.text
     }
+    pub fn set_value(&mut self, text: &str, w: &mut Window, cx: &mut Context<Self>) {
+        self.anchor = 0;
+        self.caret = self.text.len();
+        self.marked = None;
+        self.replace_text_in_range(None, text, w, cx);
+    }
     pub fn clear(&mut self, w: &mut Window, cx: &mut Context<Self>) {
         self.anchor = 0;
         self.caret = self.text.len();

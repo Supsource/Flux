@@ -1,13 +1,16 @@
-//! Desktop ownership of a single repository and a bounded refresh queue.
+//! One live watcher, a bounded inactive cache, and a serialized refresh queue.
 use crate::shell::Shell;
+use flux_core::registry::Id;
 use flux_git::{Cancel, Error, Monitor, Options, Refresh, Repository, Snapshot};
 #[cfg(not(feature = "gallery"))]
 use flux_git::{Change, Head, Kind};
 #[cfg(not(feature = "gallery"))]
 use flux_ui::*;
 use gpui::{prelude::*, *};
+use std::collections::VecDeque;
 use std::{path::PathBuf, sync::Arc, time::Duration};
 
+type Loaded = (Arc<Repository>, Arc<Snapshot>);
 #[derive(Default)]
 pub(crate) struct Workspace {
     path: Option<PathBuf>,
@@ -15,7 +18,8 @@ pub(crate) struct Workspace {
     generation: u64,
     running: Option<Cancel>,
     pending: Option<Refresh>,
-    current: Option<(Arc<Repository>, Arc<Snapshot>)>,
+    current: Option<Loaded>,
+    parked: VecDeque<(Id, Loaded)>,
     monitor: Option<Monitor>,
     polling: Option<Task<()>>,
     error: Option<Error>,
@@ -32,6 +36,34 @@ impl Workspace {
     #[cfg(not(feature = "gallery"))]
     pub fn failed(&self) -> bool {
         self.error.is_some()
+    }
+    pub fn discard(&mut self, id: Id, cx: &App) {
+        if let Some(i) = self.parked.iter().position(|(key, _)| *key == id) {
+            let old = self.parked.remove(i);
+            cx.background_spawn(async move { drop(old) }).detach();
+        }
+    }
+    fn park(&mut self, id: Id, cx: &App) {
+        let Some(value) = self.current.take() else {
+            return;
+        };
+        self.discard(id, cx);
+        // Never retain large change sets while a tab sleeps.
+        if value
+            .1
+            .status
+            .as_ref()
+            .and_then(|s| s.files.as_ref())
+            .is_some_and(|v| v.len() > 2000)
+        {
+            cx.background_spawn(async move { drop(value) }).detach();
+            return;
+        }
+        if self.parked.len() >= 3 {
+            let old = self.parked.pop_front();
+            cx.background_spawn(async move { drop(old) }).detach();
+        }
+        self.parked.push_back((id, value));
     }
     pub fn ready(&self) -> bool {
         self.current.is_some() && self.running.is_none()
@@ -63,17 +95,13 @@ impl Shell {
         let selection = cx.prompt_for_paths(PathPromptOptions {
             files: false,
             directories: true,
-            multiple: false,
+            multiple: true,
             prompt: Some("Open Repository".into()),
         });
         cx.spawn(async move |weak, cx| {
             let choice = selection.await;
             let _ = weak.update(cx, |s, cx| match choice {
-                Ok(Ok(Some(mut paths))) => {
-                    if let Some(path) = paths.pop() {
-                        s.open_repository(path, cx)
-                    }
-                }
+                Ok(Ok(Some(paths))) => s.open_many(paths, cx),
                 Ok(Ok(None)) => (),
                 _ => {
                     s.repo.error = Some(Error::Internal);
@@ -84,11 +112,40 @@ impl Shell {
         .detach()
     }
     pub(crate) fn close_repository(&mut self, cx: &mut Context<Self>) {
+        if self.lib.opening {
+            self.lib.queue.clear();
+            self.lib.opening = false;
+            self.lib.relocate = None;
+            self.repo.stop(cx);
+            self.resume(cx);
+            return;
+        }
         self.repo.stop(cx);
+        if let Some(id) = self.lib.data.active {
+            self.lib.closed = Some(id);
+            self.lib.data.close(id);
+            self.persist(cx);
+        }
+        self.resume(cx);
         cx.notify()
     }
     pub(crate) fn open_repository(&mut self, path: PathBuf, cx: &mut Context<Self>) {
+        if let Some(id) = self.lib.data.active
+            && !self.lib.opening
+            && self.repo.error.is_none()
+        {
+            self.repo.park(id, cx);
+        }
+        self.lib.opening = true;
         self.repo.stop(cx);
+        if let Some(i) = self
+            .repo
+            .parked
+            .iter()
+            .position(|(_, (_, snap))| snap.location.root == path)
+        {
+            self.repo.current = self.repo.parked.remove(i).map(|(_, value)| value);
+        }
         self.repo.path = Some(path);
         self.refresh(Refresh::Full, cx)
     }
@@ -109,6 +166,13 @@ impl Shell {
         state.running = Some(cancel.clone());
         let prior = state.current.clone();
         let watching = state.monitor.is_some();
+        let expected = self
+            .lib
+            .data
+            .entries
+            .values()
+            .find(|e| e.root == path)
+            .map(|e| e.identity.clone());
         tracing::debug!(generation, ?scope, "starting inspection");
         state.error = None;
         let task = cx.background_spawn(async move {
@@ -116,6 +180,9 @@ impl Shell {
                 Some((repo, _)) if scope == Refresh::Files => repo.clone(),
                 _ => Arc::new(Repository::open(&path, &cancel)?),
             };
+            if expected.is_some_and(|id| id != repo.location().git_dir) {
+                return Err(Error::Changed);
+            }
             // Losing the selected .git marker must never move the window to a parent repository.
             if prior
                 .as_ref()
@@ -158,6 +225,24 @@ impl Shell {
         result: Result<Inspection, Error>,
         cx: &mut Context<Self>,
     ) {
+        let mut result = result;
+        let opening = (self.lib.opening
+            || self.repo.current.is_none() && self.lib.data.active.is_none())
+            && self.repo.accepts(generation);
+        if opening {
+            self.lib.opening = false;
+            let relocate = self.lib.relocate.take();
+            if let Ok(value) = &result {
+                let l = value.repo.location();
+                if let Some(id) = self.lib.data.record(&l.root, &l.git_dir, relocate) {
+                    self.repo.discard(id, cx);
+                    self.lib.missing.remove(&id);
+                    self.persist(cx);
+                } else {
+                    result = Err(Error::Destination)
+                }
+            }
+        }
         let state = &mut self.repo;
         state.running = None;
         if !state.accepts(generation) {
@@ -169,6 +254,9 @@ impl Shell {
                     snapshot,
                     monitor,
                 }) => {
+                    if let Some(id) = self.lib.data.active {
+                        self.lib.missing.remove(&id);
+                    }
                     tracing::debug!(generation, "inspection complete");
                     state.path = Some(repo.location().root.clone());
                     if let Some(old) = state.current.replace((repo, snapshot)) {
@@ -211,12 +299,34 @@ impl Shell {
                 Err(e) => {
                     tracing::warn!(?e, generation, "repository inspection failed");
                     state.error = Some(e);
+                    if let Some(path) = &state.path
+                        && let Some((&id, _)) =
+                            self.lib.data.entries.iter().find(|(_, v)| v.root == *path)
+                    {
+                        self.lib.missing.insert(id);
+                    }
+                    if opening
+                        && let Some(id) = self.lib.data.active
+                        && let Some(entry) = self.lib.data.entries.get(&id)
+                        && Some(entry.root.as_os_str())
+                            != state.path.as_ref().map(|p| p.as_os_str())
+                    {
+                        self.lib.message = Some(e.message().into());
+                        let previous = state.current.take();
+                        cx.background_spawn(async move { drop(previous) }).detach();
+                        state.path = Some(entry.root.clone().into());
+                        state.pending = Some(Refresh::Full);
+                    }
                     if e == Error::Changed && files_only {
                         // A file event can race a checkout. Reopen once to reconcile metadata.
                         state.pending = Some(Refresh::Full);
                     }
                 }
             }
+        }
+        if opening && let Some(path) = self.lib.queue.pop_front() {
+            self.open_repository(path, cx);
+            return;
         }
         if let Some(scope) = state.pending.take() {
             self.refresh(scope, cx)
@@ -226,41 +336,6 @@ impl Shell {
 }
 #[cfg(not(feature = "gallery"))]
 impl Shell {
-    pub(crate) fn sidebar(&self, t: Theme, cx: &mut Context<Self>) -> Div {
-        let name = self
-            .repo
-            .current
-            .as_ref()
-            .map(|(_, snap)| display(&snap.location.name.to_string_lossy()));
-        div()
-            .child(
-                panel_header(t, "Repositories")
-                    .child(spacer())
-                    .child(icon_button(
-                        t,
-                        Icon::Folder,
-                        "Open repository",
-                        cx.listener(|s, _, _, cx| s.choose_repository(cx)),
-                    )),
-            )
-            .child(
-                row()
-                    .mx(SM)
-                    .px(SM)
-                    .rounded(RADIUS)
-                    .h(ROW)
-                    .typeface(Type::Meta)
-                    .text_color(t.muted)
-                    .when(name.is_some(), |el| el.bg(t.selected).text_color(t.accent))
-                    .child(Icon::Repository.draw(if name.is_some() { t.accent } else { t.muted }))
-                    .child(
-                        div()
-                            .flex_1()
-                            .truncate()
-                            .child(name.unwrap_or_else(|| "No repositories".into())),
-                    ),
-            )
-    }
     pub(crate) fn repository_view(&self, t: Theme, cx: &mut Context<Self>) -> Div {
         let state = &self.repo;
         let close = icon_button(
@@ -305,6 +380,28 @@ impl Shell {
                             .aria_label("Choose another folder")
                             .child("Choose another folder"),
                         )
+                        .when_some(self.lib.data.active, |el, id| {
+                            el.child(
+                                action(
+                                    t,
+                                    "locate",
+                                    cx.listener(move |s, _, w, cx| s.browse(Some(id), w, cx)),
+                                )
+                                .child("Locate…"),
+                            )
+                        })
+                        .when(error == Error::NotRepository, |el| {
+                            el.child(
+                                action(
+                                    t,
+                                    "init",
+                                    cx.listener(|s, _, w, cx| {
+                                        s.execute(crate::commands::Command::Create, w, cx)
+                                    }),
+                                )
+                                .child("Create…"),
+                            )
+                        })
                         .child(refresh)
                         .child(close),
                 );
@@ -349,6 +446,7 @@ impl Shell {
                     .when(state.running.is_some(), |e| {
                         e.child(spinner(t.muted, "refresh", cx.reduce_motion()))
                     })
+                    .when(self.lib.opening, |el| el.child("Rechecking…"))
                     .child(refresh)
                     .child(close),
             )
@@ -513,7 +611,7 @@ fn change(t: Theme, c: Change) -> Div {
 
 #[cfg(test)]
 #[path = "../../flux-git/tests/support/mod.rs"]
-mod support;
+pub(crate) mod support;
 
 #[cfg(test)]
 mod tests {
@@ -535,7 +633,7 @@ mod tests {
         let (view, cx) = cx.add_window_view(Shell::new);
         cx.dispatch_action(OpenRepo);
         cx.simulate_path_prompt_response(|opts| {
-            assert!(opts.directories && !opts.multiple);
+            assert!(opts.directories && opts.multiple);
             Some(vec![a.root.clone()])
         });
         cx.run_until_parked();
@@ -571,6 +669,7 @@ mod tests {
         });
         cx.run_until_parked();
         cx.update(|_, cx| {
+            assert_eq!(view.read(cx).lib.data.tabs.len(), 2);
             assert_eq!(
                 view.read(cx).repo.current.as_ref().unwrap().1.location.root,
                 b.root
@@ -580,6 +679,14 @@ mod tests {
         cx.simulate_path_prompt_response(|_| None);
         cx.run_until_parked();
         cx.update(|_, cx| assert!(view.read(cx).repo.active()));
+        cx.dispatch_action(CloseRepo);
+        cx.run_until_parked();
+        cx.update(|_, cx| {
+            assert_eq!(
+                view.read(cx).repo.current.as_ref().unwrap().1.location.root,
+                a.root
+            )
+        });
         cx.dispatch_action(CloseRepo);
         cx.run_until_parked();
         cx.update(|_, cx| {

@@ -12,7 +12,7 @@ pub struct Repository {
     location: Arc<Location>,
 }
 
-fn owned(path: &Path) -> Result<()> {
+pub(crate) fn owned(path: &Path) -> Result<()> {
     if Trust::from_path_ownership(path)? != Trust::Full {
         return Err(Error::Untrusted);
     }
