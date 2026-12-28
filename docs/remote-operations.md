@@ -50,7 +50,15 @@ The desktop schedules at most three jobs and one per library entry. Common-direc
 
 Cancellation is cooperative during authentication and supervised transfer. Ref publication and checkout run under separate bounded non-cancellable policies once begun. A killed client cannot roll back remote state. A failed pull can leave fetched refs in place. An interrupted checkout can affect files and index. Inspect the repository before repair. If push succeeded but local tracking failed, fetch and configure tracking separately.
 
-An ambiguous push blocks another push from that entry until an explicit verification of the same remote, endpoint and branch. Compare the returned tip with the intended commit before acting. No automatic retry, token refresh retry or rollback occurs. The warning is session-only. After restart verify any interrupted publication manually. Other processes and servers can change state between observations. There is no distributed transaction.
+### Persistent verification
+
+Before desktop push, publish or leased replacement, Flux creates a private verify-v1 record under the active profile. A SHA-256 digest of the canonical common directory keys it across linked worktrees. The record stores hashed worktree and literal destination, remote name, target branch, intended commit, operation, timestamp and expected ID for an explicit lease. Publication expects absence. No URL, credential, draft or Git output is stored. Record presence means verification required. Confirmed completion or definite failure clears it. The write-ahead design can conservatively request verification after a crash before transmission.
+
+A profile publication lock covers verification, configuration changes and the gap before Git writer acquisition. The durable record is created exclusively. Failed or unreadable storage blocks a replacement publication. Another library entry for the same repository cannot bypass it. This policy belongs to the desktop request layer. Direct library consumers must provide their own persistence.
+
+After an uncertain result or interrupted process, open F4, choose the original push destination and **Verify push destination** for the recorded branch. Successful inspection of that exact endpoint and target clears the record, including an empty advertisement. Compare the result against the intended commit before deciding whether another operation is appropriate. Hidden refs or subsequent updates can affect the result. Verification cannot prove which client performed an update. No automatic retry occurs.
+
+Keep the same profile and common directory. Moving the repository, restoring a profile backup, editing config externally or deleting profile files can disconnect the record from its target. Restore the original destination if necessary and verify independently with trusted Git before attempting repair. Storage failure after a successful transfer can leave a pending warning. Git, the server and profile files do not participate in one atomic transaction.
 
 ## Native captures
 
