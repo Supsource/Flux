@@ -49,3 +49,7 @@ Flux source is MIT. Dependency licenses remain separate. Include applicable lice
 ## Remote synchronization
 
 The desktop sync.rs module schedules background inspections and reviewed requests. sync/views.rs composes the repository toolbar and modal. Requests retain their selected account and reviewed state. Registry IDs route progress. The common Git directory identifies the writer domain. The engine exposes [flux_git::remote](remote-operations.md) from mutation/remote, with separate config, transport and pull modules. No new crate, runtime or provider SDK was added. Gitoxide handles repository discovery and snapshots. Standard Git handles config compatibility, ancestry traversal, transfers and checkout.
+
+## Branch management
+
+The desktop branches module coordinates a virtual picker, management panel, comparisons and review dialogs. flux-core owns local organization and verification files. The framework-independent flux-git mutation/branches module owns [identity and edits](branches.md), [comparison](branch-comparison.md) and [merge planning](merging.md). It shares the existing supervisor, common-directory lease and checkout policy. The review module renders immutable commit files with writes disabled. The remote desktop request now takes a profile publication lock and records [pending verification](remote-operations.md#persistent-verification) before sending.
