@@ -1,10 +1,6 @@
 use super::*;
 use crate::{Head, ObjectId};
-use std::{
-    collections::HashMap,
-    io::{BufRead, BufReader},
-    process::Stdio,
-};
+use std::{collections::HashMap, process::Stdio};
 
 #[derive(Clone, Default, PartialEq, Eq)]
 pub struct Person {
@@ -48,18 +44,27 @@ pub struct CommitInfo {
     original: Option<(Person, String)>,
     parents: Vec<String>,
     tree: Option<String>,
+    config_stamp: Option<[u8; 32]>,
 }
 impl CommitInfo {
     pub fn read(s: &Snapshot, c: &Cancel) -> Result<Self> {
         validate(s, c)?;
-        let b = Backend::new(s)?;
+        let b = Backend::new(s, c)?;
         Self::inspect(s, &b)
+    }
+    pub fn configure(&self, s: &Snapshot, p: Person, c: &Cancel) -> Receipt {
+        configure_checked(s, p, c, Some(self))
     }
     pub fn can_amend(&self) -> bool {
         self.original.is_some() && self.parents.len() <= 1 && self.previous_message.is_some()
     }
     fn inspect(s: &Snapshot, b: &Backend) -> Result<Self> {
+        let file = b.loc.common_dir.join("config");
+        let config_stamp = fingerprint(&file)?;
         let cfg = b.config()?;
+        if fingerprint(&file)? != config_stamp {
+            return Err(Failure::Stale);
+        }
         let mut policy = None;
         if cfg.contains_key("core.hookspath") || cfg.keys().any(|k| k.starts_with("hook.")) {
             policy = Some(Failure::Hooks)
@@ -90,6 +95,7 @@ impl CommitInfo {
             policy = Some(Failure::Unsupported)
         }
         let mut info = Self {
+            config_stamp,
             author: Person::read(&cfg, "author"),
             committer: Person::read(&cfg, "committer"),
             policy,
@@ -158,29 +164,38 @@ impl CommitInfo {
 }
 /// Only writes the repository's shared local config. No user or system writes.
 pub fn configure(s: &Snapshot, p: Person, c: &Cancel) -> Receipt {
+    configure_checked(s, p, c, None)
+}
+fn configure_checked(
+    s: &Snapshot,
+    p: Person,
+    c: &Cancel,
+    expected: Option<&CommitInfo>,
+) -> Receipt {
     transact(s, c, |_, _| {
         if !p.valid() {
             return Err(Failure::Identity);
         }
-        let b = Backend::new(s)?;
+        let b = Backend::new(s, c)?;
         let path = b.loc.common_dir.join("config");
         if !path.symlink_metadata()?.is_file() {
             return Err(Failure::Unsupported);
         }
         let mut lock = Lock::at(path.with_file_name("config.lock")).map_err(|_| Failure::Busy)?;
         let before = fs::read(&path)?;
+        if expected.is_some_and(|i| i.config_stamp != Some(Sha256::digest(&before).into())) {
+            return Err(Failure::Stale);
+        }
         let scratch = b.index.with_file_name("config");
         fs::write(&scratch, &before)?;
         for (k, v) in [("user.name", p.name), ("user.email", p.email)] {
-            if !b
-                .cmd(&["config", "--file"])
-                .arg(&scratch)
-                .args(["--replace-all", k, &v])
-                .status()?
-                .success()
-            {
-                return Err(Failure::Git);
-            }
+            crate::process::run(
+                b.cmd(&["config", "--file"])
+                    .arg(&scratch)
+                    .args(["--replace-all", k, &v]),
+                crate::process::Policy::Index,
+                c,
+            )?;
         }
         let updated = fs::read(scratch)?;
         lock.file.write_all(&updated)?;
@@ -245,8 +260,8 @@ impl CommitPlan {
     }
     pub fn execute(self, c: &Cancel) -> Receipt {
         let s = &self.s;
-        let mut receipt = transact(s, c, |_, _| {
-            let b = Backend::new(s)?;
+        let mut receipt = transact(s, c, |_, lock| {
+            let b = Backend::new(s, c)?;
             let info = CommitInfo::inspect(s, &b)?;
             if let Some(e) = info.policy {
                 return Err(e);
@@ -274,17 +289,16 @@ impl CommitPlan {
             use std::io::Seek;
             msg.rewind()?;
             let author = info.author_for(self.amend);
-            let out = cmd
-                .env("GIT_AUTHOR_NAME", &author.name)
+            cmd.env("GIT_AUTHOR_NAME", &author.name)
                 .env("GIT_AUTHOR_EMAIL", &author.email)
                 .env("GIT_COMMITTER_NAME", &info.committer.name)
                 .env("GIT_COMMITTER_EMAIL", &info.committer.email)
-                .stdin(msg)
-                .output()?;
-            if !out.status.success() {
-                return Err(Failure::Git);
-            }
-            let id = oid(out.stdout)?;
+                .stdin(msg);
+            let id = oid(crate::process::run(
+                &mut cmd,
+                crate::process::Policy::Commit,
+                c,
+            )?)?;
             if head.is_some_and(|h| h.id.0 == id) {
                 return Err(Failure::Empty);
             }
@@ -296,7 +310,7 @@ impl CommitPlan {
                 .map(|v| v.id.0.clone())
                 .unwrap_or_else(|| "0".repeat(id.len()));
             c.check()?;
-            update(&b, &s.metadata.head, &old, &id)?;
+            update(&b, lock, s, &old, &id)?;
             Ok(Effect::Commit(ObjectId(id)))
         });
         if !self.amend
@@ -322,56 +336,38 @@ fn oid(bytes: Vec<u8>) -> Result<String> {
     }
     Ok(s.into())
 }
-fn update(b: &Backend, head: &Head, old: &str, new: &str) -> Result<()> {
-    let mut child = b
-        .cmd(&["update-ref", "--stdin", "-m", "Flux commit"])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .spawn()?;
-    let mut sent = false;
-    let result = (|| {
-        let mut input = child.stdin.take().ok_or(Failure::Git)?;
-        let mut reader = BufReader::new(child.stdout.take().ok_or(Failure::Git)?);
-        writeln!(input, "start\nupdate HEAD {new} {old}\nprepare").map_err(|_| Failure::RefLock)?;
-        for expected in ["start: ok\n", "prepare: ok\n"] {
-            let mut line = String::new();
-            reader.read_line(&mut line)?;
-            if line != expected {
-                return Err(Failure::RefLock);
-            }
-        }
-        // HEAD is locked by prepare. Check the symbolic target even if another branch has the same tip.
-        let bytes = fs::read(b.loc.git_dir.join("HEAD"))?;
-        let expected = match head {
-            Head::Detached(_) => old.as_bytes().to_vec(),
-            Head::Unborn(n) | Head::Attached(n, _) => {
-                [b"ref: refs/heads/".as_slice(), &n.0].concat()
-            }
-        };
-        if bytes.trim_ascii() != expected {
-            return Err(Failure::Stale);
-        }
-        sent = true;
-        writeln!(input, "commit").map_err(|_| Failure::Unknown)?;
-        drop(input);
-        let mut line = String::new();
-        reader.read_line(&mut line).map_err(|_| Failure::Unknown)?;
-        if line != "commit: ok\n" {
-            return Err(Failure::Unknown);
-        }
-        Ok(())
-    })();
-    drop(child.stdin.take());
-    let exit = child.wait();
-    result?;
-    if !sent
-        || !exit.map_err(|_| Failure::Unknown)?.success()
-        || oid(b
-            .run(&["rev-parse", "HEAD"], &[])
-            .map_err(|_| Failure::Unknown)?)
+fn update(b: &Backend, lock: &Lock, s: &Snapshot, old: &str, new: &str) -> Result<()> {
+    let head = &s.metadata.head;
+    use crate::process::{Policy, Running};
+    let mut cmd = b.cmd(&["update-ref", "--stdin", "-m", "Flux commit"]);
+    cmd.stdin(Stdio::piped());
+    let mut child = Running::start(&mut cmd, Policy::Reference, &b.cancel)?;
+    child
+        .prepare(format!("start\nupdate HEAD {new} {old}\nprepare\n").as_bytes())
+        .map_err(|e| match e {
+            Error::Command(_) | Error::Changed => Failure::RefLock,
+            other => other.into(),
+        })?;
+    let bytes = fs::read(b.loc.git_dir.join("HEAD"))?;
+    let expected = match head {
+        Head::Detached(_) => old.as_bytes().to_vec(),
+        Head::Unborn(n) | Head::Attached(n, _) => [b"ref: refs/heads/".as_slice(), &n.0].concat(),
+    };
+    if bytes.trim_ascii() != expected {
+        return Err(Failure::Stale);
+    }
+    validate(s, &b.cancel)?;
+    if !lock.matches() {
+        return Err(Failure::IndexLock);
+    }
+    b.cancel.check()?;
+    child.publish().map_err(|_| Failure::Unknown)?;
+    let mut verify = b.cmd(&["rev-parse", "HEAD"]);
+    if crate::process::run(&mut verify, Policy::Reference, &Cancel::default())
         .ok()
+        .and_then(|v| oid(v).ok())
         .as_deref()
-            != Some(new)
+        != Some(new)
     {
         return Err(Failure::Unknown);
     }
@@ -399,11 +395,11 @@ impl Undo {
             && s.metadata.operation.is_none()
     }
     pub fn execute(self, s: &Snapshot, c: &Cancel) -> Receipt {
-        transact(s, c, |_, _| {
+        transact(s, c, |_, lock| {
             if !self.matches(s) {
                 return Err(Failure::Stale);
             }
-            let b = Backend::new(s)?;
+            let b = Backend::new(s, c)?;
             let info = CommitInfo::inspect(s, &b)?;
             if info.shared
                 || info.parents.as_slice() != [self.parent.0.as_str()]
@@ -412,7 +408,7 @@ impl Undo {
                 return Err(Failure::Unsupported);
             }
             validate(s, c)?;
-            update(&b, &s.metadata.head, &self.current.0, &self.parent.0)?;
+            update(&b, lock, s, &self.current.0, &self.parent.0)?;
             Ok(Effect::Undone(self.parent))
         })
     }
