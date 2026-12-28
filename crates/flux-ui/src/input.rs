@@ -66,6 +66,12 @@ impl Input {
             origin: Point::default(),
         }
     }
+    /// Restore a field before first presentation without emitting an edit.
+    pub fn initialize(&mut self, value: &str) {
+        self.text = value.into();
+        self.anchor = self.text.len();
+        self.caret = self.anchor;
+    }
     pub fn value(&self) -> &str {
         &self.text
     }
