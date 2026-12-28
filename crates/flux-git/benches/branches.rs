@@ -61,6 +61,20 @@ fn main() {
             Arc::new(Catalog::inspect(s.into(), c).unwrap())
         };
         println!("branches {n}");
+        time("spawn", || f.git(&["version"]));
+        time("refs", || {
+            f.git(&["for-each-ref", "--format=%(refname)%00%(objectname)"])
+        });
+        time("subjects", || {
+            f.git(&[
+                "for-each-ref",
+                "--format=%(refname)%00%(subject)%00%(authorname)",
+            ])
+        });
+        let repo = time("discover", || Repository::open(&f.root, c).unwrap());
+        time("snapshot", || {
+            repo.snapshot(0, Default::default(), c).unwrap()
+        });
         let b = time("catalog with snapshot", inspect);
         time("100 searches", || {
             for _ in 0..100 {
