@@ -163,6 +163,7 @@ impl Shell {
                         tab(
                             t,
                             label,
+                            label,
                             page == i,
                             cx.listener(move |s, _, _, cx| {
                                 s.gallery.page = i;
