@@ -49,6 +49,8 @@ pub struct Registry {
     pub groups: Vec<String>,
     pub sort: Sort,
     pub no_restore: bool,
+    #[serde(default)]
+    pub no_drafts: bool,
     pub collapsed: bool,
 }
 #[derive(Clone, Copy, Serialize, Deserialize, Default)]
@@ -330,7 +332,10 @@ mod session_tests {
 fn review_preferences_are_optional_and_round_trip() {
     let mut old = serde_json::to_value(Registry::default()).unwrap();
     old.as_object_mut().unwrap().remove("review");
+    old.as_object_mut().unwrap().remove("no_drafts");
     let mut r: Registry = serde_json::from_value(old).unwrap();
+    assert!(!r.no_drafts);
+    r.no_drafts = true;
     assert_eq!(r.review.context(), 3);
     assert!(!r.review.ignore);
     r.review.split = true;
@@ -339,4 +344,5 @@ fn review_preferences_are_optional_and_round_trip() {
     let next: Registry = serde_json::from_slice(&serde_json::to_vec(&r).unwrap()).unwrap();
     assert!(next.review.split && next.review.ignore);
     assert_eq!(next.review.font(), 14.);
+    assert!(next.no_drafts);
 }
