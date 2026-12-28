@@ -8,6 +8,8 @@ mod repository;
 #[cfg(not(feature = "gallery"))]
 mod review;
 mod shell;
+#[cfg(not(feature = "gallery"))]
+mod sync;
 use flux_core::Appearance;
 use gpui::WindowAppearance;
 
