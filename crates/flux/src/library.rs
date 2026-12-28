@@ -216,12 +216,13 @@ impl Shell {
     }
     pub(crate) fn pending_write(&mut self, id: Id, cx: &mut Context<Self>) -> bool {
         #[cfg(not(feature = "gallery"))]
-        if self
-            .lib
-            .data
-            .entries
-            .get(&id)
-            .is_some_and(|e| self.review.writes_to(std::path::Path::new(&e.identity)))
+        if self.sync.running(id)
+            || self
+                .lib
+                .data
+                .entries
+                .get(&id)
+                .is_some_and(|e| self.review.writes_to(std::path::Path::new(&e.identity)))
         {
             self.lib.message =
                 Some("Wait for the pending operation before closing this repository.".into());
