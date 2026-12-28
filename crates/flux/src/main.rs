@@ -3,6 +3,8 @@ mod commands;
 mod gallery;
 mod library;
 mod repository;
+#[cfg(not(feature = "gallery"))]
+mod review;
 mod shell;
 use flux_core::Appearance;
 use gpui::WindowAppearance;
