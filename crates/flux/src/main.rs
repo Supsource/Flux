@@ -1,4 +1,9 @@
+mod commands;
+#[cfg(feature = "gallery")]
+mod gallery;
 mod shell;
+use flux_core::Appearance;
+use gpui::WindowAppearance;
 
 use flux_core::{Preferences, Storage};
 use gpui::{
@@ -7,7 +12,7 @@ use gpui::{
 };
 use tracing::{error, info, warn};
 
-actions!(flux, [ToggleSidebar, Quit]);
+actions!(flux, [ToggleSidebar, OpenPalette, OpenSettings, Quit]);
 
 #[derive(Default)]
 struct Session {
@@ -17,39 +22,54 @@ struct Session {
 }
 impl Global for Session {}
 
-fn toggle_sidebar(cx: &mut App) {
-    let session = cx.global_mut::<Session>();
-    session.preferences.sidebar_hidden ^= true;
-    session.changed = true;
-    info!(
-        hidden = session.preferences.sidebar_hidden,
-        "sidebar toggled"
-    );
-    cx.refresh_windows();
+fn apply_theme(cx: &mut App) {
+    let a = cx.global::<Session>().preferences.appearance;
+    cx.set_window_appearance(match a {
+        Appearance::System => None,
+        Appearance::Dark => Some(WindowAppearance::Dark),
+        Appearance::Light => Some(WindowAppearance::Light),
+    });
+    sync_theme(cx.window_appearance(), cx);
+}
+fn sync_theme(system: WindowAppearance, cx: &mut App) {
+    let dark = cx.global::<Session>().preferences.appearance.dark(matches!(
+        system,
+        WindowAppearance::Dark | WindowAppearance::VibrantDark
+    ));
+    if cx
+        .try_global::<flux_ui::Theme>()
+        .is_none_or(|t| t.dark != dark)
+    {
+        cx.set_global(flux_ui::Theme::new(dark));
+        cx.refresh_windows();
+    }
 }
 
 fn start(cx: &mut App) {
     cx.set_global(Session::default());
-    let load = cx.background_spawn(async {
-        let storage = Storage::discover()?;
-        storage.load().map(|prefs| (storage, prefs))
-    });
-    cx.spawn(async move |cx| {
-        match load.await {
-            Ok((storage, prefs)) => cx.update(|cx| {
-                let session = cx.global_mut::<Session>();
-                session.storage = Some(storage);
-                // A click during startup takes precedence over the saved preference.
-                if !session.changed {
-                    session.preferences = prefs;
-                    cx.refresh_windows();
-                }
-            }),
-            Err(error) => warn!(%error, "preferences unavailable, using session defaults"),
-        }
-    })
-    .detach();
-
+    apply_theme(cx);
+    if !cfg!(feature = "gallery") {
+        let load = cx.background_spawn(async {
+            let storage = Storage::discover()?;
+            storage.load().map(|prefs| (storage, prefs))
+        });
+        cx.spawn(async move |cx| {
+            match load.await {
+                Ok((storage, prefs)) => cx.update(|cx| {
+                    let session = cx.global_mut::<Session>();
+                    session.storage = Some(storage);
+                    // A click during startup takes precedence over the saved preference.
+                    if !session.changed {
+                        session.preferences = prefs;
+                        apply_theme(cx);
+                        cx.refresh_windows();
+                    }
+                }),
+                Err(error) => warn!(%error, "preferences unavailable, using session defaults"),
+            }
+        })
+        .detach();
+    }
     cx.on_app_quit(|cx| {
         let session = cx.remove_global::<Session>();
         cx.background_spawn(async move {
@@ -78,12 +98,33 @@ fn start(cx: &mut App) {
     cx.bind_keys([
         KeyBinding::new(toggle, ToggleSidebar, None),
         KeyBinding::new(quit, Quit, None),
+        KeyBinding::new(
+            if commands::MAC {
+                "cmd-shift-p"
+            } else {
+                "ctrl-shift-p"
+            },
+            OpenPalette,
+            None,
+        ),
+        KeyBinding::new(
+            if commands::MAC { "cmd-," } else { "ctrl-," },
+            OpenSettings,
+            None,
+        ),
     ]);
-    cx.on_action(|_: &ToggleSidebar, cx| toggle_sidebar(cx));
+
     cx.on_action(|_: &Quit, cx| cx.quit());
     cx.set_menus([
-        Menu::new("Flux").items([MenuItem::action("Quit Flux", Quit)]),
-        Menu::new("View").items([MenuItem::action("Toggle Sidebar", ToggleSidebar)]),
+        Menu::new("Flux").items([
+            MenuItem::action("Appearance…", OpenSettings),
+            MenuItem::separator(),
+            MenuItem::action("Quit Flux", Quit),
+        ]),
+        Menu::new("View").items([
+            MenuItem::action("Command Palette…", OpenPalette),
+            MenuItem::action("Toggle Sidebar", ToggleSidebar),
+        ]),
     ]);
 
     let bounds = Bounds::centered(None, size(px(1000.), px(660.)), cx);
@@ -97,7 +138,11 @@ fn start(cx: &mut App) {
             }),
             ..Default::default()
         },
-        |_, cx| cx.new(|_| shell::Shell),
+        |w, cx| {
+            w.observe_window_appearance(|w, cx| sync_theme(w.appearance(), cx))
+                .detach();
+            cx.new(|cx| shell::Shell::new(w, cx))
+        },
     );
     cx.spawn(async move |cx| match open.await {
         Ok(_) => cx.update(|cx| {
@@ -117,5 +162,7 @@ fn main() {
         .with_writer(std::io::stderr)
         .init();
     info!(version = env!("CARGO_PKG_VERSION"), "starting Flux");
-    gpui_platform::application().run(start);
+    gpui_platform::application()
+        .with_assets(flux_ui::Icons)
+        .run(start);
 }
