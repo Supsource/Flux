@@ -207,6 +207,7 @@ impl Repository {
         cancel: &Cancel,
     ) -> Result<Snapshot> {
         cancel.check()?;
+        let index_stamp = mutation::stamp(&self.location)?;
         let status = if self.location.worktree.is_some() {
             Some(self.status(options, cancel)?)
         } else {
@@ -216,7 +217,11 @@ impl Repository {
         if metadata.head != read_head(&self.inner.to_thread_local())? {
             return Err(Error::Changed);
         }
+        if mutation::stamp(&self.location)? != index_stamp {
+            return Err(Error::Changed);
+        }
         Ok(Snapshot {
+            index_stamp,
             generation,
             location: self.location.clone(),
             metadata,
