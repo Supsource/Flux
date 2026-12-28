@@ -40,6 +40,7 @@ pub struct Panel {
     name: Entity<Input>,
     message: Entity<Input>,
     commit: Entity<Input>,
+    historical: Option<String>,
     page: Action,
     filter: usize,
     switch: bool,
@@ -107,6 +108,7 @@ impl Panel {
             error: None,
             job: None,
             generation: 0,
+            historical: None,
             after_load: None,
         }
     }
@@ -180,6 +182,23 @@ fn store(b: &Catalog) -> std::io::Result<Storage> {
     }
 }
 impl Shell {
+    pub fn branch_at(&mut self, a: Action, id: String, w: &mut Window, cx: &mut Context<Self>) {
+        self.branches(a, w, cx);
+        if self.overlay != Some(Overlay::Branches) {
+            return;
+        }
+        if self.branches.after_load.is_some() {
+            self.branches.historical = Some(id)
+        } else {
+            self.apply_historical(id, w, cx)
+        }
+    }
+    fn apply_historical(&mut self, id: String, w: &mut Window, cx: &mut Context<Self>) {
+        let p = &mut self.branches;
+        p.track = false;
+        p.commit.update(cx, |v, cx| v.set_value(&id, w, cx));
+        p.name.update(cx, |v, cx| v.clear(w, cx));
+    }
     pub fn branches(&mut self, a: Action, w: &mut Window, cx: &mut Context<Self>) {
         let Some((_, snap)) = &self.repo.current else {
             return;
@@ -202,6 +221,7 @@ impl Shell {
         p.query.update(cx, |v, cx| v.clear(w, cx));
         p.commit.update(cx, |v, cx| v.clear(w, cx));
         p.filter = 0;
+        p.historical = None;
         p.page = if a == Quick { Quick } else { Manage };
         p.error = None;
         p.base = None;
@@ -276,7 +296,11 @@ impl Shell {
                         if let Some(a) = p.after_load.take()
                             && !matches!(a, Manage | Quick)
                         {
-                            s.branch_command(a, w, cx)
+                            let id = p.historical.take();
+                            s.branch_command(a, w, cx);
+                            if let Some(id) = id {
+                                s.apply_historical(id, w, cx)
+                            }
                         }
                     }
                     Ok(Loaded::Comparison(v)) => p.comparison = Some(Arc::new(v)),
@@ -637,7 +661,7 @@ mod tests {
                 let v = s.branches.comparison.clone().unwrap();
                 assert_eq!(v.files.len(), 1);
                 s.dismiss(w, cx);
-                s.show_delta(v, 0, cx)
+                s.show_delta(v.delta.clone(), 0, cx)
             })
         });
         cx.run_until_parked();
