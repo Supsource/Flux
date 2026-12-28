@@ -1,3 +1,5 @@
+#[cfg(not(feature = "gallery"))]
+mod accounts;
 mod commands;
 #[cfg(feature = "gallery")]
 mod gallery;
@@ -252,6 +254,13 @@ fn start(cx: &mut App) {
 }
 
 fn main() {
+    #[cfg(unix)]
+    if std::env::args_os().nth(1).as_deref() == Some("--flux-credential".as_ref()) {
+        if flux_git::credential::helper().is_err() {
+            std::process::exit(1)
+        }
+        return;
+    }
     tracing_subscriber::fmt()
         .with_writer(std::io::stderr)
         .init();
