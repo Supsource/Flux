@@ -140,3 +140,21 @@ Run `cargo bench -p flux-core --bench registry`, `cargo bench -p flux-git --benc
 | Large, existing profile | 135 | 103,856 | 106,577,920 | 1.34 / 0.18 |
 
 The large standalone launch used staged changes. The interaction run began with 5,001 unstaged paths. Peak sampled RSS during interaction was 116,544 KiB. A later sample after repeated close/reopen and return to the small fixture was 109,024 KiB. This does not prove a leak or establish a memory ceiling. Window-open timing excludes work before tracing initialization and does not measure repository readiness or first GPU presentation. No cache purge, GPU frame capture or frame-rate measurement was performed.
+
+## Phase 7B
+
+Apple M2, macOS 15.5, Rust 1.101.0. Run `cargo bench -p flux-auth --bench accounts`. Release means on synthetic local data follow. No real store, API or clone timing is inferred.
+
+| Work | Mean |
+|---|---:|
+| Read and validate 100 accounts, 1,000 iterations | 38.112 µs |
+| Resolve one remote override, 100,000 iterations | 14 ns |
+| Switch default and persist 100 accounts, 100 iterations | 3.827 ms |
+| Parse 333 mock pages of 30, 50 iterations | 1.896 ms |
+| Search 9,990 names, 100 iterations | 388.438 µs |
+
+Repeat the Phase 7A commands above. Registry load/search at 10,000 took 26.330/3.708 ms. Five warm activations took 10.370 ms. Warm refresh at 5,000 paths took 5.119 ms. Warm 2,500/50,000-line comparisons took 3.160/262.199 ms. The shorter diff rose from 1.624 ms in 7A, near 3.175 ms in Phase 6. Rust highlighting took 11.698 ms. The debug review harness measured 32.257 ms cached split, 111.746/138.674 ms for twenty inline/split jumps and 12.564 ms tree redraw.
+
+Three mutation runs gave line staging of 53.493, 53.881 and 55.662 ms and 5,000-path unstaging of 62.719, 86.710 and 65.733 ms. Medians improved versus 7A's 60.664 and 80.598 ms. The slow unstaging sample still exceeded that baseline. Large stage/refresh medians were 417.222/74.654 ms. Host contention and caches varied. Treat the spread as reason to repeat, without attributing causality.
+
+For native startup, follow the macOS procedure above with two synthetic accounts in the active metadata file. One debug QA run measured 277 ms between start and window-open logs. Account metadata is loaded on demand. A repeat with the uninstrumented debug executable measured 202 ms with two saved accounts and two fixture repositories. These observations cannot establish a startup regression.
