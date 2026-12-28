@@ -1725,6 +1725,7 @@ dependencies = [
  "image",
  "notify",
  "rustix",
+ "sha2",
  "tempfile",
  "tree-sitter-highlight",
  "tree-sitter-javascript",
