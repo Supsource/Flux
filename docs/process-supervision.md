@@ -39,3 +39,7 @@ Index publication syncs a candidate, checks relevant inputs and lock ownership a
 ## Tests
 
 Run `cargo test -p flux-git process::tests`, `cargo test -p flux-git --test provision` and `cargo test -p flux-git --test mutations`. Test subprocesses use the test executable with fixed modes, closed stdin and isolated working directories for filesystem effects. Include both Windows and Unix runners when changing cleanup.
+
+## Explicit GitHub clone
+
+The supervisor services a nonblocking Unix listener between process polls. The broker checks kernel peer group membership and grants one exact HTTPS host/path request. A private temporary directory owns the socket. The fixed helper invokes the current executable in credential mode before GUI startup. Only get can request a grant. Store and erase have no persistent effect. Git tracing and inherited helper configuration stay cleared. Credentials never enter the supervisor's output buffer through this channel. The broker drops on completion, spawn error, cancellation or timeout. A connected request has 300 ms socket I/O timeouts. Diagnostic drains classify selected SSH and HTTP failures from individual chunks without retaining raw bytes. See [credentials](credentials.md).
