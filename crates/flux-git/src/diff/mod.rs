@@ -38,6 +38,7 @@ impl Request {
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Endpoint {
+    Commit,
     Head,
     Index,
     Worktree,
