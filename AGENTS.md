@@ -54,3 +54,10 @@ Read docs/repository-mutations.md, docs/staging.md and docs/commits.md. Keep eve
 Treat every cached snapshot and selection as stale until revalidated. Check ownership, location, active operation, HEAD, index and affected endpoints under the appropriate Git locks. Preserve unrelated staged, unstaged and untracked content. Never override a lock, silently widen a selection, execute repository code or overwrite a newer edit. Report cancellation, publication, partial effects and uncertain outcomes separately. Explain recovery scope, storage, retention and failure before introducing destructive actions.
 
 Test only in isolated disposable repositories and profiles. Compare index entries, disk bytes, refs, trees and history against standard Git. Exercise stale inputs, competing writers, failure cleanup and tab changes. Run both default and all-feature suites. The gallery omits production review.
+
+## Process and profile reliability
+
+- Read docs/process-supervision.md and docs/compatibility.md before changing Git execution. Every production Git child must use flux-git's private process supervisor. Keep typed commands, explicit directories, isolated environments, concurrent bounded drains, deadlines, cancellation, process-tree ownership and redacted errors. No shell interpolation, general-purpose runners or credential-bearing diagnostics.
+- Protect the prepared ref transaction. Stop before commit or report an uncertain post-send outcome and reinspect. Never retry an ambiguous mutation automatically. Test failing and noisy children, descendants, timeouts, cancellation and lock replacement.
+- Hold the production profile lock for every profile writer. Serialize atomic saves by revision and preserve unreadable state. Keep drafts outside Git and the registry, keyed by worktree and subject to the save preference. Never log drafts, recovery records or Git streams.
+- Check conversion changes against exact staged Git blobs and untouched disk/index entries. Keep unsupported formats and executable filters blocked. Preserve separate engine and desktop CI. Report actual platforms tested and distinguish native, harness and benchmark measurements.
