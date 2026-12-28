@@ -289,14 +289,16 @@ pub fn tabs(t: Theme) -> Stateful<Div> {
 }
 pub fn tab(
     t: Theme,
-    title: &'static str,
+    id: impl Into<ElementId>,
+    title: impl Into<SharedString>,
     active: bool,
     click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> Stateful<Div> {
-    item(t, title, active, click)
+    let title = title.into();
+    item(t, id, active, click)
         .role(Role::Tab)
-        .aria_label(title)
-        .child(title)
+        .aria_label(title.clone())
+        .child(div().max_w(MENU).truncate().child(title))
 }
 pub fn crumb(
     t: Theme,
