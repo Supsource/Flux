@@ -158,3 +158,26 @@ Repeat the Phase 7A commands above. Registry load/search at 10,000 took 26.330/3
 Three mutation runs gave line staging of 53.493, 53.881 and 55.662 ms and 5,000-path unstaging of 62.719, 86.710 and 65.733 ms. Medians improved versus 7A's 60.664 and 80.598 ms. The slow unstaging sample still exceeded that baseline. Large stage/refresh medians were 417.222/74.654 ms. Host contention and caches varied. Treat the spread as reason to repeat, without attributing causality.
 
 For native startup, follow the macOS procedure above with two synthetic accounts in the active metadata file. One debug QA run measured 277 ms between start and window-open logs. Account metadata is loaded on demand. A repeat with the uninstrumented debug executable measured 202 ms with two saved accounts and two fixture repositories. These observations cannot establish a startup regression.
+
+## Phase 7C
+
+Run `cargo bench -p flux-git --bench remote`. The release fixture starts from a committed file, publishes to an isolated bare server, imports linear history using fast-import, fetches, integrates and pushes one further commit. Times are individual wall-clock observations in milliseconds on the same M2 host. Local transfers include Git startup, validation and ref publication. The synthetic linear commits reuse their tree, so checkout cost for a large changed tree remains unmeasured.
+
+| Measurement | 20 commits | 10,000 commits |
+|---|---:|---:|
+| Initial config and snapshot | 21.97 | 14.24 |
+| Publish and track | 146.11 | 142.78 |
+| Fetch | 123.08 | 268.13 |
+| Post-fetch snapshot | 1.26 | 1.26 |
+| Tracking and divergence | 21.61 | 46.44 |
+| Ten inspections reusing counts | 133.94 | 138.32 |
+| Pull including another fetch | 255.15 | 334.45 |
+| Post-pull inspection | 21.16 | 21.81 |
+| Push | 96.59 | 172.05 |
+| Post-push inspection | 22.25 | 23.23 |
+
+Repeated inspectors still pay for local config processes. No history traversal runs from render. The benchmark excludes hosted latency, live authentication and server-side processing outside the bare fixture.
+
+The existing 10,000-entry registry load/search measured 26.006/3.834 ms. Five activations took 10.136 ms warm. Warm 5,000-path refresh measured 5.087 ms. Warm 2,500/50,000-line comparisons took 1.614/265.949 ms. Debug review jumps took 109.307/136.896 ms for twenty inline/split moves. Account load, resolution, persisted switch, page parsing and search measured 60.156 µs, 17 ns, 4.098 ms, 2.212 ms and 367.304 µs.
+
+Three runs measured line staging at 56.878, 56.853 and 51.388 ms and 5,000-path unstaging at 66.801, 67.805 and 61.971 ms. The medians rose from 53.881 and 65.733 ms in 7B to 56.853 and 66.801 ms. Large staging ranged from 419.271 to 682.763 ms. Account load also rose from 38.112 µs. Repeat under controlled host load before attributing regressions to specific changes. No safety checks were removed.
