@@ -42,3 +42,7 @@ harness = false
 
 [target.'cfg(windows)'.dependencies]
 command-group.workspace = true
+
+[[bench]]
+name = "remote"
+harness = false
