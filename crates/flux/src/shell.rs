@@ -23,6 +23,8 @@ pub(crate) enum Overlay {
 
 pub struct Shell {
     #[cfg(not(feature = "gallery"))]
+    pub(crate) history: crate::history::Panel,
+    #[cfg(not(feature = "gallery"))]
     pub(crate) branches: crate::branches::Panel,
     #[cfg(not(feature = "gallery"))]
     pub(crate) sync: crate::sync::Panel,
@@ -124,6 +126,8 @@ impl Shell {
             #[cfg(not(feature = "gallery"))]
             accounts: crate::accounts::Panel::new(cx),
             #[cfg(not(feature = "gallery"))]
+            history: crate::history::Panel::new(cx),
+            #[cfg(not(feature = "gallery"))]
             branches: crate::branches::Panel::new(cx),
             #[cfg(not(feature = "gallery"))]
             sync: crate::sync::Panel::new(cx),
@@ -221,6 +225,10 @@ impl Shell {
         }
         match cmd {
             #[cfg(not(feature = "gallery"))]
+            Command::Timeline(a) => return self.timeline(a, w, cx),
+            #[cfg(not(feature = "gallery"))]
+            Command::History => return self.toggle_history(w, cx),
+            #[cfg(not(feature = "gallery"))]
             Command::Review(a) => return self.review_action(a, w, cx),
             Command::Open => return self.choose_repository(cx),
             Command::Refresh => return self.refresh(flux_git::Refresh::Full, cx),
@@ -283,7 +291,25 @@ impl Shell {
             return;
         }
         #[cfg(not(feature = "gallery"))]
-        if self.overlay.is_none() && self.review_key(e, w, cx) {
+        if self.overlay.is_none()
+            && (if key == "f3" {
+                self.toggle_history(w, cx);
+                true
+            } else if self.history.active && !self.review.comparing() {
+                let m = e.keystroke.modifiers;
+                !m.platform && !m.control && !m.alt && self.history_key(key, w, cx)
+            } else {
+                if self.review_key(e, w, cx) {
+                    true
+                } else if self.history.active && self.review.comparing() && key == "escape" {
+                    self.exit_delta(cx);
+                    w.focus(&self.history.focus, cx);
+                    true
+                } else {
+                    false
+                }
+            })
+        {
             w.prevent_default();
             cx.stop_propagation();
             return;
@@ -476,7 +502,13 @@ impl Shell {
             #[cfg(not(feature = "gallery"))]
             Command::Remote(a) => self.remote_available(a),
             #[cfg(not(feature = "gallery"))]
-            Command::Review(a) => self.review.available(a),
+            Command::Timeline(a) => self.timeline_available(a),
+            #[cfg(not(feature = "gallery"))]
+            Command::History => self.repo.current.is_some(),
+            #[cfg(not(feature = "gallery"))]
+            Command::Review(a) => {
+                (!self.history.active || self.review.comparing()) && self.review.available(a)
+            }
             Command::Next | Command::Previous => self.lib.data.tabs.len() > 1,
             Command::Reopen => self.lib.closed.is_some(),
             Command::Favorite | Command::Reveal | Command::Manage | Command::Remove => {
@@ -825,6 +857,10 @@ impl Render for Shell {
                 s.execute(Command::Quit, w, cx)
             }))
             .on_action(cx.listener(|s, _: &OpenRepo, w, cx| s.execute(Command::Open, w, cx)))
+            .on_action(cx.listener(|_s, _: &ToggleHistory, _w, _cx| {
+                #[cfg(not(feature = "gallery"))]
+                _s.execute(Command::History, _w, _cx);
+            }))
             .on_action(cx.listener(|_s, _: &ManageBranches, _w, _cx| {
                 #[cfg(not(feature = "gallery"))]
                 _s.branches(crate::branches::Action::Manage, _w, _cx);
