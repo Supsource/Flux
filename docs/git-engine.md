@@ -2,7 +2,7 @@
 
 ## Explicit provisioning
 
-Only `provision::Request::run` accepts creation and cloning operations. Gitoxide creates local repositories and validates both workflows. The typed clone operation uses the installed Git executable discovered by the CLI adapter, direct arguments, isolated configuration, restricted protocols, a private working directory and a cancellable child. See [repository management](repository-management.md) for destination checks, authentication, partial output and recovery. The remaining API is read-only.
+The provision request exposes run for ordinary creation and clone, plus run_with for a single-use account credential. Both share destination checks, the write lease and process supervisor. The engine rechecks the exact destination before accepting the [credential](credentials.md). Gitoxide creates local repositories and validates both workflows. The typed clone operation uses the installed Git executable discovered by the CLI adapter, direct arguments, isolated configuration, restricted protocols, a private working directory and a cancellable child. See [repository management](repository-management.md) for destination checks, authentication, partial output and recovery. Local mutations use a separate typed API.
 
 ## API and backend choices
 
@@ -24,13 +24,15 @@ fn inspect(path: &Path, cancel: &Cancel) -> Result<Snapshot> {
 | model | Flux-owned values for locations, refs, commits, operations and changes |
 | status | Combine tree-to-index and index-to-worktree deltas by native path |
 | watch | Monitor lifetime and coalesced invalidation signals |
-| cli | Installed Git capability and ref-format probes, dedicated clone transport and process cleanup |
+| cli | Installed Git capability and ref-format probes, dedicated clone transport |
+| process | Private supervised execution, independent pipe readers, deadlines, cancellation and process groups |
+| mutation | Reviewed writes, private indexes, guarded ref updates and recovery |
 | provision | Destination checks, Gitoxide initialization, optional files and result validation |
 | lib | Public exports, cooperative Cancel and structured Error |
 
 [Gitoxide 0.91.0](https://docs.rs/gix/0.91.0/gix/) (MIT OR Apache-2.0) supplies all production repository reads. Default features are off. We enable sha1, sha256, status and parallel. A thread-safe handle shares the object store and each operation creates a thread-local handle. No history walk, remote transport or speculative blob preload is involved. Status may read changed contents for hashing or rename matching. Flux does not apply index updates from the iterator.
 
-The optional `cli::Git` looks for a native executable in absolute PATH entries. The host must provide a trusted PATH. Its public probes are version and check-ref-format. Provisioning separately uses the executable for clone. Version extracts a numeric triplet under the C locale and exposes a porcelain v2 capability estimate. Ref validation requires a refs/ prefix and uses the exit code. Arguments go directly to the executable with an explicit working directory, closed stdin, a cleared environment, disabled interactive prompts, protocols, pager and optional locks. Anonymous files from tempfile 3.27 (MIT OR Apache-2.0) capture both streams without pipe backpressure. The small stdout result is read after exit. Raw stderr is discarded for privacy. Cancellation or timeout kills and waits for the direct child. Setup, spawn and cleanup can exceed the supplied execution deadline. There is no general-purpose command runner or automatic fallback. Git status can invoke configured clean filters, so the only CLI status comparison runs in isolated tests and benchmarks.
+The optional `cli::Git` looks for a native executable in absolute PATH entries. The host must provide a trusted PATH. Its public probes are version and check-ref-format. Provisioning separately uses the executable for clone. Version extracts a numeric triplet under the C locale and exposes a porcelain v2 capability estimate. Ref validation requires a refs/ prefix and uses the exit code. Arguments go directly to the executable with an explicit working directory, closed stdin, a cleared environment, disabled interactive prompts, protocols, pager and optional locks. [Shared supervision](process-supervision.md) drains both pipes, counts and discards stderr, bounds stdout and owns process teardown. Setup, spawn and cleanup can exceed the supplied execution deadline. There is no general-purpose command runner or automatic fallback. Git status can invoke configured clean filters, so the only CLI status comparison runs in isolated tests and benchmarks.
 
 ## Discovery and trust
 
@@ -65,3 +67,7 @@ Errors retain safe categories, I/O kinds or process exit codes. Detailed backend
 ## Selected-file comparisons
 
 [Read-only comparisons](diff-engine.md) reuse Repository, Snapshot, FileStatus and Cancel. Request full status for selectable rows. Submodule status also records the observed checkout ID when Gitoxide supplies it. The desktop only requests ignored entries after explicit opt-in. Status reports changed paths independently of the selected comparison and its whitespace options. No staging API is exposed.
+
+## Remote boundary
+
+[Remote operations](remote-operations.md) use the full snapshot plus separate local Git configuration and ancestry probes. Remote inspection can spawn supervised local Git commands. Ordinary Gitoxide inspection remains independent of installed Git. The locked Gitoxide feature set provides refs and status without enabling network transport. Remote state retains the exact snapshot used for review. Rebuild it after any local or external mutation. A missing or incomplete graph must never become a fabricated zero count.

@@ -54,3 +54,24 @@ Read docs/repository-mutations.md, docs/staging.md and docs/commits.md. Keep eve
 Treat every cached snapshot and selection as stale until revalidated. Check ownership, location, active operation, HEAD, index and affected endpoints under the appropriate Git locks. Preserve unrelated staged, unstaged and untracked content. Never override a lock, silently widen a selection, execute repository code or overwrite a newer edit. Report cancellation, publication, partial effects and uncertain outcomes separately. Explain recovery scope, storage, retention and failure before introducing destructive actions.
 
 Test only in isolated disposable repositories and profiles. Compare index entries, disk bytes, refs, trees and history against standard Git. Exercise stale inputs, competing writers, failure cleanup and tab changes. Run both default and all-feature suites. The gallery omits production review.
+
+## Process and profile reliability
+
+- Read docs/process-supervision.md and docs/compatibility.md before changing Git execution. Every production Git child must use flux-git's private process supervisor. Keep typed commands, explicit directories, isolated environments, concurrent bounded drains, deadlines, cancellation, process-tree ownership and redacted errors. No shell interpolation, general-purpose runners or credential-bearing diagnostics.
+- Protect the prepared ref transaction. Stop before commit or report an uncertain post-send outcome and reinspect. Never retry an ambiguous mutation automatically. Test failing and noisy children, descendants, timeouts, cancellation and lock replacement.
+- Hold the production profile lock for every profile writer. Serialize atomic saves by revision and preserve unreadable state. Keep drafts outside Git and the registry, keyed by worktree and subject to the save preference. Never log drafts, recovery records or Git streams.
+- Check conversion changes against exact staged Git blobs and untouched disk/index entries. Keep unsupported formats and executable filters blocked. Preserve separate engine and desktop CI. Report actual platforms tested and distinguish native, harness and benchmark measurements.
+
+## Optional authentication
+
+- Read docs/authentication.md, docs/credentials.md and docs/security/authentication.md before editing account operations. Keep Git identity, transport and hosting separate. Never require an account or touch a vault or network at startup.
+- Use flux-auth for provider operations and approved OS storage. Keep the resolved numeric ID immutable through each job. Validate host, protocol, path and returned identity. Never fall back to a different account, plaintext, arbitrary commands or external helpers.
+- Preserve least privilege and the shared Git supervisor. Keep grants, codes, headers and helper output out of URLs, argv, environment variables, metadata, traces and screenshots. Do not derive Debug for secret-bearing types.
+- Use isolated fixtures and mock services. Exercise wrong-host, cross-account, cancellation, rotation and storage-failure paths. Live testing requires specific authorization and disposable resources. Describe actual platform and provider evidence. Never infer production readiness from mocks.
+
+## Remote operations
+
+- Read docs/remote-operations.md and docs/security/remote-operations.md. Route all remote work through flux_git::remote on background workers. Revalidate the snapshot and effective fetch or push destination before resolving an account. Keep user choice explicit, local work offline and stage reporting honest.
+- Preserve shared writer exclusion, process supervision, transport isolation and bounded output. Never execute arbitrary helpers or bypass required hooks, host checks, branch protection or provider permissions. Never log remote URLs, server output or credentials.
+- Keep fetch, integration, publication and tracking distinct. Preserve staged, working, ignored and untracked files. Never automatically merge, stash, rebase, force, prune or retry uncertain operations. A lease must include the single reviewed branch and exact immutable old ID. Verify the remote after uncertainty.
+- Test with isolated bare remotes and competing clones. Verify real refs, checkout bytes, stale leases, partial outcomes, per-tab routing and both themes. Never use personal remotes for write tests. Repeat the remote benchmark after changes.

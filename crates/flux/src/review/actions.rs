@@ -19,7 +19,9 @@ impl Shell {
         let key = e.keystroke.key.as_str();
         let a = match key {
             "escape" if r.writes.has_dialog() => Mutate(Write::Dismiss),
-            "f12" if r.writes.confirming() => Mutate(Write::Confirm),
+            "f12" if r.writes.confirming() && r.confirmation.is_focused(w) && !e.is_held => {
+                Mutate(Write::Confirm)
+            }
             "f9" => Mutate(Write::Compose),
             "enter" if cmd && r.tab.composing => Mutate(Write::Submit),
             "escape" if r.tab.composing => Mutate(Write::CloseComposer),

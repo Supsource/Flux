@@ -100,3 +100,84 @@ Run `cargo bench -p flux-git --bench mutations`. Apple M2, macOS 15.5, Apple Git
 One selected addition took 55.287 ms, both halves of the replacement 55.576 ms, commit 79.336 ms and amend 78.287 ms. Commit timings start after identity inspection. Initial 5,000-path unstaging took 756.839 ms. Sharing tree scans across sibling paths reduced it to 68.602 ms in the next run. Concurrent build activity produced a 166.479 ms sample. Git subprocess startup, repeated checks and full-index comparisons remain substantial costs.
 
 The registry suite's median of five 10,000-entry loads was 24.720 ms. Five activations took 10.146 ms warm. Native clean / dirty warm medians were 2.013 / 2.173 ms at 250 and 4.500 / 4.497 ms at 5,000. Refresh rose from 2.085 to 2.460 ms and 4.598 to 5.016 ms respectively. The reader now hashes the index around inspection. The 2,500-line diff rose from 2.735 to 3.175 ms, while 50,000 lines went from 261.785 to 259.966 ms. Retrieval and comparison took 1.917 ms versus 1.857 previously. These runs do not isolate causes.
+
+## Phase 7A reliability measurements
+
+Same M2 host, macOS 15.5, Rust 1.101.0, Apple Git 2.39.5. For the index tests run `cargo bench -p flux-git --bench mutations` three times. Times below are wall-clock ms. Before is one pre-change run in this session. After is the median of three optimized runs using generated local fixtures. Results include processing, process startup and validation. They exclude UI activity.
+
+| Paths | Stage before / after | Unstage before / after | Refresh before / after |
+|---:|---:|---:|---:|
+| 1 | 82.062 / 65.421 | 43.477 / 43.049 | 1.312 / 1.209 |
+| 100 | 84.794 / 69.678 | 39.696 / 43.442 | 2.440 / 2.297 |
+| 1,000 | 152.033 / 129.041 | 44.307 / 46.101 | 13.823 / 13.218 |
+| 5,000 | 430.866 / 418.070 | 63.183 / 70.862 | 71.864 / 80.598 |
+
+| Operation | Before | After |
+|---|---:|---:|
+| One selected line | 54.583 | 60.664 |
+| Replacement hunk | 53.610 | 51.055 |
+| Commit | 84.453 | 77.182 |
+| Amend | 78.469 | 76.892 |
+
+Five supervised version probes took 31.288 ms together. A repeat single-file stage including a fresh snapshot took 61.209 ms. Flux caches only the version by executable path, size and modification time, uses the Gitoxide object hash width, avoids untracked enumeration for tracked-only staging, shares attribute/config reads within each validation pass and avoids cloning the entire expected index map. Final checks, bounded drains and raw index format validation add cost. Several unstaging, refresh and line measurements increased. The timings do not isolate individual changes.
+
+### Existing suites
+
+Run `cargo bench -p flux-core --bench registry`, `cargo bench -p flux-git --bench inspection` and `cargo bench -p flux-git --bench diff`. At 10,000 registry entries load/search measured 27.653/4.261 ms. Five activations took 10.528 ms warm. The 5,000-file refresh warm median was 13.017 ms on one run. Two dedicated repeats measured 5.158 and 5.095 ms, close to Phase 6's 5.016 ms. The outlier was not reproduced. Warm 2,500 and 50,000 line comparisons took 1.624 and 274.491 ms. Rust highlighting took 12.058 ms. Host load and filesystem caching affect these measurements.
+
+`FLUX_PROFILE=1 cargo test -p flux review_scale -- --nocapture` measured 1.323 s through initial inline layout, 32.879 ms to cached split, 119.837/137.584 ms for twenty inline/split jumps and 12.899 ms for tree redraw in the debug GPUI harness.
+
+### Native macOS reproduction
+
+1. Build `cargo build --workspace --locked`. Prepare an isolated home and a two-file repository with working changes. Prepare a second repository with 5,000 small files plus a 30,000-line Rust file. Change every small file and every tenth Rust line after committing. Use no personal repositories.
+2. Run `HOME="$TEMP_PROFILE" /usr/bin/time -l target/debug/flux "$FIXTURE"` with a fresh profile, repeat with the same profile, then use the large fixture. Compare the starting Flux and window opened log timestamps. After about three seconds record `ps -p PID -o rss=,time=` and quit normally. Record the time utility's maximum resident set and process CPU time. The measured runs launched the debug executable in a temporary local macOS app wrapper.
+3. For navigation, sample ps approximately every 80 ms while switching tabs, scrolling to row 5,000 in both presentations, resizing, rapidly advancing through 15 paths and staging the batch. Compare the resulting index count with standard Git. Close and reopen the large fixture several times. This session used a temporary GPUI action driver for interaction, removed after testing.
+
+| Native run | Start log to window (ms) | RSS near 3 s (KiB) | Maximum RSS (bytes) | User / system CPU (s) |
+|---|---:|---:|---:|---:|
+| Small, fresh profile | 380 | 91,712 | 94,142,464 | 0.14 / 0.16 |
+| Small, repeat | 169 | 86,640 | 94,027,776 | 0.16 / 0.04 |
+| Large, existing profile | 135 | 103,856 | 106,577,920 | 1.34 / 0.18 |
+
+The large standalone launch used staged changes. The interaction run began with 5,001 unstaged paths. Peak sampled RSS during interaction was 116,544 KiB. A later sample after repeated close/reopen and return to the small fixture was 109,024 KiB. This does not prove a leak or establish a memory ceiling. Window-open timing excludes work before tracing initialization and does not measure repository readiness or first GPU presentation. No cache purge, GPU frame capture or frame-rate measurement was performed.
+
+## Phase 7B
+
+Apple M2, macOS 15.5, Rust 1.101.0. Run `cargo bench -p flux-auth --bench accounts`. Release means on synthetic local data follow. No real store, API or clone timing is inferred.
+
+| Work | Mean |
+|---|---:|
+| Read and validate 100 accounts, 1,000 iterations | 38.112 µs |
+| Resolve one remote override, 100,000 iterations | 14 ns |
+| Switch default and persist 100 accounts, 100 iterations | 3.827 ms |
+| Parse 333 mock pages of 30, 50 iterations | 1.896 ms |
+| Search 9,990 names, 100 iterations | 388.438 µs |
+
+Repeat the Phase 7A commands above. Registry load/search at 10,000 took 26.330/3.708 ms. Five warm activations took 10.370 ms. Warm refresh at 5,000 paths took 5.119 ms. Warm 2,500/50,000-line comparisons took 3.160/262.199 ms. The shorter diff rose from 1.624 ms in 7A, near 3.175 ms in Phase 6. Rust highlighting took 11.698 ms. The debug review harness measured 32.257 ms cached split, 111.746/138.674 ms for twenty inline/split jumps and 12.564 ms tree redraw.
+
+Three mutation runs gave line staging of 53.493, 53.881 and 55.662 ms and 5,000-path unstaging of 62.719, 86.710 and 65.733 ms. Medians improved versus 7A's 60.664 and 80.598 ms. The slow unstaging sample still exceeded that baseline. Large stage/refresh medians were 417.222/74.654 ms. Host contention and caches varied. Treat the spread as reason to repeat, without attributing causality.
+
+For native startup, follow the macOS procedure above with two synthetic accounts in the active metadata file. One debug QA run measured 277 ms between start and window-open logs. Account metadata is loaded on demand. A repeat with the uninstrumented debug executable measured 202 ms with two saved accounts and two fixture repositories. These observations cannot establish a startup regression.
+
+## Phase 7C
+
+Run `cargo bench -p flux-git --bench remote`. The release fixture starts from a committed file, publishes to an isolated bare server, imports linear history using fast-import, fetches, integrates and pushes one further commit. Times are individual wall-clock observations in milliseconds on the same M2 host. Local transfers include Git startup, validation and ref publication. The synthetic linear commits reuse their tree, so checkout cost for a large changed tree remains unmeasured.
+
+| Measurement | 20 commits | 10,000 commits |
+|---|---:|---:|
+| Initial config and snapshot | 21.97 | 14.24 |
+| Publish and track | 146.11 | 142.78 |
+| Fetch | 123.08 | 268.13 |
+| Post-fetch snapshot | 1.26 | 1.26 |
+| Tracking and divergence | 21.61 | 46.44 |
+| Ten inspections reusing counts | 133.94 | 138.32 |
+| Pull including another fetch | 255.15 | 334.45 |
+| Post-pull inspection | 21.16 | 21.81 |
+| Push | 96.59 | 172.05 |
+| Post-push inspection | 22.25 | 23.23 |
+
+Repeated inspectors still pay for local config processes. No history traversal runs from render. The benchmark excludes hosted latency, live authentication and server-side processing outside the bare fixture.
+
+The existing 10,000-entry registry load/search measured 26.006/3.834 ms. Five activations took 10.136 ms warm. Warm 5,000-path refresh measured 5.087 ms. Warm 2,500/50,000-line comparisons took 1.614/265.949 ms. Debug review jumps took 109.307/136.896 ms for twenty inline/split moves. Account load, resolution, persisted switch, page parsing and search measured 60.156 µs, 17 ns, 4.098 ms, 2.212 ms and 367.304 µs.
+
+Three runs measured line staging at 56.878, 56.853 and 51.388 ms and 5,000-path unstaging at 66.801, 67.805 and 61.971 ms. The medians rose from 53.881 and 65.733 ms in 7B to 56.853 and 66.801 ms. Large staging ranged from 419.271 to 682.763 ms. Account load also rose from 38.112 µs. Repeat under controlled host load before attributing regressions to specific changes. No safety checks were removed.

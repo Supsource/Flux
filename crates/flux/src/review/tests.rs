@@ -272,6 +272,9 @@ fn write_workflow(cx: &mut TestAppContext) {
     };
     cx.simulate_keystrokes("f6");
     cx.run_until_parked();
+    cx.simulate_keystrokes("f12");
+    cx.run_until_parked();
+    assert_eq!(a.git(&["show", ":file"]), b"base\n");
     act(Write::Confirm, cx);
     assert_eq!(a.git(&["show", ":file"]), b"next\n");
     act(Write::Dismiss, cx);

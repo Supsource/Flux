@@ -8,7 +8,7 @@ use std::{
     fs,
     path::Path,
     process::{Command, Stdio},
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 impl Git {
@@ -16,6 +16,7 @@ impl Git {
         &self,
         dst: &Path,
         o: CloneOptions,
+        credential: Option<crate::credential::Credential>,
         c: &Cancel,
         mut stage: impl FnMut(Stage),
     ) -> Result<()> {
@@ -60,80 +61,40 @@ impl Git {
                 "ssh -F none -o BatchMode=yes -o StrictHostKeyChecking=yes",
             )
             .env("GIT_SSH_VARIANT", "ssh")
-            .args([
-                "-c",
-                "credential.helper=",
-                "-c",
-                "submodule.recurse=false",
-                "clone",
-                "--template=",
-                "--no-local",
-                "--no-recurse-submodules",
-                "--quiet",
-            ]);
+            .args(["-c", "credential.helper=", "-c", "submodule.recurse=false"]);
+        if protocol == "https" {
+            cmd.env("HOME", temp.path()).env("USERPROFILE", temp.path());
+        }
+        let mut broker = credential
+            .map(|key| key.configure(&source, &mut cmd))
+            .transpose()?;
+        cmd.args([
+            "clone",
+            "--template=",
+            "--no-local",
+            "--no-recurse-submodules",
+            "--quiet",
+        ]);
         if !o.branch.is_empty() {
             cmd.arg("--branch").arg(o.branch);
         }
         if o.shallow {
             cmd.arg("--depth=1");
         }
-        cmd.arg("--")
-            .arg(source)
-            .arg(dst)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null());
-        #[cfg(unix)]
-        {
-            use std::os::unix::process::CommandExt;
-            cmd.process_group(0);
-        }
+        cmd.arg("--").arg(source).arg(dst).stdin(Stdio::null());
         c.check()?;
         fs::create_dir(dst)?;
-        let mut child = cmd.spawn()?;
-        let start = Instant::now();
+        let mut child = crate::process::Running::start(&mut cmd, crate::process::Policy::Clone, c)?;
         stage(Stage::Cloning);
-        loop {
-            let check = c.check().and_then(|_| {
-                if start.elapsed() > Duration::from_secs(3600) {
-                    Err(Error::Timeout)
-                } else {
-                    child.try_wait().map_err(Into::into)
-                }
-            });
-            match check {
-                Ok(Some(status)) => {
-                    if !status.success() {
-                        return Err(Error::CloneFailed);
-                    }
-                    break;
-                }
-                Ok(None) => std::thread::sleep(Duration::from_millis(15)),
-                Err(e) => {
-                    #[cfg(unix)]
-                    {
-                        use rustix::process::{Pid, Signal, kill_process_group};
-                        if let Some(pid) = Pid::from_raw(child.id() as i32) {
-                            let _ = kill_process_group(pid, Signal::KILL);
-                        }
-                    }
-                    #[cfg(windows)]
-                    {
-                        if let Some(root) = std::env::var_os("SystemRoot") {
-                            let _ = Command::new(
-                                std::path::PathBuf::from(root).join("System32/taskkill.exe"),
-                            )
-                            .args(["/T", "/F", "/PID", &child.id().to_string()])
-                            .output();
-                        }
-                    }
-                    let _ = child.kill();
-                    child.wait()?;
-                    return Err(e);
-                }
+        let group = child.leader_id();
+        match child.finish_with(|| {
+            if let Some(b) = &mut broker {
+                b.tick(group)
             }
+        }) {
+            Err(Error::Command(_)) => Err(Error::CloneFailed),
+            other => other.map(drop),
         }
-        Ok(())
     }
 }
 

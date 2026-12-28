@@ -1,3 +1,5 @@
+#[cfg(not(feature = "gallery"))]
+mod accounts;
 mod commands;
 #[cfg(feature = "gallery")]
 mod gallery;
@@ -6,6 +8,8 @@ mod repository;
 #[cfg(not(feature = "gallery"))]
 mod review;
 mod shell;
+#[cfg(not(feature = "gallery"))]
+mod sync;
 use flux_core::Appearance;
 use gpui::WindowAppearance;
 
@@ -252,10 +256,27 @@ fn start(cx: &mut App) {
 }
 
 fn main() {
+    #[cfg(unix)]
+    if std::env::args_os().nth(1).as_deref() == Some("--flux-credential".as_ref()) {
+        if flux_git::credential::helper().is_err() {
+            std::process::exit(1)
+        }
+        return;
+    }
     tracing_subscriber::fmt()
         .with_writer(std::io::stderr)
         .init();
     info!(version = env!("CARGO_PKG_VERSION"), "starting Flux");
+    #[cfg(not(feature = "gallery"))]
+    let _profile = match Storage::discover().and_then(|s| s.lock_profile()) {
+        Ok(lock) => lock,
+        Err(_) => {
+            error!(
+                "Flux profile unavailable. Close any other Flux window or check local data permissions."
+            );
+            return;
+        }
+    };
     gpui_platform::application()
         .with_assets(flux_ui::Icons)
         .run(start);

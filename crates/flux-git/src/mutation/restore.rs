@@ -67,6 +67,9 @@ fn store(root: &Path, dest: &Path, data: &[u8]) -> Result<()> {
     crate::repository::owned(root)?;
     let dir = File::open(root)?;
     dir.try_lock().map_err(|_| Failure::Recovery)?;
+    if dest.try_exists()? {
+        load(dest)?;
+    }
     if !dest.try_exists()? && fs::read_dir(root)?.take(8).count() == 8 {
         return Err(Failure::Recovery);
     }
@@ -78,6 +81,13 @@ fn store(root: &Path, dest: &Path, data: &[u8]) -> Result<()> {
     Ok(())
 }
 fn load(file: &Path) -> Result<Vec<u8>> {
+    let parent = file.parent().ok_or(Failure::Recovery)?;
+    let meta = parent.symlink_metadata().map_err(|_| Failure::Recovery)?;
+    if !meta.is_dir() || meta.mode() & 0o077 != 0 {
+        return Err(Failure::Recovery);
+    }
+    crate::repository::owned(parent).map_err(|_| Failure::Recovery)?;
+    crate::repository::owned(file).map_err(|_| Failure::Recovery)?;
     let f = File::from(
         open(
             file,
@@ -87,7 +97,11 @@ fn load(file: &Path) -> Result<Vec<u8>> {
         .map_err(|_| Failure::Recovery)?,
     );
     let m = f.metadata()?;
-    if !m.is_file() || m.mode() & 0o077 != 0 || m.len() > diff::MAX_BYTES as u64 + 4200 {
+    if !m.is_file()
+        || m.nlink() != 1
+        || m.mode() & 0o077 != 0
+        || m.len() > diff::MAX_BYTES as u64 + 4200
+    {
         return Err(Failure::Recovery);
     }
     let mut raw = vec![];
@@ -141,7 +155,7 @@ impl Restoration {
         if !matches!(mode, 0o100644 | 0o100755) || t.sources.iter().any(|v| v.lfs) {
             return Err(Failure::Unsupported);
         }
-        Backend::new(&s)?.attrs(std::slice::from_ref(&path), true)?;
+        Backend::new(&s, c)?.attrs(std::slice::from_ref(&path), true)?;
         let before = original(&s, &path, c)?;
         if before.bytes != t.sources[1].text.as_bytes()
             || d.files[1].mode.is_none() != (before.mode == 0)
@@ -170,7 +184,6 @@ impl Restoration {
         })
     }
     pub fn recovery(s: Arc<Snapshot>, root: PathBuf, c: &Cancel) -> Result<Self> {
-        validate(&s, c)?;
         let raw = load(&slot(&root, &s))?;
         let int = |i: usize| u32::from_le_bytes([raw[i], raw[i + 1], raw[i + 2], raw[i + 3]]);
         if raw[40..72] != s.index_stamp.ok_or(Failure::Stale)? {
@@ -209,10 +222,13 @@ impl Restoration {
         })
     }
     pub fn execute(self, c: &Cancel) -> Receipt {
-        transact(&self.s, c, |_, _| {
+        transact(&self.s, c, |_, lock| {
             let dest = slot(&self.root, &self.s);
             let verify = || -> Result<()> {
                 validate(&self.s, c)?;
+                if !lock.matches() {
+                    return Err(Failure::IndexLock);
+                }
                 if original(&self.s, &self.path, c)? != self.before {
                     return Err(Failure::Stale);
                 }
@@ -224,12 +240,15 @@ impl Restoration {
                     return Err(Failure::Stale);
                 }
             } else {
-                Backend::new(&self.s)?.attrs(std::slice::from_ref(&self.path), true)?;
+                Backend::new(&self.s, c)?.attrs(std::slice::from_ref(&self.path), true)?;
                 let data = backup(&self.s, &self.path, &self.before, &self.after)?;
                 store(&self.root, &dest, &data).map_err(|_| Failure::Recovery)?;
             }
             self.replace(verify)?;
             if self.recover.is_some() {
+                if load(&dest).ok().as_ref() != self.recover.as_ref() {
+                    return Err(Failure::Partial);
+                }
                 fs::remove_file(dest).map_err(|_| Failure::Partial)?;
                 Ok(Effect::Recovered)
             } else {
@@ -245,6 +264,23 @@ impl Restoration {
         for part in parts {
             dir = openat(&dir, part.as_os_str(), flags, Mode::empty()).map_err(ioerr)?
         }
+        let dir = File::from(dir);
+        let pinned = dir.metadata()?;
+        let verify = || -> Result<()> {
+            verify()?;
+            let parent = self
+                .s
+                .location
+                .root
+                .join(&self.path)
+                .parent()
+                .ok_or(Failure::Stale)?
+                .metadata()?;
+            if parent.dev() != pinned.dev() || parent.ino() != pinned.ino() {
+                return Err(Failure::Stale);
+            }
+            Ok(())
+        };
         let temp = format!(
             ".flux-{}-{}",
             std::process::id(),

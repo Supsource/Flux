@@ -6,31 +6,41 @@ use std::{
 };
 pub(super) struct Backend<'a> {
     pub loc: &'a Location,
+    pub cancel: Cancel,
     git: crate::cli::Git,
     dir: tempfile::TempDir,
     pub index: PathBuf,
 }
 impl<'a> Backend<'a> {
-    pub fn new(s: &'a Snapshot) -> Result<Self> {
+    pub fn new(s: &'a Snapshot, c: &Cancel) -> Result<Self> {
+        Self::open(s, c, true)
+    }
+    pub(super) fn inspect(s: &'a Snapshot, c: &Cancel) -> Result<Self> {
+        Self::open(s, c, false)
+    }
+    fn open(s: &'a Snapshot, c: &Cancel, copy: bool) -> Result<Self> {
         let loc = &*s.location;
         let git = crate::cli::Git::discover()?;
-        let dir = tempfile::tempdir()?;
+        let mut builder = tempfile::Builder::new();
+        builder.prefix("flux-index-");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            builder.permissions(fs::Permissions::from_mode(0o700));
+        }
+        let dir = builder.tempdir()?;
         let index = dir.path().join("index");
-        if s.index_stamp.is_some() {
-            fs::copy(loc.git_dir.join("index"), &index)?;
+        if copy && s.index_stamp.is_some() {
+            fs::write(&index, reviewed_index(s)?)?;
         }
         let b = Self {
             loc,
+            cancel: c.clone(),
             git,
             dir,
             index,
         };
-        if b.git.version(
-            &loc.root,
-            &Cancel::default(),
-            std::time::Duration::from_secs(5),
-        )? < crate::cli::Version(2, 39, 0)
-        {
+        if b.git.mutation_version(&loc.root, c)? < crate::cli::Version(2, 39, 0) {
             return Err(Failure::MissingGit);
         }
         Ok(b)
@@ -89,11 +99,11 @@ impl<'a> Backend<'a> {
             f.seek(SeekFrom::Start(0))?;
             cmd.stdin(f);
         }
-        let out = cmd.output()?;
-        if !out.status.success() {
-            return Err(Failure::Git);
-        }
-        Ok(out.stdout)
+        let policy = match args[0] {
+            "cat-file" | "write-tree" | "for-each-ref" => crate::process::Policy::Commit,
+            _ => crate::process::Policy::Index,
+        };
+        Ok(crate::process::run(&mut cmd, policy, &self.cancel)?)
     }
     pub fn config(&self) -> Result<std::collections::HashMap<String, String>> {
         let out = self.run(&["config", "--includes", "--null", "--list"], &[])?;
@@ -120,8 +130,29 @@ impl<'a> Backend<'a> {
         }
         Ok(cfg)
     }
+    pub fn check_index_hooks(&self, cfg: &std::collections::HashMap<String, String>) -> Result<()> {
+        if cfg.contains_key("core.hookspath")
+            || cfg.keys().any(|key| key.starts_with("hook."))
+            || self
+                .loc
+                .common_dir
+                .join("hooks/post-index-change")
+                .try_exists()?
+        {
+            return Err(Failure::Hooks);
+        }
+        Ok(())
+    }
     pub fn attrs(&self, paths: &[PathBuf], partial: bool) -> Result<Vec<bool>> {
         let cfg = self.config()?;
+        self.attributes(paths, partial, &cfg)
+    }
+    pub fn attributes(
+        &self,
+        paths: &[PathBuf],
+        partial: bool,
+        cfg: &std::collections::HashMap<String, String>,
+    ) -> Result<Vec<bool>> {
         let autocrlf = cfg.get("core.autocrlf").is_some_and(|s| {
             !matches!(
                 s.to_ascii_lowercase().as_str(),
@@ -151,7 +182,8 @@ impl<'a> Backend<'a> {
         let mut values = vec![];
         for path in paths {
             let name = raw(path)?;
-            let mut normalize = autocrlf;
+            let mut normalize = false;
+            let mut binary = false;
             for key in [
                 "filter",
                 "working-tree-encoding",
@@ -165,13 +197,15 @@ impl<'a> Backend<'a> {
                 }
                 let value = fields.next().ok_or(Failure::Conversion)?;
                 match (key, value) {
-                    ("text", b"unset") => normalize = false,
+                    ("text", b"unset") => binary = true,
                     ("text", b"set") | ("eol", b"lf" | b"crlf") => normalize = true,
                     (_, b"unspecified" | b"unset") => (),
                     _ => return Err(Failure::Conversion),
                 }
             }
-            if normalize && (partial || autocrlf) {
+            // -text wins over eol. Explicit text rules override autocrlf guessing.
+            normalize &= !binary;
+            if (normalize && partial) || (!binary && !normalize && autocrlf) {
                 return Err(Failure::Conversion);
             }
             values.push(normalize)
@@ -196,4 +230,14 @@ pub(super) fn raw(path: &Path) -> Result<Vec<u8>> {
         gix::path::into_bstr(path).map_err(|_| Failure::Unsupported)?,
     )
     .to_vec())
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    #[test]
+    fn opaque_path() {
+        use std::os::unix::ffi::OsStrExt;
+        let name = std::ffi::OsStr::from_bytes(b"file-\xff");
+        assert_eq!(super::raw(name.as_ref()).unwrap(), name.as_bytes());
+    }
 }

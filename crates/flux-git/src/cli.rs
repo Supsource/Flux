@@ -4,10 +4,9 @@ use crate::{Cancel, Error, Result};
 use std::{
     env,
     ffi::OsStr,
-    io::{Read, Seek},
     path::{Path, PathBuf},
     process::{Command, Stdio},
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 #[derive(Debug)]
@@ -39,6 +38,34 @@ impl Git {
             }
         }
         Err(Error::MissingGit)
+    }
+    // Cache only the capability probe. Repository state and policy are always live.
+    pub(crate) fn mutation_version(&self, cwd: &Path, c: &Cancel) -> Result<Version> {
+        #[derive(PartialEq)]
+        struct Binary {
+            path: PathBuf,
+            len: u64,
+            modified: std::time::SystemTime,
+        }
+        static LAST: std::sync::Mutex<Option<(Binary, Version)>> = std::sync::Mutex::new(None);
+        c.check()?;
+        let meta = self.executable.metadata()?;
+        let key = Binary {
+            path: self.executable.clone(),
+            len: meta.len(),
+            modified: meta.modified()?,
+        };
+        if let Some((_, v)) = LAST
+            .lock()
+            .map_err(|_| Error::Internal)?
+            .as_ref()
+            .filter(|(k, _)| k == &key)
+        {
+            return Ok(*v);
+        }
+        let version = self.version(cwd, c, Duration::from_secs(5))?;
+        *LAST.lock().map_err(|_| Error::Internal)? = Some((key, version));
+        Ok(version)
     }
     pub fn version(&self, cwd: &Path, cancel: &Cancel, timeout: Duration) -> Result<Version> {
         let out = self.run(cwd, &["--version".as_ref()], cancel, timeout)?;
@@ -82,9 +109,6 @@ impl Git {
         if !cwd.is_dir() {
             return Err(Error::Invalid);
         }
-        // Separate anonymous files prevent either stream from filling a pipe and blocking cancellation.
-        let mut out = tempfile::tempfile()?;
-        let err = tempfile::tempfile()?;
         let mut cmd = Command::new(&self.executable);
         cmd.current_dir(&cwd).env_clear();
         #[cfg(windows)]
@@ -103,40 +127,8 @@ impl Git {
             .env("GIT_ALLOW_PROTOCOL", "")
             .arg("--no-pager")
             .args(args)
-            .stdin(Stdio::null())
-            .stdout(out.try_clone()?)
-            .stderr(err);
-        let start = Instant::now();
-        let mut child = cmd.spawn().map_err(|e| {
-            if e.kind() == std::io::ErrorKind::NotFound {
-                Error::MissingGit
-            } else {
-                e.into()
-            }
-        })?;
-        loop {
-            let result = cancel.check().and_then(|_| {
-                if start.elapsed() >= timeout {
-                    Err(Error::Timeout)
-                } else {
-                    child.try_wait().map_err(Into::into)
-                }
-            });
-            match result {
-                Ok(Some(exit)) if exit.success() => break,
-                Ok(Some(exit)) => return Err(Error::Command(exit.code())),
-                Ok(None) => std::thread::sleep(Duration::from_millis(3)),
-                Err(e) => {
-                    let _ = child.kill();
-                    child.wait()?;
-                    return Err(e);
-                }
-            }
-        }
-        out.rewind()?;
-        let mut bytes = Vec::new();
-        out.read_to_end(&mut bytes)?;
-        Ok(bytes)
+            .stdin(Stdio::null());
+        crate::process::run(&mut cmd, crate::process::Policy::Probe(timeout), cancel)
     }
 }
 #[cfg(test)]

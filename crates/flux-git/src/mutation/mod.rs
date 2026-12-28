@@ -9,6 +9,7 @@ mod partial;
 pub use partial::{Lines, Partial};
 mod backend;
 mod index;
+pub mod remote;
 use crate::{Cancel, Error, Location, Repository, Snapshot};
 use backend::Backend;
 pub use index::{Direction, Files};
@@ -41,6 +42,8 @@ pub enum Failure {
     Permission,
     Full,
     Cancelled,
+    Timeout,
+    OutputLimit,
     Git,
     MissingGit,
     Unknown,
@@ -70,11 +73,15 @@ impl Failure {
             }
             Self::Message => "Enter a nonempty single-line subject.",
             Self::Empty => "No eligible changes. Check the index and your selection.",
-            Self::Hooks => "Git hooks are configured. Commit with your trusted Git client.",
+            Self::Hooks => "Git hooks are configured. Use your trusted Git client.",
             Self::Signing => "Signing is required. Use your configured signing client.",
             Self::Recovery => "Recovery unavailable. Check local storage and the current file.",
             Self::Permission => "Permission denied. Check repository ownership and write access.",
             Self::Full => "Storage is full. Free space and inspect repository state.",
+            Self::Timeout => {
+                "Git timed out before publication. Refresh and check repository state."
+            }
+            Self::OutputLimit => "Git output exceeded the safety limit. Try a smaller selection.",
             Self::Cancelled => "Cancelled before publication.",
             Self::Git => {
                 "Git could not prepare this operation. Refresh and inspect the repository."
@@ -100,16 +107,23 @@ impl From<io::Error> for Failure {
 impl From<Error> for Failure {
     fn from(e: Error) -> Self {
         match e {
+            Error::Timeout => Self::Timeout,
+            Error::OutputLimit => Self::OutputLimit,
+            Error::Command(_) | Error::Internal => Self::Git,
             Error::Cancelled => Self::Cancelled,
             Error::MissingGit => Self::MissingGit,
             Error::Untrusted | Error::Permission => Self::Permission,
-            Error::Unsupported => Self::Unsupported,
+            Error::Io(io::ErrorKind::StorageFull) => Self::Full,
+            Error::Io(_) => Self::Git,
+            Error::Format | Error::Unsupported => Self::Unsupported,
             _ => Self::Stale,
         }
     }
 }
 pub(crate) fn stamp(loc: &Location) -> crate::Result<Option<[u8; 32]>> {
-    let path = loc.git_dir.join("index");
+    fingerprint(&loc.git_dir.join("index"))
+}
+fn regular(path: &Path) -> crate::Result<Option<File>> {
     match path.symlink_metadata() {
         Ok(meta) if !meta.is_file() => {
             return Err(io::Error::other("Expected regular index").into());
@@ -117,10 +131,40 @@ pub(crate) fn stamp(loc: &Location) -> crate::Result<Option<[u8; 32]>> {
         Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e.into()),
         _ => {}
     }
-    let mut f = match File::open(path) {
+    let mut open = File::options();
+    open.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        let flags = rustix::fs::OFlags::NOFOLLOW | rustix::fs::OFlags::NONBLOCK;
+        open.custom_flags(flags.bits() as i32);
+    }
+    let f = match open.open(path) {
         Ok(f) => f,
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
         Err(e) => return Err(e.into()),
+    };
+    if !f.metadata()?.is_file() {
+        return Err(Error::Unsupported);
+    }
+    Ok(Some(f))
+}
+fn reviewed_index(s: &Snapshot) -> Result<Vec<u8>> {
+    const MAX: u64 = 64 * 1024 * 1024;
+    let f = regular(&s.location.git_dir.join("index"))?.ok_or(Failure::Stale)?;
+    let mut bytes = Vec::new();
+    f.take(MAX + 1).read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > MAX {
+        return Err(Failure::OutputLimit);
+    }
+    if Some(Sha256::digest(&bytes).into()) != s.index_stamp {
+        return Err(Failure::Stale);
+    }
+    Ok(bytes)
+}
+fn fingerprint(path: &Path) -> crate::Result<Option<[u8; 32]>> {
+    let Some(mut f) = regular(path)? else {
+        return Ok(None);
     };
     let mut digest = Sha256::new();
     let mut buf = [0; 65536];
@@ -199,9 +243,20 @@ impl Lock {
             b.is_file() && a.created().is_ok() && a.created().ok() == b.created().ok()
         }
     }
-    fn publish(&mut self, loc: &Location, bytes: &[u8]) -> Result<()> {
+    fn publish(
+        &mut self,
+        s: &Snapshot,
+        c: &Cancel,
+        bytes: &[u8],
+        check: impl FnOnce() -> Result<()>,
+    ) -> Result<()> {
         self.file.write_all(bytes)?;
         self.file.sync_all()?;
+        // Recheck after writing and syncing the candidate, before the single rename.
+        let loc = &s.location;
+        check()?;
+        validate(s, c)?;
+        c.check()?;
         if !self.matches() {
             return Err(Failure::IndexLock);
         }
@@ -279,6 +334,24 @@ fn transact(
         validate(s, c)?;
         let mut lock = Lock::acquire(&s.location)?;
         let r = validate(s, c)?;
+        if s.index_stamp.is_some() {
+            // File::at dissolves split-index links. Inspect the raw extensions instead.
+            let git = r.inner.to_thread_local();
+            let data = reviewed_index(s)?;
+            let (index, _) = gix::index::State::from_bytes(
+                &data,
+                SystemTime::now().into(),
+                git.object_hash(),
+                gix::index::decode::Options {
+                    alloc_limit_bytes: Some(128 * 1024 * 1024),
+                    ..Default::default()
+                },
+            )
+            .map_err(|_| Failure::Unsupported)?;
+            if index.is_sparse() || index.link().is_some() {
+                return Err(Failure::Unsupported);
+            }
+        }
         c.check()?;
         run(&r, &mut lock)
     })();
@@ -299,6 +372,32 @@ mod support;
 #[cfg(test)]
 mod safety {
     use super::*;
+    #[test]
+    fn external_index_replacement_during_publication() {
+        let f = support::Fixture::new();
+        f.write("a", "one");
+        f.commit();
+        let c = Cancel::default();
+        let r = Repository::open(&f.root, &c).unwrap();
+        let s = r.snapshot(1, Default::default(), &c).unwrap();
+        let index = f.root.join(".git/index");
+        let old = fs::read(&index).unwrap();
+        f.write("a", "two");
+        f.git(&["add", "a"]);
+        let newer = fs::read(&index).unwrap();
+        fs::write(&index, &old).unwrap();
+        let mut lock = Lock::acquire(&s.location).unwrap();
+        assert_eq!(
+            lock.publish(&s, &c, &old, || {
+                fs::write(&index, &newer)?;
+                Ok(())
+            }),
+            Err(Failure::Stale)
+        );
+        drop(lock);
+        assert_eq!(fs::read(index).unwrap(), newer);
+        assert_eq!(f.git(&["show", ":a"]), b"two");
+    }
     #[test]
     fn guards() {
         let f = support::Fixture::new();

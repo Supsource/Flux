@@ -137,16 +137,16 @@ impl Files {
     }
     pub fn execute(self, c: &Cancel) -> Receipt {
         transact(&self.s, c, |r, lock| {
-            let b = Backend::new(&self.s)?;
+            let b = Backend::new(&self.s, c)?;
             let git = r.inner.to_thread_local();
             let mut changes = BTreeMap::new();
+            let cfg = b.config()?;
+            b.check_index_hooks(&cfg)?;
+            let mut normalization = None;
+            let mut added = Vec::new();
             match self.direction {
                 Direction::Stage => {
-                    let normalize = b.attrs(&self.paths, false)?;
-                    let cfg = b.config()?;
-                    let untracked =
-                        b.run(&["ls-files", "--others", "--exclude-standard", "-z"], &[])?;
-                    let allowed: HashSet<_> = untracked.split(|b| *b == 0).collect();
+                    let normalize = b.attributes(&self.paths, false, &cfg)?;
                     let index = git.index_or_empty().map_err(|_| Failure::Git)?;
                     for ((path, d), convert) in
                         self.paths.iter().zip(&self.expected).zip(&normalize)
@@ -154,8 +154,8 @@ impl Files {
                         c.check()?;
                         let name = backend::raw(path)?;
                         let entry = index.entry_by_path(name.as_slice().into());
-                        if entry.is_none() && !allowed.contains(name.as_slice()) {
-                            return Err(Failure::Stale);
+                        if entry.is_none() {
+                            added.push(name.clone());
                         }
                         let mut mode = d.mode;
                         if matches!(mode, 0o100644 | 0o100755)
@@ -176,7 +176,14 @@ impl Files {
                         } else {
                             let mut bytes = d.bytes.clone();
                             if *convert && mode != 0o120000 {
-                                if bytes.contains(&0) || cfg.contains_key("core.safecrlf") {
+                                if bytes.contains(&0)
+                                    || cfg.get("core.safecrlf").is_some_and(|v| {
+                                        !matches!(
+                                            v.to_ascii_lowercase().as_str(),
+                                            "false" | "off" | "no" | "0"
+                                        )
+                                    })
+                                {
                                     return Err(Failure::Conversion);
                                 }
                                 let mut i = 0;
@@ -190,8 +197,14 @@ impl Files {
                         };
                         changes.insert(name, value);
                     }
-                    if b.attrs(&self.paths, false)? != normalize {
-                        return Err(Failure::Stale);
+                    normalization = Some(normalize);
+                    if !added.is_empty() {
+                        let untracked =
+                            b.run(&["ls-files", "--others", "--exclude-standard", "-z"], &[])?;
+                        let allowed: HashSet<_> = untracked.split(|b| *b == 0).collect();
+                        if added.iter().any(|n| !allowed.contains(n.as_slice())) {
+                            return Err(Failure::Stale);
+                        }
                     }
                 }
                 Direction::Unstage => {
@@ -258,21 +271,28 @@ impl Files {
                     }
                 }
             }
-            let bytes = updated(&b, changes)?;
-            for (p, d) in self.paths.iter().zip(&self.expected) {
-                if disk(&self.s.location, p, c)? != *d {
+            let bytes = updated(&b, changes, git.object_hash())?;
+            lock.publish(&self.s, c, &bytes, || {
+                let final_cfg = b.config()?;
+                b.check_index_hooks(&final_cfg)?;
+                if let Some(rules) = normalization
+                    && (cfg != final_cfg || b.attributes(&self.paths, false, &final_cfg)? != rules)
+                {
                     return Err(Failure::Stale);
                 }
-            }
-            validate(&self.s, c)?;
-            c.check()?;
-            lock.publish(&self.s.location, &bytes)?;
+                for (p, d) in self.paths.iter().zip(&self.expected) {
+                    if disk(&self.s.location, p, c)? != *d {
+                        return Err(Failure::Stale);
+                    }
+                }
+                Ok(())
+            })?;
             Ok(Effect::Index)
         })
     }
 }
 type Entries = BTreeMap<Vec<u8>, Option<(u32, String)>>;
-pub(super) fn updated(b: &Backend, changes: Entries) -> Result<Vec<u8>> {
+pub(super) fn updated(b: &Backend, changes: Entries, hash: gix::hash::Kind) -> Result<Vec<u8>> {
     let list = || -> Result<BTreeMap<Vec<u8>, Vec<u8>>> {
         let data = b.run(&["ls-files", "--stage", "-z"], &[])?;
         let mut map = BTreeMap::new();
@@ -288,29 +308,26 @@ pub(super) fn updated(b: &Backend, changes: Entries) -> Result<Vec<u8>> {
         }
         Ok(map)
     };
-    let before = list()?;
-    let mut expected = before.clone();
+    let mut expected = list()?;
+    let mut changed = false;
     let mut input = vec![];
-    let format = b.run(&["rev-parse", "--show-object-format"], &[])?;
-    let null = "0".repeat(if format.starts_with(b"sha256") {
-        64
-    } else {
-        40
-    });
+    let null = "0".repeat(hash.len_in_hex());
     for (path, entry) in changes {
         if let Some((mode, oid)) = entry {
             let header = format!("{mode:o} {oid} 0");
             input.extend(header.as_bytes());
-            expected.insert(path.clone(), header.into_bytes());
+            let header = header.into_bytes();
+            changed |= expected.get(&path) != Some(&header);
+            expected.insert(path.clone(), header);
         } else {
             input.extend(format!("0 {null}").as_bytes());
-            expected.remove(&path);
+            changed |= expected.remove(&path).is_some();
         }
         input.push(9);
         input.extend(path);
         input.push(0);
     }
-    if expected == before {
+    if !changed {
         return Err(Failure::Empty);
     }
     b.run(&["update-index", "-z", "--index-info"], &input)?;

@@ -21,6 +21,10 @@ pub enum Command {
     Refresh,
     Close,
     Toggle,
+    #[cfg(not(feature = "gallery"))]
+    Remote(crate::sync::Action),
+    #[cfg(not(feature = "gallery"))]
+    Accounts,
     Settings,
     Theme(Appearance),
     ResetLayout,
@@ -42,6 +46,90 @@ pub const THEMES: [(Appearance, Icon); 3] = [
     (Appearance::Dark, Icon::Dark),
 ];
 pub const COMMANDS: &[Entry] = &[
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Remote(crate::sync::Action::Manage),
+        name: "Manage remotes",
+        icon: Icon::Settings,
+        hint: "F4",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Remote(crate::sync::Action::Add),
+        name: "Add remote",
+        icon: Icon::Repository,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Remote(crate::sync::Action::Fetch),
+        name: "Fetch current or selected remote",
+        icon: Icon::Fetch,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Remote(crate::sync::Action::All),
+        name: "Fetch all remotes",
+        icon: Icon::Fetch,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Remote(crate::sync::Action::Pull),
+        name: "Pull fast-forward only",
+        icon: Icon::Pull,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Remote(crate::sync::Action::Push),
+        name: "Push current branch",
+        icon: Icon::Push,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Remote(crate::sync::Action::Publish),
+        name: "Publish current branch",
+        icon: Icon::Push,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Remote(crate::sync::Action::Track),
+        name: "Configure upstream",
+        icon: Icon::Branch,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Remote(crate::sync::Action::Lease),
+        name: "Review force with lease",
+        icon: Icon::Push,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Remote(crate::sync::Action::Refresh),
+        name: "Refresh synchronization state",
+        icon: Icon::Fetch,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Remote(crate::sync::Action::Cancel),
+        name: "Cancel remote operation",
+        icon: Icon::Close,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Accounts,
+        name: "Accounts · GitHub",
+        icon: Icon::Account,
+        hint: "",
+    },
     #[cfg(not(feature = "gallery"))]
     #[cfg(any(target_os = "macos", target_os = "linux"))]
     Entry {

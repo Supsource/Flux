@@ -112,6 +112,13 @@ impl Shell {
         .detach()
     }
     pub(crate) fn close_repository(&mut self, cx: &mut Context<Self>) {
+        if let Some(id) = self.lib.data.active
+            && self.pending_write(id, cx)
+        {
+            return;
+        }
+        #[cfg(not(feature = "gallery"))]
+        self.sync.deactivate(cx);
         if self.lib.opening {
             self.lib.queue.clear();
             self.lib.opening = false;
@@ -136,6 +143,8 @@ impl Shell {
         cx.notify()
     }
     pub(crate) fn open_repository(&mut self, path: PathBuf, cx: &mut Context<Self>) {
+        #[cfg(not(feature = "gallery"))]
+        self.sync.deactivate(cx);
         if let Some(id) = self.lib.data.active
             && !self.lib.opening
             && self.repo.error.is_none()
@@ -248,6 +257,12 @@ impl Shell {
             if let Ok(value) = &result {
                 let l = value.repo.location();
                 if let Some(id) = self.lib.data.record(&l.root, &l.git_dir, relocate) {
+                    if self.lib.cloned.as_ref().is_some_and(|(p, _)| *p == l.root)
+                        && let Some((_, user)) = self.lib.cloned.take()
+                        && let Some(e) = self.lib.data.entries.get_mut(&id)
+                    {
+                        e.github = Some(user)
+                    }
                     self.repo.discard(id, cx);
                     self.lib.missing.remove(&id);
                     self.persist(cx);
@@ -345,7 +360,8 @@ impl Shell {
         #[cfg(not(feature = "gallery"))]
         if state.accepts(generation) {
             if state.error.is_none() {
-                self.sync_review(cx)
+                self.sync_review(cx);
+                self.inspect_remotes(cx)
             } else {
                 self.review.suspend(cx)
             }
@@ -487,6 +503,7 @@ impl Shell {
                     .when(state.running.is_some(), |e| {
                         e.child(spinner(t.muted, "refresh", cx.reduce_motion()))
                     })
+                    .child(self.sync_button(t, cx))
                     .child(refresh)
                     .child(close),
             )

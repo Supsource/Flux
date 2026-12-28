@@ -39,7 +39,9 @@ pub struct Library {
     pub relocate: Option<Id>,
     pub queue: VecDeque<PathBuf>,
     pub message: Option<String>,
-    fields: [Entity<Input>; 4],
+    pub(crate) fields: [Entity<Input>; 4],
+    pub(crate) selected_account: Option<(u64, String, String)>,
+    pub(crate) cloned: Option<(PathBuf, u64)>,
     #[cfg(not(feature = "gallery"))]
     filter: Entity<Input>,
     #[cfg(not(feature = "gallery"))]
@@ -50,6 +52,14 @@ pub struct Library {
     job: Option<Cancel>,
     stage: Stage,
     store: Option<Arc<Storage>>,
+    #[cfg(not(feature = "gallery"))]
+    pub drafts: Option<Arc<flux_core::drafts::Drafts>>,
+    #[cfg(not(feature = "gallery"))]
+    draft_delay: Option<Task<()>>,
+    #[cfg(not(feature = "gallery"))]
+    draft_revision: u64,
+    #[cfg(not(feature = "gallery"))]
+    draft_written: Arc<Mutex<u64>>,
     revision: u64,
     saving: bool,
     modal: FocusHandle,
@@ -76,6 +86,8 @@ impl Library {
         }
         Self {
             data: Registry::default(),
+            selected_account: None,
+            cloned: None,
             missing: Default::default(),
             closed: None,
             opening: false,
@@ -93,6 +105,14 @@ impl Library {
             job: None,
             stage: Stage::Checking,
             store: None,
+            #[cfg(not(feature = "gallery"))]
+            drafts: None,
+            #[cfg(not(feature = "gallery"))]
+            draft_delay: None,
+            #[cfg(not(feature = "gallery"))]
+            draft_revision: 0,
+            #[cfg(not(feature = "gallery"))]
+            draft_written: Default::default(),
             revision: 0,
             saving: false,
             modal: cx.focus_handle(),
@@ -106,6 +126,27 @@ impl Library {
         if let Some(job) = &self.job {
             job.cancel()
         }
+    }
+    #[cfg(not(feature = "gallery"))]
+    pub fn flush_drafts(&self, cx: &App) -> Task<bool> {
+        let store = self.store.clone();
+        let revision = self.draft_revision;
+        let written = self.draft_written.clone();
+        let data = self.drafts.clone();
+        cx.background_spawn(async move {
+            if let (Some(store), Some(data)) = (store, data) {
+                let Ok(mut last) = written.lock() else {
+                    return false;
+                };
+                if *last < revision {
+                    if store.save_drafts(&data).is_err() {
+                        return false;
+                    }
+                    *last = revision;
+                }
+            }
+            true
+        })
     }
     pub fn flush(&self, cx: &App) -> Task<bool> {
         let store = self.store.clone();
@@ -138,6 +179,59 @@ impl Shell {
             self.lib.data.sort,
             false,
         ));
+    }
+    #[cfg(not(feature = "gallery"))]
+    pub(super) fn save_message(
+        &mut self,
+        dir: &std::path::Path,
+        subject: &str,
+        body: &str,
+        cx: &mut Context<Self>,
+    ) {
+        let clear = subject.is_empty() && body.is_empty();
+        if self.lib.data.no_drafts && !clear {
+            return;
+        }
+        let Some(d) = &mut self.lib.drafts else {
+            return;
+        };
+        Arc::make_mut(d).set(dir, subject, body);
+        self.lib.draft_revision += 1;
+        let timer = cx
+            .background_executor()
+            .timer(Duration::from_millis(if clear { 0 } else { 300 }));
+        self.lib.draft_delay = Some(cx.spawn(async move |weak, cx| {
+            timer.await;
+            let Ok(task) = weak.update(cx, |s, cx| s.lib.flush_drafts(cx)) else {
+                return;
+            };
+            if !task.await {
+                let _ = weak.update(cx, |s, cx| {
+                    s.lib.message =
+                        Some("Draft storage failed. Keep a copy before quitting.".into());
+                    cx.notify()
+                });
+            }
+        }));
+    }
+    pub(crate) fn pending_write(&mut self, id: Id, cx: &mut Context<Self>) -> bool {
+        #[cfg(not(feature = "gallery"))]
+        if self.sync.running(id)
+            || self
+                .lib
+                .data
+                .entries
+                .get(&id)
+                .is_some_and(|e| self.review.writes_to(std::path::Path::new(&e.identity)))
+        {
+            self.lib.message =
+                Some("Wait for the pending operation before closing this repository.".into());
+            cx.notify();
+            return true;
+        }
+        #[cfg(feature = "gallery")]
+        let _ = (id, cx);
+        false
     }
     pub fn persist(&mut self, cx: &mut Context<Self>) {
         #[cfg(not(feature = "gallery"))]
@@ -172,14 +266,22 @@ impl Shell {
         let load = cx.background_spawn(async {
             let store = Storage::discover()?;
             let r = store.load_registry()?;
-            Ok::<_, std::io::Error>((store, r))
+            let drafts = store.load_drafts().ok();
+            Ok::<_, std::io::Error>((store, r, drafts))
         });
         cx.spawn(async move |weak, cx| {
             let result = load.await;
             let _ =
                 weak.update(cx, |s, cx| {
                     match result {
-                        Ok((store, r)) if s.lib.revision == 0 => {
+                        Ok((store, r,drafts)) if s.lib.revision == 0 => {
+                            #[cfg(not(feature="gallery"))]
+                            {
+                                s.lib.drafts=drafts.map(Arc::new);
+                                if s.lib.drafts.is_none(){s.lib.message=Some("Draft file unavailable. Original preserved. Drafts are session-only.".into());}
+                            }
+                            #[cfg(feature="gallery")]
+                            drop(drafts);
                             s.lib.store = Some(Arc::new(store));
                             s.lib.data = r;
                             #[cfg(not(feature = "gallery"))]
@@ -223,6 +325,9 @@ impl Shell {
     }
     #[cfg(not(feature = "gallery"))]
     fn close_id(&mut self, id: Id, cx: &mut Context<Self>) {
+        if self.pending_write(id, cx) {
+            return;
+        }
         if self.lib.data.active == Some(id) {
             self.lib.opening = false;
             self.lib.relocate = None;
@@ -243,7 +348,8 @@ impl Shell {
             self.persist(cx)
         }
     }
-    fn show(&mut self, p: Panel, w: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn show(&mut self, p: Panel, w: &mut Window, cx: &mut Context<Self>) {
+        self.lib.selected_account = None;
         self.lib.flags = [false; 5];
         self.lib.ignore = 0;
         self.lib.license = 0;
@@ -265,7 +371,12 @@ impl Shell {
             w.focus(&self.lib.modal, cx)
         } else {
             w.focus(
-                &self.lib.fields[if p == Panel::Clone { 3 } else { 0 }].focus_handle(cx),
+                &self.lib.fields[if p == Panel::Clone && self.lib.selected_account.is_none() {
+                    3
+                } else {
+                    0
+                }]
+                .focus_handle(cx),
                 cx,
             )
         }
@@ -407,8 +518,14 @@ impl Shell {
                     w.focus(&self.lib.modal, cx);
                     if !matches!(p, Panel::Remove(_)) {
                         w.focus(
-                            &self.lib.fields[if p == Panel::Clone { 3 } else { 0 }]
-                                .focus_handle(cx),
+                            &self.lib.fields[if p == Panel::Clone
+                                && self.lib.selected_account.is_none()
+                            {
+                                3
+                            } else {
+                                0
+                            }]
+                            .focus_handle(cx),
                             cx,
                         )
                     } else {
@@ -475,6 +592,9 @@ impl Shell {
                 self.persist(cx)
             }
             Panel::Remove(id) => {
+                if self.pending_write(id, cx) {
+                    return;
+                }
                 let active = self.lib.data.active == Some(id);
                 self.repo.discard(id, cx);
                 self.lib.data.remove(id);
@@ -541,15 +661,35 @@ impl Shell {
             return;
         }
         let dest = req.parent.join(&req.name);
+        let selected = self
+            .lib
+            .selected_account
+            .take()
+            .filter(|_| matches!(req.operation, Operation::Clone(_)));
+        let associate = selected.as_ref().map(|v| v.0);
         self.lib.message = None;
         let cancel = Cancel::default();
         self.lib.job = Some(cancel.clone());
         self.lib.stage = Stage::Checking;
         let (tx, rx) = std::sync::mpsc::channel();
         let task = cx.background_spawn(async move {
-            req.run(&cancel, |stage| {
+            let credential = if let Some((id, url, _)) = selected {
+                if !matches!(&req.operation, Operation::Clone(o) if o.source==url) {
+                    return Err("Source changed. Select the GitHub repository again.".to_string());
+                }
+                let store = flux_core::Storage::discover().map_err(|_| "Profile unavailable")?;
+                Some(
+                    flux_auth::Service::new(store.accounts_path())
+                        .credential(id, &url, &cancel)
+                        .map_err(|e| e.message())?,
+                )
+            } else {
+                None
+            };
+            req.run_with(&cancel, credential, |stage| {
                 let _ = tx.send(stage);
             })
+            .map_err(|e| e.to_string())
         });
         cx.spawn(async move |weak, cx| {
             loop {
@@ -580,7 +720,10 @@ impl Shell {
             let _ = weak.update(cx, |s, cx| {
                 s.lib.job = None;
                 match result {
-                    Ok(path) => s.open_many(vec![path], cx),
+                    Ok(path) => {
+                        s.lib.cloned = associate.map(|id| (path.clone(), id));
+                        s.open_many(vec![path], cx)
+                    }
                     Err(e) => {
                         s.lib.message = Some(format!(
                             "{} Inspect {} for any partial output.",

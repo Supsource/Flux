@@ -9,6 +9,7 @@ pub(super) struct Draft {
     pub name: Entity<Input>,
     pub email: Entity<Input>,
     pub info: Option<CommitInfo>,
+    identity_error: Option<Failure>,
     pub amend: Option<flux_git::Head>,
     pub configuring: bool,
     pub undo: Option<Undo>,
@@ -23,6 +24,12 @@ impl Draft {
                     && (d.subject == e || d.body == e || d.name == e || d.email == e)
                 {
                     d.revision += 1;
+                    if (d.subject == e || d.body == e)
+                        && let Some(dir) = s.review.tab.git_dir.clone()
+                    {
+                        let (subject, body) = d.message(cx);
+                        s.save_message(&dir, &subject, &body, cx);
+                    }
                     s.review.cancel_preview();
                 }
                 cx.notify()
@@ -36,11 +43,18 @@ impl Draft {
             name: new(Field::Single, "Repository name for commits"),
             email: new(Field::Single, "Repository email"),
             info: None,
+            identity_error: None,
             amend: None,
             configuring: false,
             undo: None,
             revision: 0,
         }
+    }
+    pub fn message(&self, cx: &App) -> (String, String) {
+        (
+            self.subject.read(cx).value().into(),
+            self.body.read(cx).value().into(),
+        )
     }
     pub fn person(&self, cx: &App) -> Person {
         Person {
@@ -58,11 +72,20 @@ impl Shell {
             return;
         };
         d.info = None;
+        d.identity_error = None;
         let generation = snap.generation;
         let location = snap.location.clone();
-        let task = cx.background_spawn(async move { CommitInfo::read(&snap, &Cancel::default()) });
+        let cancel = Cancel::default();
+        if let Some(old) = self.review.identity_job.replace(cancel.clone()) {
+            old.cancel()
+        }
+        let check = cancel.clone();
+        let task = cx.background_spawn(async move { CommitInfo::read(&snap, &cancel) });
         cx.spawn(async move |weak, cx| {
             let result = task.await;
+            if check.check().is_err() {
+                return;
+            }
             let _ = weak.update(cx, |s, cx| {
                 if s.repo
                     .current
@@ -72,7 +95,7 @@ impl Shell {
                 {
                     match result {
                         Ok(info) => d.info = Some(info),
-                        Err(e) => s.write_issue(e, cx),
+                        Err(e) => d.identity_error = Some(e),
                     }
                     cx.notify()
                 }
@@ -88,9 +111,25 @@ impl Shell {
         let tab = &mut self.review.tab;
         tab.composing = true;
         tab.browsing = false;
-        let d = tab.draft.get_or_insert_with(|| Draft::new(cx));
+        let d = tab.draft.get_or_insert_with(|| {
+            let d = Draft::new(cx);
+            if !self.lib.data.no_drafts
+                && let Some((subject, body)) = self
+                    .lib
+                    .drafts
+                    .as_ref()
+                    .and_then(|d| d.get(&snap.location.git_dir))
+            {
+                d.subject.update(cx, |v, _| v.initialize(subject));
+                d.body.update(cx, |v, _| v.initialize(body));
+            }
+            d
+        });
         if op == Write::CloseComposer {
             tab.composing = false;
+            if let Some(c) = self.review.identity_job.take() {
+                c.cancel()
+            }
             w.focus(&self.review.focus, cx);
             return;
         }
@@ -173,11 +212,58 @@ impl Shell {
                 ),
             )
             .child(d.subject.clone())
-            .child(d.body.clone());
+            .child(d.body.clone())
+            .child(row().child(if self.lib.drafts.is_some() {
+                control(
+                    t,
+                    if self.lib.data.no_drafts {
+                        "Save drafts locally · Off"
+                    } else {
+                        "Save drafts locally · On"
+                    },
+                    Mutate(Write::Remember),
+                    !self.lib.data.no_drafts,
+                    cx,
+                )
+                .tooltip(tooltip(
+                    t,
+                    "All repositories. Clear draft removes a saved message.",
+                ))
+                .into_any_element()
+            } else {
+                div()
+                    .text_color(t.subtle)
+                    .child("Session-only draft")
+                    .into_any_element()
+            }));
         let Some(i) = &d.info else {
+            let fields = if let Some(error) = d.identity_error {
+                fields
+                    .child(div().text_color(t.warning).child(error.message()))
+                    .child(
+                        row()
+                            .child(control(
+                                t,
+                                "Recheck identity",
+                                Mutate(Write::Compose),
+                                false,
+                                cx,
+                            ))
+                            .child(control(
+                                t,
+                                "Clear draft",
+                                Mutate(Write::ClearDraft),
+                                false,
+                                cx,
+                            )),
+                    )
+            } else {
+                fields.child("Checking identity and policy…")
+            };
             return div()
                 .flex_1()
-                .child(fields.child("Checking identity and policy…"));
+                .min_w_0()
+                .child(scroll("commit-form").child(fields));
         };
         let who = i.author_for(amend);
         let mut issue = i.policy;

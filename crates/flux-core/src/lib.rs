@@ -1,4 +1,5 @@
 //! Local application preferences. Call all storage methods from a worker.
+pub mod drafts;
 use directories::ProjectDirs;
 use std::{
     fs,
@@ -55,6 +56,9 @@ pub struct Storage {
 }
 
 impl Storage {
+    pub fn accounts_path(&self) -> PathBuf {
+        self.data.join("github-v1.json")
+    }
     pub fn recovery_dir(&self) -> PathBuf {
         self.data.join("recovery-v1")
     }

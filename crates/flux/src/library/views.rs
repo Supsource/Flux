@@ -492,7 +492,23 @@ impl Shell {
             }
             Panel::Create | Panel::Clone => {
                 if p == Panel::Clone {
-                    el = el.child(field(3, "HTTPS, SSH or local path · omit credentials"))
+                    #[cfg(not(feature = "gallery"))]
+                    {
+                        el = el.child(
+                            action(
+                                t,
+                                "github-browse",
+                                cx.listener(|s, _, w, cx| s.open_accounts(w, cx)),
+                            )
+                            .child(Icon::Account.draw(t.subtle))
+                            .child("Browse GitHub accounts…"),
+                        );
+                    }
+                    if let Some((_, url, login)) = &self.lib.selected_account {
+                        el = el.child(div().truncate().child(format!("@{login}  ·  {url}")))
+                    } else {
+                        el = el.child(field(3, "HTTPS, SSH or local path · omit credentials"))
+                    }
                 }
                 el = el.child(field(0, "Repository folder name")).child(
                     row()

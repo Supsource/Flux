@@ -2,8 +2,9 @@
 
 ## Current boundaries
 
-Cargo resolves one lockfile for four members. The flux binary depends on flux-core, flux-ui and flux-git. These libraries are independent. Only flux and flux-ui link GPUI.
+Cargo resolves one lockfile for five members. The flux binary depends on flux-core, flux-ui, flux-git and flux-auth. The auth crate depends on flux-git for cancellation and a destination-bound transport credential. The Git engine has no dependency on account storage or the hosting API. Only flux and flux-ui link GPUI.
 
+- flux-auth separates provider requests (api.rs), native secret storage (vault.rs), account persistence and selection (lib.rs). The desktop accounts.rs overlay drives worker jobs, displays only the public verification code and rejects stale results. No account database or secure store opens during launch. The [authentication guide](authentication.md) covers registration.
 - `crates/flux/src/main.rs` composes the application, registers actions and the native menu, opens one window and exits on last close. A GPUI global owns the session because preferences must survive destruction of the root view.
 - `crates/flux/src/shell.rs` renders the workspace and manages overlay focus. Commands in `commands.rs` separate preference updates from window actions. The `gallery` feature substitutes an in-memory showcase for production content and skips preference loading.
 - `crates/flux-core/src/registry.rs` stores local library metadata and tab order separately from preferences. The versioned file keeps native paths. No database or runtime dependency is required.
@@ -17,9 +18,9 @@ Cargo resolves one lockfile for four members. The flux binary depends on flux-co
 
 ## Work and failure handling
 
-The shell can paint before preferences load. GPUI's background executor does directory discovery and disk access. A foreground task applies the owned result unless the session has already changed. An edit during initial loading takes precedence over the entire stored snapshot. App-scoped startup tasks are detached. There is no second event loop. Keep future view tasks scoped to their owners, with cancellation and generation checks for results from superseded requests.
+The shell can paint before preferences load. The library loads a separate bounded drafts file alongside the registry. A cancellable timer coalesces edits, and worker-side revision checks serialize publication. [Process supervision](process-supervision.md) stays inside flux-git. GPUI's background executor does directory discovery and disk access. A foreground task applies the owned result unless the session has already changed. An edit during initial loading takes precedence over the entire stored snapshot. App-scoped startup tasks are detached. There is no second event loop. Keep future view tasks scoped to their owners, with cancellation and generation checks for results from superseded requests.
 
-Missing settings select defaults. Read failures emit warnings and disable saving for this session so corrupt data survives. On normal quit a worker replaces the setting using a temporary file in the same directory. GPUI 0.3 limits shutdown callbacks to 200 ms. Early exit before loading, slow disks and crashes can lose this preference. Multiple instances use last-writer-wins. This is unsuitable for repository transactions.
+Missing settings select defaults. Read failures emit warnings and disable saving for this session so corrupt data survives. On normal quit a worker replaces the setting using a temporary file in the same directory. GPUI 0.3 limits shutdown callbacks to 200 ms. Early exit before loading, slow disks and crashes can lose this preference. Before starting the GPUI event loop, production holds an exclusive profile.lock file handle through shutdown. A second launch exits with a diagnostic. No automatic forwarding occurs. This is unsuitable for repository transactions.
 
 Use standard I/O errors at storage boundaries and structured tracing at the point of recovery. Window creation failures log and request quit. Add domain errors when callers need distinct recovery actions.
 
@@ -44,3 +45,7 @@ Introduce modules when features arrive. Split into crates when sharing, build co
 [GitUI](https://github.com/gitui-org/gitui/tree/HEAD/asyncgit) separates asynchronous Git work from input. [GitHub Desktop](https://github.com/desktop/desktop/blob/HEAD/app/src/lib/git/core.ts) centralizes process errors. [rgitui](https://github.com/noahbclarkson/rgitui/blob/HEAD/Cargo.toml) demonstrates how GPUI, Git and graph modules can grow independently. The component library is independent of repository concepts beyond semantic color names and icons.
 
 Flux source is MIT. Dependency licenses remain separate. Include applicable licenses and notices with distributions and audit the resolved target-specific tree before packaging.
+
+## Remote synchronization
+
+The desktop sync.rs module schedules background inspections and reviewed requests. sync/views.rs composes the repository toolbar and modal. Requests retain their selected account and reviewed state. Registry IDs route progress. The common Git directory identifies the writer domain. The engine exposes [flux_git::remote](remote-operations.md) from mutation/remote, with separate config, transport and pull modules. No new crate, runtime or provider SDK was added. Gitoxide handles repository discovery and snapshots. Standard Git handles config compatibility, ancestry traversal, transfers and checkout.
