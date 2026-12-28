@@ -4,7 +4,7 @@ use flux_git::mutation::{Direction, Effect, Failure, Files as FilePlan, Receipt}
 use flux_git::mutation::{Lines as Marks, Partial};
 use flux_git::{
     Snapshot,
-    mutation::{CommitPlan, Person, Undo as UndoPlan, configure},
+    mutation::{CommitInfo, CommitPlan, Person, Undo as UndoPlan},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -20,6 +20,7 @@ pub enum Write {
     Amend,
     Undo,
     ClearDraft,
+    Remember,
     CloseComposer,
     StageHunk,
     UnstageHunk,
@@ -39,7 +40,7 @@ enum Prepared {
     #[cfg(any(target_os = "macos", target_os = "linux"))]
     Restore(flux_git::mutation::Restoration),
     Commit(Box<CommitPlan>, u64),
-    Configure(Arc<Snapshot>, Person),
+    Configure(Arc<Snapshot>, Person, Box<CommitInfo>),
     Undo(Arc<Snapshot>, UndoPlan),
     Partial(Partial),
     Files(FilePlan),
@@ -50,7 +51,7 @@ impl Prepared {
             #[cfg(any(target_os = "macos", target_os = "linux"))]
             Self::Restore(p) => p.execute(c),
             Self::Commit(p, _) => p.execute(c),
-            Self::Configure(s, p) => configure(&s, p, c),
+            Self::Configure(s, p, info) => info.configure(&s, p, c),
             Self::Undo(s, u) => u.execute(&s, c),
             Self::Partial(p) => p.execute(c),
             Self::Files(p) => p.execute(c),
@@ -96,6 +97,7 @@ impl Review {
         }
     }
     pub(super) fn mark_line(&mut self, side: usize, i: usize, extend: bool) {
+        self.cancel_preview();
         if extend
             && let Some((old, j)) = self.writes.anchor
             && old == side
@@ -114,6 +116,14 @@ impl Review {
             self.writes.marks.insert((side, i));
         }
         self.writes.anchor = Some((side, i))
+    }
+    pub fn stop_writes(&self) {
+        for token in self.writes.running.values() {
+            token.cancel()
+        }
+    }
+    pub fn writes_to(&self, path: &Path) -> bool {
+        self.writes.running.contains_key(path)
     }
     pub fn writing(&self) -> bool {
         !self.writes.running.is_empty()
@@ -183,6 +193,7 @@ impl Shell {
         };
         let key = snap.location.git_dir.clone();
         let generation = snap.generation;
+        let selected = self.review.tab.path.clone();
         let cancel = Cancel::default();
         let state = &mut self.review.writes;
         state.notice = None;
@@ -202,11 +213,9 @@ impl Shell {
                 {
                     return;
                 }
-                if s.repo
-                    .current
-                    .as_ref()
-                    .is_some_and(|(_, snap)| snap.generation != generation)
-                {
+                if s.repo.current.as_ref().is_some_and(|(_, snap)| {
+                    snap.generation != generation || selected != s.review.tab.path
+                }) {
                     return s.write_issue(Failure::Stale, cx);
                 }
                 match result {
@@ -253,11 +262,13 @@ impl Shell {
                 } else {
                     tab_id.and_then(|id| s.review.tabs.get_mut(&id))
                 };
+                let mut cleared = false;
                 if let Some(tab) = tab {
                     if matches!(receipt.result, Ok(Effect::Commit(_)))
                         && let Some(d) = tab.draft.as_mut()
                     {
                         if Some(d.revision) == revision {
+                            cleared = true;
                             let mut draft = super::composer::Draft::new(cx);
                             draft.undo = receipt.undo;
                             tab.draft = Some(draft);
@@ -275,6 +286,9 @@ impl Shell {
                             d.undo = None;
                         }
                     }
+                }
+                if cleared {
+                    s.save_message(&key, "", "", cx);
                 }
                 let label = match receipt.result {
                     Ok(Effect::Undone(id)) => {
@@ -313,6 +327,15 @@ impl Shell {
         let Some((_, snap)) = self.repo.current.clone() else {
             return;
         };
+        if a == Remember {
+            self.lib.data.no_drafts ^= true;
+            self.persist(cx);
+            if let Some(d) = &self.review.tab.draft {
+                let (subject, body) = d.message(cx);
+                self.save_message(&snap.location.git_dir, &subject, &body, cx)
+            }
+            return;
+        }
         if matches!(a, Compose | CloseComposer | Amend | Identity | ClearDraft) {
             return self.compose(a, _w, cx);
         }
@@ -370,13 +393,14 @@ impl Shell {
             let Some(d) = &r.tab.draft else { return };
             let preview = match a {
                 SaveIdentity => {
+                    let Some(info) = d.info.clone() else { return };
                     let p = d.person(cx);
                     if !p.valid() {
                         return self.write_issue(Failure::Identity, cx);
                     }
                     Preview {
                         label: "Change local user.name and user.email for this repository?".into(),
-                        plan: Prepared::Configure(snap, p),
+                        plan: Prepared::Configure(snap, p, Box::new(info)),
                     }
                 }
                 Undo => {
@@ -561,8 +585,20 @@ impl Shell {
         }
         if let Some(p) = &state.preview {
             return bar
-                .child(div().flex_1().min_w_0().truncate().child(p.label.clone()))
-                .child(control(t, "Confirm · F12", WriteAction(Confirm), true, cx))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .id("operation-summary")
+                        .tooltip(tooltip(t, p.label.clone()))
+                        .child(p.label.clone()),
+                )
+                .child(
+                    control(t, "Confirm", WriteAction(Confirm), true, cx)
+                        .track_focus(&r.confirmation)
+                        .tooltip(tooltip(t, "F12 while focused")),
+                )
                 .child(control(t, "Cancel", WriteAction(Dismiss), false, cx));
         }
         if let Some((err, msg)) = &state.notice {
