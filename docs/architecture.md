@@ -2,8 +2,9 @@
 
 ## Current boundaries
 
-Cargo resolves one lockfile for four members. The flux binary depends on flux-core, flux-ui and flux-git. These libraries are independent. Only flux and flux-ui link GPUI.
+Cargo resolves one lockfile for five members. The flux binary depends on flux-core, flux-ui, flux-git and flux-auth. The auth crate depends on flux-git for cancellation and a destination-bound transport credential. The Git engine has no dependency on account storage or the hosting API. Only flux and flux-ui link GPUI.
 
+- flux-auth separates provider requests (api.rs), native secret storage (vault.rs), account persistence and selection (lib.rs). The desktop accounts.rs overlay drives worker jobs, displays only the public verification code and rejects stale results. No account database or secure store opens during launch. The [authentication guide](authentication.md) covers registration.
 - `crates/flux/src/main.rs` composes the application, registers actions and the native menu, opens one window and exits on last close. A GPUI global owns the session because preferences must survive destruction of the root view.
 - `crates/flux/src/shell.rs` renders the workspace and manages overlay focus. Commands in `commands.rs` separate preference updates from window actions. The `gallery` feature substitutes an in-memory showcase for production content and skips preference loading.
 - `crates/flux-core/src/registry.rs` stores local library metadata and tab order separately from preferences. The versioned file keeps native paths. No database or runtime dependency is required.
