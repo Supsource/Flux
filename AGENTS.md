@@ -46,3 +46,11 @@ Add focused tests for behavior and failure cases. Use isolated temporary directo
 - Treat paths, objects, source, grammars and image inputs as untrusted. Keep limits and explicit fallback states. Never run repository filters, hooks, drivers, scripts or network fetches to preview content.
 - Keep reads, diffing, navigation indexing, search, parsing and decoding off the UI thread. Virtualize rows. Cancel old work, validate identity and generation, and invalidate on every snapshot replacement. Do not use timestamps alone as cache keys.
 - Use semantic Git tokens in both themes. Test compact layouts, split alignment, source copying, rapid switches, pathological inputs and repository integrity. Run normal UI tests as well as all-feature tests because gallery replaces the production workspace. Rerun the diff and inspection benchmarks for performance-sensitive changes.
+
+## Local writes
+
+Read docs/repository-mutations.md, docs/staging.md and docs/commits.md. Keep every mutation in flux-git. Use the shared design system for explicit review and confirmation. Run all Git, hashing and filesystem work off the UI thread.
+
+Treat every cached snapshot and selection as stale until revalidated. Check ownership, location, active operation, HEAD, index and affected endpoints under the appropriate Git locks. Preserve unrelated staged, unstaged and untracked content. Never override a lock, silently widen a selection, execute repository code or overwrite a newer edit. Report cancellation, publication, partial effects and uncertain outcomes separately. Explain recovery scope, storage, retention and failure before introducing destructive actions.
+
+Test only in isolated disposable repositories and profiles. Compare index entries, disk bytes, refs, trees and history against standard Git. Exercise stale inputs, competing writers, failure cleanup and tab changes. Run both default and all-feature suites. The gallery omits production review.
