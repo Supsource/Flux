@@ -2,19 +2,26 @@
 
 ## Current boundaries
 
-Cargo resolves one lockfile for two members. The binary depends on the library. The library has no dependency on GPUI, an executor or the binary.
+Cargo resolves one lockfile for three members. The flux binary depends on flux-core and flux-ui. Neither library depends on the other or on the binary. Only flux and flux-ui link GPUI.
 
 - `crates/flux/src/main.rs` composes the application, registers actions and the native menu, opens one window and exits on last close. A GPUI global owns the session because preferences must survive destruction of the root view.
-- `crates/flux/src/shell.rs` renders the empty state and sidebar from session state. Pointer and keyboard input share the same toggle function.
-- `crates/flux-core/src/lib.rs` defines typed preferences and a small concrete storage adapter. Keeping them together avoids a separate infrastructure crate for one boolean. Only the adapter knows the disk format.
+- `crates/flux/src/shell.rs` renders the workspace and manages overlay focus. Commands in `commands.rs` separate preference updates from window actions. The `gallery` feature substitutes an in-memory showcase for production content and skips preference loading.
+- `crates/flux-ui` provides design tokens, original vector icons, controls and short-text editing. It has two consumers within the desktop application, the shell and development gallery. See [design system](design-system.md).
+- `crates/flux-core/src/lib.rs` defines typed preferences and a small concrete storage adapter. Keeping them together avoids a separate infrastructure crate for three fields. Only the adapter knows the disk format.
 
 ## Work and failure handling
 
-The shell can paint before preferences load. GPUI's background executor does directory discovery and disk access. A foreground task applies the owned result, respecting clicks made while loading. App-scoped startup tasks are detached. There is no second event loop. Keep future view tasks scoped to their owners, with cancellation and generation checks for results from superseded requests.
+The shell can paint before preferences load. GPUI's background executor does directory discovery and disk access. A foreground task applies the owned result unless the session has already changed. An edit during initial loading takes precedence over the entire stored snapshot. App-scoped startup tasks are detached. There is no second event loop. Keep future view tasks scoped to their owners, with cancellation and generation checks for results from superseded requests.
 
 Missing settings select defaults. Read failures emit warnings and disable saving for this session so corrupt data survives. On normal quit a worker replaces the setting using a temporary file in the same directory. GPUI 0.3 limits shutdown callbacks to 200 ms. Early exit before loading, slow disks and crashes can lose this preference. Multiple instances use last-writer-wins. This is unsuitable for repository transactions.
 
 Use standard I/O errors at storage boundaries and structured tracing at the point of recovery. Window creation failures log and request quit. Add domain errors when callers need distinct recovery actions.
+
+## Appearance and interaction
+
+The session holds the requested appearance. GPUI reports platform appearance changes and receives native overrides. A separate Theme global holds resolved colors. Changing the palette refreshes existing views and preserves field entities, scroll state and focus. The sidebar clamps its displayed width to reserve 300 logical pixels for content. Resizing the whole window does not overwrite the preferred width.
+
+GPUI handles pointer dispatch and button activation. The shell owns a single active overlay and its return focus target. Register new commands in commands.rs with an icon, label, optional shortcut hint and execution path. Bind actual shortcuts in main.rs and handle them in the shell. Keep expensive command execution off the foreground thread.
 
 ## Growth plan
 
@@ -29,6 +36,6 @@ Introduce modules when features arrive. Split into crates when sharing, build co
 
 [Zed](https://github.com/zed-industries/zed/blob/main/crates/zed/src/main.rs) illustrates composing services at startup. [GPUI](https://github.com/zed-industries/gpui) is evolving independently. Pin the Apache-2.0 platform and UI packages together and check published examples when upgrading. Runtime Metal compilation removes the offline shader compiler dependency at a potential startup cost. Test Linux input fairness and EGL error handling before release given upstream's [optional patches](https://docs.rs/crate/gpui/0.3.0/source/README.md).
 
-[GitUI](https://github.com/gitui-org/gitui/tree/HEAD/asyncgit) separates asynchronous Git work from input. [GitHub Desktop](https://github.com/desktop/desktop/blob/HEAD/app/src/lib/git/core.ts) centralizes process errors. [rgitui](https://github.com/noahbclarkson/rgitui/blob/HEAD/Cargo.toml) demonstrates how GPUI, Git and graph modules can grow independently. Flux currently needs only the shell and preference boundary.
+[GitUI](https://github.com/gitui-org/gitui/tree/HEAD/asyncgit) separates asynchronous Git work from input. [GitHub Desktop](https://github.com/desktop/desktop/blob/HEAD/app/src/lib/git/core.ts) centralizes process errors. [rgitui](https://github.com/noahbclarkson/rgitui/blob/HEAD/Cargo.toml) demonstrates how GPUI, Git and graph modules can grow independently. The component library is independent of repository concepts beyond semantic color names and icons.
 
 Flux source is MIT. Dependency licenses remain separate. Include applicable licenses and notices with distributions and audit the resolved target-specific tree before packaging.
