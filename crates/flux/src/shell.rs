@@ -15,6 +15,7 @@ pub(crate) enum Overlay {
 }
 
 pub struct Shell {
+    pub(crate) repo: repository::Workspace,
     root: FocusHandle,
     restore: Option<FocusHandle>,
     controls: [FocusHandle; 5],
@@ -35,7 +36,20 @@ impl Shell {
             cx.notify()
         })
         .detach();
+        cx.observe_window_activation(w, |s, w, cx| {
+            if w.is_window_active() && s.repo.ready() {
+                s.refresh(flux_git::Refresh::Full, cx)
+            }
+        })
+        .detach();
+        cx.on_release(|s, cx| s.repo.stop(cx)).detach();
+        cx.on_app_quit(|s, cx| {
+            s.repo.stop(cx);
+            async {}
+        })
+        .detach();
         Self {
+            repo: Default::default(),
             root,
             restore: None,
             controls: std::array::from_fn(|_| cx.focus_handle()),
@@ -83,6 +97,12 @@ impl Shell {
         if !(self.overlay == Some(Overlay::Settings) && matches!(cmd, Command::Theme(_))) {
             self.dismiss(w, cx)
         }
+        match cmd {
+            Command::Open => return self.choose_repository(cx),
+            Command::Refresh => return self.refresh(flux_git::Refresh::Full, cx),
+            Command::Close => return self.close_repository(cx),
+            _ => (),
+        }
         if cmd == Command::Quit {
             return cx.quit();
         }
@@ -105,7 +125,7 @@ impl Shell {
             let reverse = matches!(key, "up" | "left") || key == "tab" && shift;
             if overlay == Overlay::Palette || matches!(overlay, Overlay::Context(_)) {
                 let count = if overlay == Overlay::Palette {
-                    search(self.query.read(cx).value()).count()
+                    search(self.query.read(cx).value(), self.repo.active()).count()
                 } else {
                     2
                 };
@@ -113,7 +133,7 @@ impl Shell {
                     "up" | "down" | "tab" => self.index = cycle(self.index, count, reverse),
                     "enter" | "space" if key == "enter" || overlay != Overlay::Palette => {
                         let cmd = if overlay == Overlay::Palette {
-                            search(self.query.read(cx).value())
+                            search(self.query.read(cx).value(), self.repo.active())
                                 .nth(self.index)
                                 .map(|e| e.command)
                         } else {
@@ -234,7 +254,7 @@ impl Shell {
         };
         let mut list = column().gap_0();
         let mut found = false;
-        for (i, e) in search(q)
+        for (i, e) in search(q, self.repo.active())
             .take(if context { 2 } else { COMMANDS.len() })
             .enumerate()
         {
@@ -246,6 +266,7 @@ impl Shell {
                     i == self.index,
                     cx.listener(move |s, _, w, cx| s.execute(e.command, w, cx)),
                 )
+                .h(XL)
                 .aria_label(e.name)
                 .role(if context {
                     Role::MenuItem
@@ -338,11 +359,23 @@ impl Shell {
             .child(empty(
                 t,
                 "No repository open",
-                "Customize your workspace or explore commands.",
+                "Choose a local Git repository to inspect.",
             ))
             .child(
                 column()
                     .w(QUICK)
+                    .child(
+                        button(
+                            t,
+                            "open-repository",
+                            Variant::Primary,
+                            State::Enabled,
+                            cx.listener(|s, _, _, cx| s.choose_repository(cx)),
+                        )
+                        .aria_label("Open repository")
+                        .child(Icon::Folder.draw(t.on_accent))
+                        .child("Open repository"),
+                    )
                     .gap(XS)
                     .child(
                         item(
@@ -372,24 +405,6 @@ impl Shell {
                     ),
             )
     }
-    #[cfg(not(feature = "gallery"))]
-    fn navigation(&self, t: Theme, _: &mut Context<Self>) -> Div {
-        div()
-            .child(
-                panel_header(t, "Repositories")
-                    .child(spacer())
-                    .child(badge(t, "0")),
-            )
-            .child(
-                row()
-                    .px(LG)
-                    .mt(XS)
-                    .typeface(Type::Meta)
-                    .text_color(t.muted)
-                    .child(Icon::Repository.draw(t.muted))
-                    .child("No repositories"),
-            )
-    }
     fn workspace(&self, t: Theme, p: Preferences, w: &Window, cx: &mut Context<Self>) -> Div {
         let width = px(p.sidebar_width.into()).min(w.viewport_size().width - MIN_CONTENT);
         let mut center =
@@ -407,7 +422,16 @@ impl Shell {
                             .bg(t.panel)
                             .border_r_1()
                             .border_color(t.divider)
-                            .child(self.navigation(t, cx))
+                            .child({
+                                #[cfg(feature = "gallery")]
+                                {
+                                    self.navigation(t, cx)
+                                }
+                                #[cfg(not(feature = "gallery"))]
+                                {
+                                    self.sidebar(t, cx)
+                                }
+                            })
                             .child(split_handle(t).on_mouse_down(
                                 MouseButton::Left,
                                 cx.listener(|s, _, _, _| s.dragging = true),
@@ -420,7 +444,11 @@ impl Shell {
         }
         #[cfg(not(feature = "gallery"))]
         {
-            center = center.child(self.welcome(t, cx));
+            center = center.child(if self.repo.active() || self.repo.failed() {
+                self.repository_view(t, cx)
+            } else {
+                self.welcome(t, cx)
+            });
         }
         center
     }
@@ -487,6 +515,9 @@ impl Render for Shell {
             .typeface(Type::Body)
             .track_focus(&self.root)
             .on_key_down(cx.listener(Self::key))
+            .on_action(cx.listener(|s, _: &OpenRepo, w, cx| s.execute(Command::Open, w, cx)))
+            .on_action(cx.listener(|s, _: &RefreshRepo, w, cx| s.execute(Command::Refresh, w, cx)))
+            .on_action(cx.listener(|s, _: &CloseRepo, w, cx| s.execute(Command::Close, w, cx)))
             .on_action(cx.listener(|s, _: &ToggleSidebar, w, cx| s.execute(Command::Toggle, w, cx)))
             .on_action(cx.listener(|s, _: &OpenPalette, w, cx| s.open(Overlay::Palette, w, cx)))
             .on_action(cx.listener(|s, _: &OpenSettings, w, cx| s.open(Overlay::Settings, w, cx)))
