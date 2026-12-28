@@ -18,6 +18,22 @@ impl Shell {
         };
         let key = e.keystroke.key.as_str();
         let a = match key {
+            "escape" if r.writes.has_dialog() => Mutate(Write::Dismiss),
+            "f12" if r.writes.confirming() => Mutate(Write::Confirm),
+            "f9" => Mutate(Write::Compose),
+            "enter" if cmd && r.tab.composing => Mutate(Write::Submit),
+            "escape" if r.tab.composing => Mutate(Write::CloseComposer),
+            "f5" => Mutate(match (r.tab.mode, m.shift) {
+                (Comparison::Staged, true) => Write::UnstageLines,
+                (Comparison::Staged, false) => Write::UnstageHunk,
+                (_, true) => Write::StageLines,
+                _ => Write::StageHunk,
+            }),
+            "f6" => Mutate(if m.shift {
+                Write::Unstage
+            } else {
+                Write::Stage
+            }),
             "f" if cmd => {
                 if m.shift {
                     Filter
@@ -106,6 +122,7 @@ impl Shell {
         let tab = &mut r.tab;
         let p = &mut self.lib.data.review;
         match a {
+            Mutate(op) => return self.write_action(op, w, cx),
             Options => {
                 r.options = !r.options;
                 return;
@@ -128,6 +145,7 @@ impl Shell {
                 return;
             }
             Viewer => {
+                tab.composing = false;
                 tab.browsing = false;
                 w.focus(&r.focus, cx);
                 return;
@@ -307,6 +325,7 @@ impl Shell {
                 return;
             }
             Find => {
+                tab.composing = false;
                 tab.search = !tab.search;
                 if tab.search
                     && let Some(i) = &tab.find
