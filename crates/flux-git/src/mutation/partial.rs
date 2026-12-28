@@ -91,9 +91,11 @@ impl Partial {
     }
     pub fn execute(self, c: &Cancel) -> Receipt {
         transact(&self.s, c, |r, lock| {
-            let b = Backend::new(&self.s)?;
+            let b = Backend::new(&self.s, c)?;
             let path = &self.request.path;
-            b.attrs(std::slice::from_ref(path), true)?;
+            let policy = b.config()?;
+            b.check_index_hooks(&policy)?;
+            b.attributes(std::slice::from_ref(path), true, &policy)?;
             let name = backend::raw(path)?;
             if self.request.comparison == Comparison::Unstaged && self.original[0].is_empty() {
                 let known = b.run(
@@ -119,19 +121,29 @@ impl Partial {
             } else {
                 None
             };
-            let bytes = index::updated(&b, [(name, value)].into())?;
-            validate(&self.s, c)?;
-            let d = r.compare(&self.s, self.request, c)?;
-            let Body::Text(t) = d.body else {
-                return Err(Failure::Stale);
-            };
-            if (0..2)
-                .any(|i| t.sources[i].text != self.original[i] || d.files[i].mode != self.modes[i])
-            {
-                return Err(Failure::Stale);
-            }
-            c.check()?;
-            lock.publish(&self.s.location, &bytes)?;
+            let bytes = index::updated(
+                &b,
+                [(name, value)].into(),
+                r.inner.to_thread_local().object_hash(),
+            )?;
+            lock.publish(&self.s, c, &bytes, || {
+                let current = b.config()?;
+                if current != policy {
+                    return Err(Failure::Stale);
+                }
+                b.check_index_hooks(&current)?;
+                b.attributes(std::slice::from_ref(&self.request.path), true, &current)?;
+                let d = r.compare(&self.s, self.request, c)?;
+                let Body::Text(t) = d.body else {
+                    return Err(Failure::Stale);
+                };
+                if (0..2).any(|i| {
+                    t.sources[i].text != self.original[i] || d.files[i].mode != self.modes[i]
+                }) {
+                    return Err(Failure::Stale);
+                }
+                Ok(())
+            })?;
             Ok(Effect::Index)
         })
     }
