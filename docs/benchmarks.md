@@ -45,3 +45,43 @@ The inspection harness also cycles through five real temporary Git repositories 
 No warm native inspection median increased in this run. The 5,000-file native status medians were lower than the previous run. Run-to-run variation precludes attributing these changes to the implementation.
 
 A debug native macOS smoke test used a fresh isolated profile and sampled `ps -p PID -o rss=` about two seconds after each launch. One small repository used 85,920 KiB. Reopening with four additional fixture arguments used 87,952 KiB. Relaunching without arguments restored five tabs at 87,312 KiB. The last active tab showed its three untracked files. These are single whole-process RSS samples, including the UI and shared pages. They do not isolate memory per repository or measure peak usage.
+
+## Phase 5 measurements
+
+Same Apple M2 and toolchain. Run `cargo bench -p flux-git --bench diff`. The harness prints the first call and warm median of seven more calls, including result destruction. Generated lines contain numbered Rust assignments. Every tenth line changes a digit. The replacement case changes all function names together, exceeding the intraline hunk budget. The source case uses Flux's own MIT-licensed text.rs. Reprojecting cached rows uses the same Text with three lines of context.
+
+| Optimized operation | First ms | Warm median ms |
+| --- | ---: | ---: |
+| 50 lines, owned bytes through text diff | 0.180 | 0.023 |
+| 2,500 lines | 1.942 | 2.735 |
+| 50,000 lines | 263.198 | 261.785 |
+| 2,500-line replacement | 0.395 | 0.355 |
+| Flux source including intraline | 0.168 | 0.139 |
+| Rust syntax, one 2,500-line side | 34.914 | 12.023 |
+| Worktree byte read, 2,500 lines | 0.030 | 0.011 |
+| HEAD and disk retrieval plus comparison | 2.006 | 1.857 |
+| Git process plus histogram patch output | 10.909 | 10.674 |
+| Cached 2,500 inline / split projection | 0.017 / 0.005 | 0.004 / 0.004 |
+| Cached 50,000 inline / split projection | 0.188 / 0.136 | 0.146 / 0.129 |
+| Two 1,024 × 768 zero-filled PNG decodes | 0.989 | 0.880 |
+
+The Git reference runs `git diff HEAD --histogram --no-ext-diff --no-textconv -- file.rs` over the same 2,500-line fixture. It includes process startup and collecting formatted stdout. The native measurement reuses a repository handle and returns structured data. Neither measures a desktop frame. These timings cannot establish an application speedup. Large scattered changes are substantially more expensive than one replacement run. Keep this work cancellable and off the UI thread.
+
+### GPUI and native observations
+
+Run `FLUX_PROFILE=1 cargo test -p flux review_scale -- --nocapture` in a POSIX shell. This increases the standard isolated interaction fixture to 5,000 small changed paths and one 30,000-line modified file. On a debug test build, opening through initial inline presentation took 1.291 s, cached split switching 33.5 ms and tree switching 12.8 ms. Twenty deterministic scroll jumps took 114.3 ms inline and 144.1 ms split. These single samples include GPUI test scheduling, layout and redraw. They exclude native GPU presentation and provide no frame-rate guarantee.
+
+The macOS debug app with two fixture tabs sampled 101,104 KiB RSS on the large-file fallback and 111,824 KiB after visiting a 30,000-line document, jumping to row 5,000, requesting 45 rapid file switches and returning to Rust source. Sample with `ps -p PID -o rss=`. These different states include application, renderer and shared allocations. The samples do not measure peak memory or demonstrate a leak trend. Image upload, native frame times and full tab-switch latency need separate instrumentation.
+
+### Earlier suites rerun
+
+Registry load / search means in ms for 100, 1,000 and 10,000 entries were 0.654 / 0.096, 2.347 / 0.370 and 28.163 / 4.239. The largest load was about 11% slower than the Phase 4 sample. Five repository activations took 14.153 ms first and 10.455 ms warm, up from 9.989 ms warm. This exercises the worker lifecycle without the viewer.
+
+| Inspection warm median, ms | 250 | 5,000 |
+| --- | ---: | ---: |
+| Native clean | 2.049 | 4.529 |
+| Native dirty | 2.053 | 4.528 |
+| Refresh | 2.085 | 4.598 |
+| Native enumeration | 2.241 | 8.706 |
+
+Small enumeration increased from 2.027 ms to 2.241 ms. Some other medians decreased. These single reruns during development cannot distinguish contention from a persistent regression. Repeat on an idle machine before attributing changes.
