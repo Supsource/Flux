@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/flux", "crates/flux-core", "crates/flux-ui"]
+members = ["crates/flux", "crates/flux-core", "crates/flux-ui", "crates/flux-git"]
 resolver = "3"
 
 [workspace.package]
@@ -9,6 +9,9 @@ license = "MIT"
 publish = false
 
 [workspace.dependencies]
+flux-git = { path = "crates/flux-git" }
+gix = { version = "=0.91.0", default-features = false, features = ["sha1", "sha256", "status", "parallel"] }
+notify = "9.0.1"
 flux-ui = { path = "crates/flux-ui" }
 unicode-segmentation = "1.14"
 flux-core = { path = "crates/flux-core" }
