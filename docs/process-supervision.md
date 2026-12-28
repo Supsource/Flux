@@ -15,8 +15,9 @@ The CLI, clone adapter and mutation backend each construct an explicit working d
 | Commit objects, tree and ancestry | 180 s per process | 8 MiB |
 | Reference protocol | 30 s to prepare, fresh 30 s after sending commit | 4 KiB |
 | Clone | 1 hour | 64 KiB |
+| Remote transfer and verification | 1 hour | 8 MiB |
 
-Repository creation is native. Check cancellation between steps. There is no subprocess deadline for a filesystem call. No policies for future remote operations or interactive signers are enabled. An overall deadline covers silent Git operations. A quiet checkout can be legitimate, so there is no separate silence timer. OS process startup itself can block. The deadline begins before spawn and is checked once control returns. End-to-end time can include multiple commands, cleanup and refresh.
+Repository creation is native. Check cancellation between steps. There is no subprocess deadline for a filesystem call. Remote checkout uses the commit budget. Interactive signers remain unsupported. An overall deadline covers silent Git operations. A quiet checkout can be legitimate, so there is no separate silence timer. OS process startup itself can block. The deadline begins before spawn and is checked once control returns. End-to-end time can include multiple commands, cleanup and refresh.
 
 Two reader threads per child drain 16 KiB blocks through a shared eight-event bounded channel. Stderr is counted and discarded, with an 8 MiB traffic limit. Oversize output fails the operation. This bounds retained process output, not all downstream allocations. Most commands receive EOF. Index records, attributes and commit messages use rewound anonymous files. Only small, bounded reference protocol messages use a live pipe.
 
@@ -43,3 +44,7 @@ Run `cargo test -p flux-git process::tests`, `cargo test -p flux-git --test prov
 ## Explicit GitHub clone
 
 The supervisor services a nonblocking Unix listener between process polls. The broker checks kernel peer group membership and grants one exact HTTPS host/path request. A private temporary directory owns the socket. The fixed helper invokes the current executable in credential mode before GUI startup. Only get can request a grant. Store and erase have no persistent effect. Git tracing and inherited helper configuration stay cleared. Credentials never enter the supervisor's output buffer through this channel. The broker drops on completion, spawn error, cancellation or timeout. A connected request has 300 ms socket I/O timeouts. Diagnostic drains classify selected SSH and HTTP failures from individual chunks without retaining raw bytes. See [credentials](credentials.md).
+
+## Remote publication
+
+Transfer uses the same owner, drains and credential broker as clone. The private supervisor returns bounded stdout alongside failure to classify Git push porcelain without displaying server messages. Preserve the distinction between a rejected ref and an ambiguous interrupted write. Fetch imports into temporary refs and publishes reviewed old values in one update-ref batch. Once reference publication or checkout begins a fresh uncancelled token protects that Git step from UI cancellation. Deadlines still apply. See [reconciliation](remote-operations.md#cancellation-and-recovery).
