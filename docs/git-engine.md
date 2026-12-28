@@ -67,3 +67,7 @@ Errors retain safe categories, I/O kinds or process exit codes. Detailed backend
 ## Selected-file comparisons
 
 [Read-only comparisons](diff-engine.md) reuse Repository, Snapshot, FileStatus and Cancel. Request full status for selectable rows. Submodule status also records the observed checkout ID when Gitoxide supplies it. The desktop only requests ignored entries after explicit opt-in. Status reports changed paths independently of the selected comparison and its whitespace options. No staging API is exposed.
+
+## Remote boundary
+
+[Remote operations](remote-operations.md) use the full snapshot plus separate local Git configuration and ancestry probes. Remote inspection can spawn supervised local Git commands. Ordinary Gitoxide inspection remains independent of installed Git. The locked Gitoxide feature set provides refs and status without enabling network transport. Remote state retains the exact snapshot used for review. Rebuild it after any local or external mutation. A missing or incomplete graph must never become a fabricated zero count.
