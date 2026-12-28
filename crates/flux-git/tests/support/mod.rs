@@ -15,6 +15,7 @@ impl Fixture {
         fs::create_dir(&root).unwrap();
         let f = Self { temp, root };
         f.git(&["init", "-q", "-b", "main"]);
+        f.git(&["config", "core.autocrlf", "false"]);
         f
     }
     pub fn run(&self, args: &[&str]) -> Output {
