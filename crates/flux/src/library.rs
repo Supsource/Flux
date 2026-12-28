@@ -50,6 +50,14 @@ pub struct Library {
     job: Option<Cancel>,
     stage: Stage,
     store: Option<Arc<Storage>>,
+    #[cfg(not(feature = "gallery"))]
+    pub drafts: Option<Arc<flux_core::drafts::Drafts>>,
+    #[cfg(not(feature = "gallery"))]
+    draft_delay: Option<Task<()>>,
+    #[cfg(not(feature = "gallery"))]
+    draft_revision: u64,
+    #[cfg(not(feature = "gallery"))]
+    draft_written: Arc<Mutex<u64>>,
     revision: u64,
     saving: bool,
     modal: FocusHandle,
@@ -93,6 +101,14 @@ impl Library {
             job: None,
             stage: Stage::Checking,
             store: None,
+            #[cfg(not(feature = "gallery"))]
+            drafts: None,
+            #[cfg(not(feature = "gallery"))]
+            draft_delay: None,
+            #[cfg(not(feature = "gallery"))]
+            draft_revision: 0,
+            #[cfg(not(feature = "gallery"))]
+            draft_written: Default::default(),
             revision: 0,
             saving: false,
             modal: cx.focus_handle(),
@@ -106,6 +122,27 @@ impl Library {
         if let Some(job) = &self.job {
             job.cancel()
         }
+    }
+    #[cfg(not(feature = "gallery"))]
+    pub fn flush_drafts(&self, cx: &App) -> Task<bool> {
+        let store = self.store.clone();
+        let revision = self.draft_revision;
+        let written = self.draft_written.clone();
+        let data = self.drafts.clone();
+        cx.background_spawn(async move {
+            if let (Some(store), Some(data)) = (store, data) {
+                let Ok(mut last) = written.lock() else {
+                    return false;
+                };
+                if *last < revision {
+                    if store.save_drafts(&data).is_err() {
+                        return false;
+                    }
+                    *last = revision;
+                }
+            }
+            true
+        })
     }
     pub fn flush(&self, cx: &App) -> Task<bool> {
         let store = self.store.clone();
@@ -138,6 +175,58 @@ impl Shell {
             self.lib.data.sort,
             false,
         ));
+    }
+    #[cfg(not(feature = "gallery"))]
+    pub(super) fn save_message(
+        &mut self,
+        dir: &std::path::Path,
+        subject: &str,
+        body: &str,
+        cx: &mut Context<Self>,
+    ) {
+        let clear = subject.is_empty() && body.is_empty();
+        if self.lib.data.no_drafts && !clear {
+            return;
+        }
+        let Some(d) = &mut self.lib.drafts else {
+            return;
+        };
+        Arc::make_mut(d).set(dir, subject, body);
+        self.lib.draft_revision += 1;
+        let timer = cx
+            .background_executor()
+            .timer(Duration::from_millis(if clear { 0 } else { 300 }));
+        self.lib.draft_delay = Some(cx.spawn(async move |weak, cx| {
+            timer.await;
+            let Ok(task) = weak.update(cx, |s, cx| s.lib.flush_drafts(cx)) else {
+                return;
+            };
+            if !task.await {
+                let _ = weak.update(cx, |s, cx| {
+                    s.lib.message =
+                        Some("Draft storage failed. Keep a copy before quitting.".into());
+                    cx.notify()
+                });
+            }
+        }));
+    }
+    pub(crate) fn pending_write(&mut self, id: Id, cx: &mut Context<Self>) -> bool {
+        #[cfg(not(feature = "gallery"))]
+        if self
+            .lib
+            .data
+            .entries
+            .get(&id)
+            .is_some_and(|e| self.review.writes_to(std::path::Path::new(&e.identity)))
+        {
+            self.lib.message =
+                Some("Wait for the pending operation before closing this repository.".into());
+            cx.notify();
+            return true;
+        }
+        #[cfg(feature = "gallery")]
+        let _ = (id, cx);
+        false
     }
     pub fn persist(&mut self, cx: &mut Context<Self>) {
         #[cfg(not(feature = "gallery"))]
@@ -172,14 +261,22 @@ impl Shell {
         let load = cx.background_spawn(async {
             let store = Storage::discover()?;
             let r = store.load_registry()?;
-            Ok::<_, std::io::Error>((store, r))
+            let drafts = store.load_drafts().ok();
+            Ok::<_, std::io::Error>((store, r, drafts))
         });
         cx.spawn(async move |weak, cx| {
             let result = load.await;
             let _ =
                 weak.update(cx, |s, cx| {
                     match result {
-                        Ok((store, r)) if s.lib.revision == 0 => {
+                        Ok((store, r,drafts)) if s.lib.revision == 0 => {
+                            #[cfg(not(feature="gallery"))]
+                            {
+                                s.lib.drafts=drafts.map(Arc::new);
+                                if s.lib.drafts.is_none(){s.lib.message=Some("Draft file unavailable. Original preserved. Drafts are session-only.".into());}
+                            }
+                            #[cfg(feature="gallery")]
+                            drop(drafts);
                             s.lib.store = Some(Arc::new(store));
                             s.lib.data = r;
                             #[cfg(not(feature = "gallery"))]
@@ -223,6 +320,9 @@ impl Shell {
     }
     #[cfg(not(feature = "gallery"))]
     fn close_id(&mut self, id: Id, cx: &mut Context<Self>) {
+        if self.pending_write(id, cx) {
+            return;
+        }
         if self.lib.data.active == Some(id) {
             self.lib.opening = false;
             self.lib.relocate = None;
@@ -475,6 +575,9 @@ impl Shell {
                 self.persist(cx)
             }
             Panel::Remove(id) => {
+                if self.pending_write(id, cx) {
+                    return;
+                }
                 let active = self.lib.data.active == Some(id);
                 self.repo.discard(id, cx);
                 self.lib.data.remove(id);
