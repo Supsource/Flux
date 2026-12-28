@@ -16,6 +16,7 @@ fn measure<T>(label: &str, mut run: impl FnMut() -> T) {
     );
 }
 fn main() {
+    switching();
     for n in [250, 5000] {
         let f = support::Fixture::new();
         let c = Cancel::default();
@@ -57,4 +58,26 @@ fn main() {
         }
         compare("enumerate");
     }
+}
+
+fn switching() {
+    let fixtures: Vec<_> = (0..5)
+        .map(|_| {
+            let f = support::Fixture::new();
+            for i in 0..100 {
+                f.write(format!("file-{i}"), "tracked")
+            }
+            f.commit();
+            f
+        })
+        .collect();
+    let cancel = Cancel::default();
+    measure("five activations", || {
+        for f in &fixtures {
+            let repo = Repository::open(&f.root, &cancel).unwrap();
+            let watcher = flux_git::Monitor::start(repo.location()).unwrap();
+            black_box(repo.snapshot(1, Options::default(), &cancel).unwrap());
+            drop(watcher)
+        }
+    })
 }
