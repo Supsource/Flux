@@ -13,3 +13,7 @@ Git diff-tree supplies NUL-separated native paths, modes and blob IDs. External 
 `Comparison::file` checks refs, reads the selected blobs with Gitoxide and calls the existing bounded diff engine. Added and deleted sides compare against empty data. Submodule, binary, image and oversized content follow the shared viewer. Per-file line totals are computed on demand. Repository-wide line totals are not precomputed. Inline and split presentation, syntax, search, expansion and hunk navigation reuse the working viewer. Staging, restoration, composition and external file actions are unavailable. The active comparison is discarded on relevant refresh or tab change. No history or diff is written to the profile.
 
 [Summary](screenshots/branch-compare.png) · [Inline](screenshots/branch-inline.png) · [Split](screenshots/branch-split.png)
+
+## [Commit history](history.md)
+
+Pin a base in Actions and choose the other commit. Direct and relative modes reuse Catalog::compare. Comparison keeps branch relationship and commit pages separate from FileComparison, which is also used by historical parent changes and single-object previews. This avoids inventing ancestry counts for file inspection.
