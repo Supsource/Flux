@@ -21,7 +21,7 @@ Use `crates/flux-ui/src/tokens.rs` as the source of truth. Read `*cx.global::<Th
 | Success, warning, error, info | Pair with a label or a distinct icon |
 | Git | Named file states, staged and unstaged, graph lanes, branch, incoming and outgoing, line and inline change fills |
 
-Git colors are reserved for future work. Always include text or a shape for status. Line fills are backgrounds. Do not use them as text colors.
+The repository view pairs semantic Git colors with separate Index and Worktree labels. Always include text or a shape for status. Line fills are backgrounds. Do not use them as text colors.
 
 Use `Typography::typeface` with Type roles. GPUI supplies the native interface font. Body and button text use 13 logical pixels, metadata, labels, shortcuts and tips use 12, headings use 15 and empty-state titles use 21. Key and Code use Menlo, Consolas or the generic monospace family by platform with GPUI font substitution. No fonts are bundled.
 
