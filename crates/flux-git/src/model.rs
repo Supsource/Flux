@@ -79,7 +79,7 @@ pub enum Operation {
     ApplyMailbox,
     ApplyOrRebase,
 }
-#[derive(Debug)]
+#[derive(Debug, PartialEq, Eq)]
 pub struct Metadata {
     pub head: Head,
     pub upstream: Option<Upstream>,
