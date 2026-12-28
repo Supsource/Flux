@@ -20,6 +20,14 @@ Read README.md, docs/architecture.md and docs/development.md before changing bou
 - Use isolated fixtures from crates/flux-git/tests/support. Check status against NUL-delimited Git porcelain, record integrity before and after and test watcher feedback loops. Run cargo test -p flux-git and rerun benchmarks for performance changes.
 - Present repository state with the shared design system and clear text for each column.
 
+## Library and mutation boundaries
+
+- Read docs/repository-management.md. Keep the registry framework-independent. Use stable IDs, canonical engine locations and native paths. Preserve distinct linked worktrees. Registry labels are never authoritative Git data.
+- Persist only local organization and session state. Preserve malformed or newer files, serialize atomic saves and regression-test migrations. Keep gallery and tests away from real user storage.
+- Route explicit Create and Clone through flux-git::provision. Validate destination, ownership, source and branch. Require opt-in for existing or nested initialization. Never overwrite files, recursively delete partial output or turn Remove from Flux into a disk operation.
+- Keep Git options allowlisted and credentials out of messages, URLs, storage and diagnostics. Preserve host and TLS verification. Keep templates, submodule recursion, external filters and interactive helpers disabled. Test cancellation, child cleanup and collisions with local fixtures.
+- Bind asynchronous results to the correct generation and repository. Release watchers and jobs on close. Bound cached snapshots and concurrency. Restore only the active tab eagerly and revalidate suspended state on activation. Benchmark registry search, switching and inspection when changing these paths.
+
 ## UI engineering
 
 - Read docs/design-system.md and inspect crates/flux-ui before adding controls. Compose existing controls first. Extend shared APIs for demonstrated reuse and keep feature-specific state in flux.
