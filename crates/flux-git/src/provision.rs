@@ -89,7 +89,15 @@ fn absent(p: &Path) -> Result<()> {
     }
 }
 impl Request {
-    pub fn run(self, c: &Cancel, mut stage: impl FnMut(Stage)) -> Result<PathBuf> {
+    pub fn run(self, c: &Cancel, stage: impl FnMut(Stage)) -> Result<PathBuf> {
+        self.run_with(c, None, stage)
+    }
+    pub fn run_with(
+        self,
+        c: &Cancel,
+        credential: Option<crate::credential::Credential>,
+        mut stage: impl FnMut(Stage),
+    ) -> Result<PathBuf> {
         let _guard = WRITE.try_lock().map_err(|_| Error::Busy)?;
         stage(Stage::Checking);
         c.check()?;
@@ -227,7 +235,7 @@ impl Request {
                 if !o.branch.is_empty() {
                     valid_branch(&o.branch)?
                 }
-                Git::discover()?.clone_into(&dst, o, c, &mut stage)?;
+                Git::discover()?.clone_into(&dst, o, credential, c, &mut stage)?;
             }
         }
         stage(Stage::Validating);
