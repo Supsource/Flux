@@ -1,6 +1,7 @@
-//! Read-only, synchronous Git operations. Run from a worker.
+//! Synchronous Git operations. Run from a worker.
 pub mod cli;
 mod model;
+pub mod provision;
 mod repository;
 mod status;
 mod watch;
@@ -36,6 +37,12 @@ pub type Result<T> = std::result::Result<T, Error>;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Error {
     NotRepository,
+    Destination,
+    Nested,
+    Branch,
+    Source,
+    CloneFailed,
+    Busy,
     Invalid,
     Permission,
     Untrusted,
@@ -54,6 +61,18 @@ pub enum Error {
 impl Error {
     pub fn message(self) -> &'static str {
         match self {
+            Self::Destination => "Choose a writable parent and an unused folder or file name.",
+            Self::Nested => {
+                "Choose a location outside Git or explicitly allow nested initialization."
+            }
+            Self::Branch => "Choose a valid Git branch name.",
+            Self::Source => {
+                "Use HTTPS, SSH, user@host:path or a local repository. Omit credentials."
+            }
+            Self::CloneFailed => {
+                "Clone failed. Check access, branch, network and SSH agent or host trust."
+            }
+            Self::Busy => "Another repository operation is running.",
             Self::NotRepository => "This folder is not inside a Git repository.",
             Self::Invalid => "Git metadata is missing or invalid.",
             Self::Permission => "Permission denied. Check access to the repository.",
@@ -65,7 +84,7 @@ impl Error {
             Self::Command(_) => "Git exited unsuccessfully.",
             Self::Io(io::ErrorKind::NotFound) => "The selected path no longer exists.",
             Self::Io(_) => "A filesystem operation failed.",
-            Self::Cancelled => "Inspection cancelled.",
+            Self::Cancelled => "Operation cancelled.",
             Self::Timeout => "Git timed out.",
             Self::Internal => "Inspection failed unexpectedly.",
             Self::Changed => "Repository changed during inspection. Refresh to try again.",
