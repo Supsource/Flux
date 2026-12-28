@@ -3,6 +3,7 @@ pub mod cli;
 pub mod diff;
 mod model;
 pub mod mutation;
+mod process;
 pub mod provision;
 mod repository;
 mod status;
@@ -57,6 +58,7 @@ pub enum Error {
     Io(io::ErrorKind),
     Cancelled,
     Timeout,
+    OutputLimit,
     Internal,
     Changed,
     Watcher,
@@ -88,6 +90,7 @@ impl Error {
             Self::Io(io::ErrorKind::NotFound) => "The selected path no longer exists.",
             Self::Io(_) => "A filesystem operation failed.",
             Self::Cancelled => "Operation cancelled.",
+            Self::OutputLimit => "Git output exceeded its safety limit. Reduce the operation size.",
             Self::Timeout => "Git timed out.",
             Self::Internal => "Inspection failed unexpectedly.",
             Self::Changed => "Repository changed during inspection. Refresh to try again.",
