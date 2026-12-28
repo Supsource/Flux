@@ -69,3 +69,21 @@ cargo run -p flux -- "/path/to/temporary/fixture"
 ```
 
 Use a disposable repository outside the checkout. Open a nested folder, edit a file externally, stage it with Git, then edit it again. Check both status columns, manual refresh and the idle state. Switch during a refresh, cancel an open, close the repository and quit while a scan runs. Repeat with linked, detached and unborn fixtures. Try a non-repository folder. Compare [clean](screenshots/repository-clean.png), [changes](screenshots/repository-changes.png) and [error](screenshots/repository-error.png) at the default sidebar width. See [benchmarks](benchmarks.md) for methodology.
+
+## Library and provisioning checks
+
+Use a maintained Git 2.30+ and a disposable app profile. Keep all fixture directories outside existing worktrees. A normal launch remembers paths in the local data directory. On macOS use a separate HOME for the already built binary. On Linux isolate XDG_DATA_HOME and XDG_CONFIG_HOME as well.
+
+```sh
+cargo test -p flux-core registry
+cargo test -p flux-git --test provision
+cargo test -p flux dialogs_switcher
+cargo bench -p flux-core --bench registry
+cargo bench -p flux-git --bench inspection
+cargo test --workspace --all-features
+cargo build --workspace --all-features --locked
+```
+
+Launch the default build with multiple temporary paths. Switch tabs, change an inactive fixture externally, reactivate and verify current status. Check search, aliases, favorites, groups and order after relaunch. Move a fixture externally, locate it, remove it from Flux and check that its files survive. Test existing-file collisions and cancellation. A failed clone can leave partial output. Inspect only your own disposable fixtures. The normal suite uses local Git transports and requires no remote account. Public HTTPS or SSH smoke tests must remain separate.
+
+Phase 4 graphical validation used macOS 15.5 Apple Silicon with isolated storage. A temporary native GPUI driver exercised the actual dialogs, creation, local and public HTTPS cloning, cancellation, failure, grouping, switching, relocation and removal. The test harness covers picker responses, typed input and keyboard actions. The driver was removed. Windows, Linux, authenticated SSH and OS drag-and-drop still require native checks.
