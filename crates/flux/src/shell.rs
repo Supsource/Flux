@@ -7,6 +7,8 @@ use gpui::{prelude::*, *};
 pub(crate) enum Overlay {
     Palette,
     Library(library::Panel),
+    #[cfg(not(feature = "gallery"))]
+    Accounts,
     Settings,
     Context(Point<Pixels>),
     #[cfg(feature = "gallery")]
@@ -16,6 +18,8 @@ pub(crate) enum Overlay {
 }
 
 pub struct Shell {
+    #[cfg(not(feature = "gallery"))]
+    pub(crate) accounts: crate::accounts::Panel,
     #[cfg(not(feature = "gallery"))]
     pub(crate) review: crate::review::Review,
     pub(crate) lib: library::Library,
@@ -81,6 +85,8 @@ impl Shell {
         .detach();
         cx.on_app_quit(|s, cx| {
             #[cfg(not(feature = "gallery"))]
+            s.accounts.stop();
+            #[cfg(not(feature = "gallery"))]
             s.review.stop_writes();
             #[cfg(not(feature = "gallery"))]
             s.review.suspend(cx);
@@ -105,6 +111,8 @@ impl Shell {
             review: crate::review::Review::new(cx),
             repo: Default::default(),
             lib: library::Library::new(cx),
+            #[cfg(not(feature = "gallery"))]
+            accounts: crate::accounts::Panel::new(cx),
             root,
             restore: None,
             controls: std::array::from_fn(|_| cx.focus_handle()),
@@ -126,6 +134,10 @@ impl Shell {
         {
             self.file_menu = false;
         }
+        #[cfg(not(feature = "gallery"))]
+        if self.overlay == Some(Overlay::Accounts) {
+            self.accounts.stop()
+        }
         self.overlay = Some(overlay);
         self.index = 0;
         if overlay == Overlay::Palette {
@@ -146,12 +158,20 @@ impl Shell {
         cx.notify();
     }
     pub(crate) fn dismiss(&mut self, w: &mut Window, cx: &mut Context<Self>) {
+        #[cfg(not(feature = "gallery"))]
+        if self.overlay == Some(Overlay::Accounts) {
+            self.accounts.stop()
+        }
         if self.overlay.take().is_some() {
             w.focus(self.restore.take().as_ref().unwrap_or(&self.root), cx);
             cx.notify();
         }
     }
     pub(crate) fn execute(&mut self, cmd: Command, w: &mut Window, cx: &mut Context<Self>) {
+        #[cfg(not(feature = "gallery"))]
+        if cmd == Command::Accounts {
+            return self.open_accounts(w, cx);
+        }
         if cmd == Command::Settings {
             return self.open(Overlay::Settings, w, cx);
         }
@@ -200,6 +220,19 @@ impl Shell {
         if self.overlay.is_none() && self.review_key(e, w, cx) {
             w.prevent_default();
             cx.stop_propagation();
+            return;
+        }
+        #[cfg(not(feature = "gallery"))]
+        if self.overlay == Some(Overlay::Accounts) && key != "escape" {
+            if key == "tab" {
+                if shift {
+                    w.focus_prev(cx)
+                } else {
+                    w.focus_next(cx)
+                }
+                w.prevent_default();
+                cx.stop_propagation()
+            }
             return;
         }
         if key == "escape" && self.overlay.is_some() {
@@ -279,7 +312,18 @@ impl Shell {
     }
 
     fn appearance(&self, t: Theme, p: Preferences, cx: &mut Context<Self>) -> impl IntoElement {
-        dialog(t, "Appearance")
+        let panel = dialog(t, "Appearance");
+        #[cfg(not(feature = "gallery"))]
+        let panel = panel.child(
+            action(
+                t,
+                "accounts",
+                cx.listener(|s, _, w, cx| s.open_accounts(w, cx)),
+            )
+            .child(Icon::Account.draw(t.subtle))
+            .child("GitHub accounts…"),
+        );
+        panel
             .child(div().typeface(Type::Heading).child("Appearance"))
             .child(
                 column()
@@ -432,6 +476,11 @@ impl Shell {
             );
         let stop = |_: &MouseDownEvent, _: &mut Window, cx: &mut App| cx.stop_propagation();
         match overlay {
+            #[cfg(not(feature = "gallery"))]
+            Overlay::Accounts => layer.bg(t.overlay).child(
+                self.account_dialog(t, cx)
+                    .on_mouse_down(MouseButton::Left, stop),
+            ),
             Overlay::Library(panel) => layer.bg(t.overlay).child(
                 self.library_dialog(panel, t, cx)
                     .on_mouse_down(MouseButton::Left, stop),
