@@ -11,3 +11,9 @@ workspace = true
 [dependencies]
 directories.workspace = true
 tempfile.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[[bench]]
+name = "registry"
+harness = false
