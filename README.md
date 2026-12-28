@@ -6,6 +6,7 @@ Flux is an open-source native Git desktop client in early development. The goal 
 
 [Working changes](docs/working-changes.md) · [Diff engine](docs/diff-engine.md) · [Repository management and shortcuts](docs/repository-management.md) · [Dark appearance](docs/screenshots/workspace-tabs.png) · [Design system](docs/design-system.md)
 
+Press **F4** to [manage remotes, fetch, pull, publish or push](docs/remote-operations.md). Pull supports clean fast-forwards. Force with lease requires review of the expected commit. No background network sync runs. See [GitHub account setup](docs/authentication.md) and [transport restrictions](docs/security/remote-operations.md). Remote operations require maintained Git 2.39+.
 
 ## Run from source
 
