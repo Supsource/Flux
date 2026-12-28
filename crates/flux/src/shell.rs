@@ -16,6 +16,8 @@ pub(crate) enum Overlay {
 }
 
 pub struct Shell {
+    #[cfg(not(feature = "gallery"))]
+    pub(crate) review: crate::review::Review,
     pub(crate) lib: library::Library,
     pub(crate) repo: repository::Workspace,
     root: FocusHandle,
@@ -61,10 +63,14 @@ impl Shell {
         .detach();
         cx.on_release(|s, cx| {
             s.lib.cancel();
+            #[cfg(not(feature = "gallery"))]
+            s.review.suspend(cx);
             s.repo.stop(cx)
         })
         .detach();
         cx.on_app_quit(|s, cx| {
+            #[cfg(not(feature = "gallery"))]
+            s.review.suspend(cx);
             s.repo.stop(cx);
             s.lib.cancel();
             let save = s.lib.flush(cx);
@@ -74,6 +80,8 @@ impl Shell {
         })
         .detach();
         Self {
+            #[cfg(not(feature = "gallery"))]
+            review: crate::review::Review::new(cx),
             repo: Default::default(),
             lib: library::Library::new(cx),
             root,
@@ -127,6 +135,8 @@ impl Shell {
             return;
         }
         match cmd {
+            #[cfg(not(feature = "gallery"))]
+            Command::Review(a) => return self.review_action(a, w, cx),
             Command::Open => return self.choose_repository(cx),
             Command::Refresh => return self.refresh(flux_git::Refresh::Full, cx),
             Command::Close => return self.close_repository(cx),
@@ -152,6 +162,12 @@ impl Shell {
     fn key(&mut self, e: &KeyDownEvent, w: &mut Window, cx: &mut Context<Self>) {
         let key = e.keystroke.key.as_str();
         let shift = e.keystroke.modifiers.shift;
+        #[cfg(not(feature = "gallery"))]
+        if self.overlay.is_none() && self.review_key(e, w, cx) {
+            w.prevent_default();
+            cx.stop_propagation();
+            return;
+        }
         if key == "escape" && self.overlay.is_some() {
             self.dismiss(w, cx);
         } else if let Some(Overlay::Library(panel)) = self.overlay {
@@ -289,6 +305,8 @@ impl Shell {
     }
     fn available<'a>(&'a self, q: &'a str) -> impl Iterator<Item = &'static Entry> + 'a {
         search(q, self.repo.active()).filter(|e| match e.command {
+            #[cfg(not(feature = "gallery"))]
+            Command::Review(a) => self.review.available(a),
             Command::Next | Command::Previous => self.lib.data.tabs.len() > 1,
             Command::Reopen => self.lib.closed.is_some(),
             Command::Favorite | Command::Reveal | Command::Manage | Command::Remove => {
@@ -517,6 +535,16 @@ impl Render for Shell {
     fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = *cx.global::<Theme>();
         let p = cx.global::<Session>().preferences;
+        #[cfg(not(feature = "gallery"))]
+        self.review_size(
+            f32::from(w.viewport_size().width)
+                - if p.sidebar_hidden {
+                    0.
+                } else {
+                    f32::from(px(p.sidebar_width.into()).min(w.viewport_size().width - MIN_CONTENT))
+                },
+            cx,
+        );
         let theme = if t.dark { "Flux Dark" } else { "Flux Light" };
         let title = if cfg!(feature = "gallery") {
             "Component gallery"
