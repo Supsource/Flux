@@ -53,6 +53,15 @@ fn main() {
         if n != 1 {
             continue;
         }
+        let git = flux_git::cli::Git::discover().unwrap();
+        time("five supervised probes", || {
+            for _ in 0..5 {
+                git.version(&f.root, &c, std::time::Duration::from_secs(5))
+                    .unwrap();
+            }
+        });
+        time("warm stage", || op(snap(), Direction::Stage));
+        op(snap(), Direction::Unstage);
         for (label, marks) in [("line", vec![(1, 1)]), ("hunk", vec![(0, 1), (1, 1)])] {
             let s = snap();
             let d = Repository::open(&f.root, &c)
