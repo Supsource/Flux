@@ -1,6 +1,6 @@
 //! Repository-bound remote reviews and jobs. Never resolve credentials while rendering.
 use crate::shell::{Overlay, Shell};
-use flux_core::registry::Id;
+use flux_core::{Storage, branches::Pending, registry::Id};
 use flux_git::{
     Cancel, Refresh,
     remote::{Divergence, Edit, Issue, Operation, Outcome, Stage, State as RemoteState},
@@ -96,7 +96,7 @@ pub struct Panel {
     accounts: flux_auth::Accounts,
     jobs: HashMap<Id, Job>,
     last: HashMap<(Id, String), Instant>,
-    uncertain: HashMap<Id, (String, String, String)>,
+    uncertain: Option<Pending>,
 }
 impl Panel {
     pub fn new(cx: &mut Context<Shell>) -> Self {
@@ -162,6 +162,7 @@ enum Work {
     All,
 }
 enum Problem {
+    Journal,
     Engine(Issue),
     Auth(flux_auth::Error),
     Batch(usize, Issue),
@@ -169,7 +170,7 @@ enum Problem {
 impl Problem {
     fn message(&self) -> String {
         match self {
-            Self::Engine(e) => e.message().into(),
+            Self::Journal=>"Publication record unavailable or unresolved. Verify the original destination and branch before pushing.".into(),Self::Engine(e) => e.message().into(),
             Self::Auth(e) => e.message().into(),
             Self::Batch(i, e) => format!("{i} remotes completed. {}", e.message()),
         }
@@ -183,15 +184,41 @@ struct Request {
     account: Option<u64>,
     work: Work,
 }
+fn profile(state: &RemoteState) -> Result<Storage, Problem> {
+    if cfg!(test) {
+        return Ok(Storage::isolated(state.common().join("qa-profile")));
+    }
+    Storage::discover().map_err(|_| Problem::Journal)
+}
 impl Request {
     fn run(self, c: &Cancel, progress: impl Fn(Stage)) -> Result<Outcome, Problem> {
         let err = Problem::Engine;
+        let _publication = if matches!(&self.work, Work::Config(_))
+            || matches!(&self.work,Work::Network(op) if op.push_url())
+        {
+            Some(
+                profile(&self.state)?
+                    .publication_lock(self.state.common())
+                    .map_err(|_| Problem::Journal)?,
+            )
+        } else {
+            None
+        };
         match self.work {
-            Work::Config(edit) => self
-                .state
-                .edit(edit, c)
-                .map(|_| Outcome::Current)
-                .map_err(err),
+            Work::Config(edit) => {
+                if !matches!(edit, Edit::Track { .. } | Edit::Add { .. })
+                    && profile(&self.state)?
+                        .pending(self.state.common())
+                        .map_err(|_| Problem::Journal)?
+                        .is_some()
+                {
+                    return Err(Problem::Journal);
+                }
+                self.state
+                    .edit(edit, c)
+                    .map(|_| Outcome::Current)
+                    .map_err(err)
+            }
             Work::All => {
                 let mut changes = flux_git::remote::Changes::default();
                 for (i, r) in self.state.remotes.iter().enumerate() {
@@ -224,6 +251,11 @@ impl Request {
                 Ok(Outcome::Fetched(changes))
             }
             Work::Network(op) => {
+                let destination = op
+                    .push_url()
+                    .then(|| self.state.publication_destination(&self.name, &self.branch))
+                    .transpose()
+                    .map_err(err)?;
                 let key = if let Some(id) = self.account {
                     let url = self
                         .state
@@ -240,9 +272,51 @@ impl Request {
                 } else {
                     None
                 };
-                self.state
-                    .execute(&self.name, &self.branch, op, key, c, progress)
-                    .map_err(err)
+                let common = self.state.common();
+                let write = op.writes_remote();
+                let journal = if let Some(endpoint) = destination {
+                    let store = profile(&self.state)?;
+                    if write {
+                        let (kind, expected) = match &op {
+                            Operation::Lease { expected } => ("lease", Some(expected.clone())),
+                            Operation::Publish { .. } => ("publish", None),
+                            _ => ("push", None),
+                        };
+                        let record = Pending::new(
+                            self.state.root(),
+                            endpoint,
+                            self.name.clone(),
+                            self.branch.clone(),
+                            self.state.tip.clone().ok_or(err(Issue::Missing))?,
+                            expected,
+                            kind,
+                        );
+                        store
+                            .begin_push(common, &record)
+                            .map_err(|_| Problem::Journal)?;
+                        Some((store, record))
+                    } else {
+                        store
+                            .pending(common)
+                            .map_err(|_| Problem::Journal)?
+                            .filter(|p| p.matches(endpoint, &self.branch))
+                            .map(|p| (store, p))
+                    }
+                } else {
+                    None
+                };
+                let result = self
+                    .state
+                    .execute(&self.name, &self.branch, op, key, c, progress);
+                if let Some((store, p)) = journal
+                    && ((write && !matches!(result, Err(Issue::Uncertain)))
+                        || matches!(result, Ok(Outcome::Verified(_))))
+                {
+                    store
+                        .resolve_push(common, &p)
+                        .map_err(|_| Problem::Journal)?;
+                }
+                result.map_err(err)
             }
         }
     }
@@ -263,7 +337,12 @@ impl Shell {
         let old = self.sync.current.clone();
         self.sync.problem = None;
         let task = cx.background_spawn(async move {
-            RemoteState::inspect_cached(s, &c, old.as_deref()).map(Arc::new)
+            RemoteState::inspect_cached(s, &c, old.as_deref()).map(|state| {
+                let pending = profile(&state)
+                    .ok()
+                    .and_then(|v| v.pending(state.common()).ok().flatten());
+                (Arc::new(state), pending)
+            })
         });
         cx.spawn(async move |weak, cx| {
             let result = task.await;
@@ -273,7 +352,10 @@ impl Shell {
                 }
                 s.sync.reading = None;
                 match result {
-                    Ok(state) => s.sync.current = Some(state),
+                    Ok((state, pending)) => {
+                        s.sync.current = Some(state);
+                        s.sync.uncertain = pending
+                    }
                     Err(e) => {
                         s.sync.problem = Some(e.message());
                         s.sync.current = None
@@ -428,11 +510,11 @@ impl Shell {
             .map(|p| p.1.clone())
             .or_else(|| r.state.branch.clone())
             .unwrap_or_default();
-        if let Some((name, target, _)) = self.sync.uncertain.get(&r.id)
-            && name == &r.name
+        if let Some(p) = &self.sync.uncertain
+            && p.remote == r.name
             && a == Action::Verify
         {
-            branch = target.clone()
+            branch = p.branch.clone()
         }
         let mut inputs = [branch, String::new(), String::new()];
         if a == Action::Add {
@@ -524,12 +606,6 @@ impl Shell {
             .current
             .as_ref()
             .map(|v| v.1.location.common_dir.clone());
-        let endpoint = r
-            .state
-            .remote(&name)
-            .and_then(|v| v.destination(true))
-            .unwrap_or_default()
-            .to_owned();
         let req = Request {
             id,
             state: r.state.clone(),
@@ -589,14 +665,6 @@ impl Shell {
                         }
                         s.persist(cx);
                     }
-                    if action == Action::Verify
-                        && s.sync.uncertain.get(&id)
-                            == Some(&(name.clone(), branch.clone(), endpoint.clone()))
-                    {
-                        s.sync.uncertain.remove(&id);
-                    }
-                } else if matches!(result, Err(Problem::Engine(Issue::Uncertain))) {
-                    s.sync.uncertain.insert(id, (name, branch, endpoint));
                 }
                 let summary = match result {
                     Err(e) => e.message(),
@@ -698,5 +766,75 @@ mod tests {
             a.git(&["rev-parse", "HEAD"])
         );
         assert!(b.git(&["remote"]).is_empty())
+    }
+}
+
+#[cfg(test)]
+mod reconciliation {
+    use super::{
+        Arc, Cancel, Issue, Operation, Problem, RemoteState, Request, Stage, Work, profile,
+    };
+    #[test]
+    fn restart_verification_requires_original_destination_and_branch() {
+        use crate::repository::support::Fixture;
+        let f = Fixture::new();
+        f.write("a", "one");
+        f.commit();
+        f.git(&["init", "--bare", "-b", "main", "../server.git"]);
+        f.git(&[
+            "remote",
+            "add",
+            "team",
+            f.root
+                .parent()
+                .unwrap()
+                .join("server.git")
+                .to_str()
+                .unwrap(),
+        ]);
+        let c = Cancel::default();
+        let request = |op, branch: &str| {
+            let snap = flux_git::Repository::open(&f.root, &c)
+                .unwrap()
+                .snapshot(1, Default::default(), &c)
+                .unwrap();
+            Request {
+                id: 1,
+                state: Arc::new(RemoteState::inspect(snap.into(), &c).unwrap()),
+                name: "team".into(),
+                branch: branch.to_owned(),
+                account: None,
+                work: Work::Network(op),
+            }
+        };
+        let first = request(Operation::Push, "main");
+        let common = first.state.common().to_owned();
+        let Ok(store) = profile(&first.state) else {
+            panic!("fixture storage unavailable")
+        };
+        let cancel = Cancel::default();
+        assert!(matches!(
+            first.run(&cancel, |s| if s == Stage::Sending {
+                cancel.cancel()
+            }),
+            Err(Problem::Engine(Issue::Uncertain))
+        ));
+        assert!(store.pending(&common).unwrap().is_some());
+        assert!(matches!(
+            request(Operation::Push, "main").run(&c, |_| {}),
+            Err(Problem::Journal)
+        ));
+        assert!(
+            request(Operation::Verify { push: true }, "different")
+                .run(&c, |_| {})
+                .is_ok()
+        );
+        assert!(store.pending(&common).unwrap().is_some());
+        assert!(
+            request(Operation::Verify { push: true }, "main")
+                .run(&c, |_| {})
+                .is_ok()
+        );
+        assert!(store.pending(&common).unwrap().is_none());
     }
 }
