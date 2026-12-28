@@ -88,7 +88,33 @@ impl Paint<'_> {
                     .px(MD)
                     .child(h.label())
                     .child(spacer())
-                    .child(div().typeface(Type::Meta).child("Copy hunk"))
+                    .when_some(self.r.partial_label(), |e, label| {
+                        let entity = v.clone();
+                        e.child(
+                            div()
+                                .id(("act-hunk", i))
+                                .typeface(Type::Label)
+                                .cursor_pointer()
+                                .hover(move |e| e.text_color(t.text))
+                                .child(format!("{label} hunk"))
+                                .on_click(move |_, w, cx| {
+                                    cx.stop_propagation();
+                                    entity.update(cx, |s, cx| {
+                                        s.review.hunk = hunk_at(&s.review, i);
+                                        s.write_action(
+                                            if label == "Stage" {
+                                                Write::StageHunk
+                                            } else {
+                                                Write::UnstageHunk
+                                            },
+                                            w,
+                                            cx,
+                                        )
+                                    })
+                                }),
+                        )
+                    })
+                    .child(div().ml(MD).typeface(Type::Meta).child("Copy hunk"))
                     .id(("hunk", i))
                     .cursor_pointer()
                     .on_click(move |_, w, cx| {
@@ -141,7 +167,7 @@ impl Paint<'_> {
         let Some(part) = line.parts[side].clone() else {
             return div().flex_none().w(width).h_full().bg(t.panel);
         };
-        let Some(_) = data.number[side] else {
+        let Some(n) = data.number[side] else {
             return div();
         };
         let src = &self.text.sources[side];
@@ -299,11 +325,27 @@ impl Paint<'_> {
         });
         let start = locate.clone();
         let entity = v.clone();
+        let mark = v.clone();
         cell.child(
             div()
                 .flex_none()
                 .text_color(fg)
                 .w(LINE)
+                .when(
+                    data.kind != diff::Kind::Context && self.r.partial_label().is_some(),
+                    |e| {
+                        e.cursor_pointer()
+                            .on_mouse_down(MouseButton::Left, move |event, _, cx| {
+                                mark.update(cx, |s, cx| {
+                                    s.review.mark_line(side, n, event.modifiers.shift);
+                                    cx.notify()
+                                })
+                            })
+                    },
+                )
+                .when(self.r.writes.marks.contains(&(side, n)), |e| {
+                    e.bg(t.accent).text_color(t.on_accent)
+                })
                 .child(if line.first { sign } else { " " }),
         )
         .child(
