@@ -9,6 +9,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+sha2.workspace = true
 gix-imara-diff.workspace = true
 image.workspace = true
 tree-sitter-highlight.workspace = true
@@ -31,4 +32,8 @@ rustix.workspace = true
 
 [[bench]]
 name = "diff"
+harness = false
+
+[[bench]]
+name = "mutations"
 harness = false
