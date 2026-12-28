@@ -99,7 +99,8 @@ impl Document {
         }
     }
     fn new(mut result: ComparisonResult, root: &Path) -> Self {
-        let regular = diff::working_file(root, &result.request.path).is_ok();
+        let regular = result.files[0].endpoint != diff::Endpoint::Commit
+            && diff::working_file(root, &result.request.path).is_ok();
         let mut images = [None, None];
         if let Body::Images(bufs) = &mut result.body {
             for (slot, b) in images.iter_mut().zip(bufs) {
@@ -126,6 +127,7 @@ struct Cache {
     error: Option<&'static str>,
 }
 pub struct Review {
+    comparison: Option<(Arc<flux_git::branches::Comparison>, usize)>,
     writes: write::Writes,
     active: Option<Id>,
     tabs: HashMap<Id, Tab>,
@@ -162,6 +164,7 @@ pub struct Review {
 impl Review {
     pub fn new(cx: &mut Context<Shell>) -> Self {
         Self {
+            comparison: None,
             writes: Default::default(),
             active: None,
             tabs: Default::default(),
@@ -221,7 +224,15 @@ impl Review {
     pub fn forget(&mut self, id: Id) {
         self.tabs.remove(&id);
     }
+    pub fn end_composition(&mut self) {
+        self.tab.composing = false;
+        self.cancel_preview()
+    }
+    pub fn comparing(&self) -> bool {
+        self.comparison.is_some()
+    }
     pub fn suspend(&mut self, cx: &mut App) {
+        self.comparison = None;
         self.leave();
         if let Some(c) = self.identity_job.take() {
             c.cancel()
@@ -243,6 +254,25 @@ impl Review {
         self.full = false
     }
     pub fn available(&self, a: Action) -> bool {
+        if self.comparing()
+            && matches!(
+                a,
+                Mutate(_)
+                    | Filter
+                    | Tree
+                    | Ignored
+                    | Group
+                    | Choose(_)
+                    | Edit
+                    | Reveal
+                    | Compare(_)
+                    | Absolute
+                    | Next
+                    | Prev
+            )
+        {
+            return false;
+        }
         if self.active.is_none() {
             return false;
         }
@@ -347,6 +377,21 @@ impl Shell {
         }
     }
     pub fn sync_review(&mut self, cx: &mut Context<Self>) {
+        let unchanged = self
+            .repo
+            .current
+            .as_ref()
+            .is_some_and(|(_, s)| self.branches.unchanged(s));
+        if unchanged && self.review.comparing() {
+            return;
+        }
+        if !unchanged {
+            self.branches.invalidate();
+        }
+        if self.review.comparison.take().is_some() {
+            self.lib.message =
+                Some("Comparison closed on refresh. Reopen to compare updated refs.".into())
+        }
         let r = &mut self.review;
         r.clear(cx);
         r.tabs.retain(|id, _| self.lib.data.tabs.contains(id));
@@ -568,6 +613,7 @@ impl Shell {
         let epoch = r.epoch;
         let cancel = Cancel::default();
         r.running = Some(cancel.clone());
+        let comparison = r.comparison.clone();
         let cached = r.cache.doc.clone();
         let colors = r.cache.colors.is_none() && !p.plain;
         let (split, cols) = r.spec(p);
@@ -593,7 +639,11 @@ impl Shell {
             let doc = match cached {
                 Some(d) => d,
                 None => Arc::new(Document::new(
-                    repo.compare(&snap, req, &worker)?,
+                    if let Some((v, i)) = comparison {
+                        v.file(i, req.ignore_space, &worker)?
+                    } else {
+                        repo.compare(&snap, req, &worker)?
+                    },
                     &snap.location.root,
                 )),
             };
@@ -668,3 +718,10 @@ impl Shell {
 }
 #[cfg(test)]
 mod tests;
+impl Shell {
+    pub(crate) fn exit_delta(&mut self, cx: &mut Context<Self>) {
+        self.review.comparison = None;
+        self.sync_review(cx);
+        cx.notify()
+    }
+}
