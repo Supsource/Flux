@@ -83,3 +83,9 @@ Read docs/branches.md, docs/branch-comparison.md and docs/merging.md. Keep branc
 Keep direct and merge-base semantics distinct. Invalidate stale comparisons. Keep comparison mode read-only throughout render, shortcuts and command handlers. Recompute merge plans, verify the exact tree and parent order and block conflict-producing or ambiguous execution. Preserve the profile verification requirement before remote publication, including across restart and linked worktrees.
 
 Use the existing design system. Run expensive work on cancellable workers, guard results by generation and keep worktree drafts local. Test using isolated profiles, linked worktrees and disposable refs. Compare actual trees, bytes and history with Git. Exercise both themes and narrow layouts. Run the branch bench and document unsupported cases and unverified platforms.
+
+## History and local tags
+
+Read docs/history.md, docs/commit-graph.md and docs/tags.md. Reuse flux_git::history and the shared diff viewer. Keep traversal, object retrieval, searching, graph layout and comparisons on workers. Bound rows, frontiers, caches and parallel work. Cancel obsolete jobs and reject late results across tabs. Preserve a single cursor's ordering and lane state across pages. Identify content with immutable object IDs. Branch and tag labels do not define ancestry. Draw only supported parent edges and distinguish shallow boundaries from original roots. Never invent a child or connect across filtered rows.
+
+Do not check out files, trigger a network request or resolve credentials for inspection. Keep the existing worktree, index, hook, signing, transaction, lease and stale-state checks on every write. Require explicit tag confirmation and use the raw expected ref value on deletion. Test merges, octopus histories, unrelated roots, pagination, missing objects, filters, races and cancellation in isolated fixtures. Check both themes and inspect real native captures.
