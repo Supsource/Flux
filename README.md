@@ -11,7 +11,7 @@ cargo build --workspace --locked
 cargo run -p flux
 ```
 
-Click the sidebar control or press Cmd+B on macOS or Ctrl+B elsewhere. Quit with Cmd+Q or Ctrl+Q. Closing the last window also exits.
+Developers can run the isolated component gallery with `cargo run -p flux --features gallery` using the same workspace.
 
 Flux uses Rust 2024 and GPUI 0.3.0. Gitoxide and a Git CLI adapter are planned. See the [architecture](docs/architecture.md), [roadmap](docs/roadmap.md) and [contribution guide](CONTRIBUTING.md).
 

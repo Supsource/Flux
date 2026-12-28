@@ -18,7 +18,7 @@ Tracing goes to stderr. Look for startup, window opening, toggle state and shutd
 
 ## Local state
 
-The config file is named `sidebar-hidden` and contains true or false. The data directory is reserved for local application state. Defaults follow the directories crate.
+The `layout-v2` file stores appearance, width and sidebar visibility as whitespace-separated fields such as `System 224 false`. With no v2 file Flux reads the legacy `sidebar-hidden` boolean and retains it when writing the new file on the next changed shutdown. Width is restricted to 176–360 logical pixels. The data directory is reserved for local application state. Defaults follow the directories crate.
 
 | Platform | Configuration | Local data |
 | --- | --- | --- |
@@ -26,7 +26,7 @@ The config file is named `sidebar-hidden` and contains true or false. The data d
 | Linux | $XDG_CONFIG_HOME/flux or ~/.config/flux | $XDG_DATA_HOME/flux or ~/.local/share/flux |
 | Windows | %APPDATA%\fluxdesktop\Flux\config | %LOCALAPPDATA%\fluxdesktop\Flux\data |
 
-To reset this preference, quit Flux and move the file aside. On a read error Flux logs a warning and leaves the original file alone.
+Use Appearance → Reset theme and layout to return to System and the visible 224-pixel sidebar. For malformed settings quit and move the affected file aside. On a read error Flux logs a warning and leaves the original file alone.
 
 ## Validation
 
@@ -41,3 +41,17 @@ cargo build --workspace
 Use `cargo test -p flux-core` for the isolated storage tests. Each creates its own temporary directory.
 
 For a graphical smoke test, start Flux, check the title and empty state, then resize down to the minimum and back. Toggle the sidebar by clicking, with Cmd+B or Ctrl+B and through View where available. Close the last window and verify process exit. Relaunch to check persistence. Restore the initial state and quit with Cmd+Q or Ctrl+Q. Confirm clean shutdown in stderr. Record OS, architecture and any rendering or input differences.
+
+## Gallery and UI regression checks
+
+```sh
+cargo run -p flux --features gallery
+cargo check --workspace --features gallery
+cargo clippy --workspace --all-targets --all-features -- -D warnings
+cargo test --workspace --features gallery
+cargo build -p flux --features gallery
+```
+
+The gallery ignores saved preferences and writes none. Run without the feature to return to Flux. The test target enables GPUI test support for simulated input and a controlled clock. Run `cargo test -p flux --features gallery` for the shell and gallery suites.
+
+Compare the [reference images](screenshots/) with a 1000 × 660 content area at 2× scale. The production shots use a 279-pixel sidebar, the gallery uses the default 224. Inspect the selected option, focus ring, shortcuts, cropped text and divider alignment. Repeat at 600 × 360 and check that the palette remains usable. Test system changes separately from manual overrides. A screenshot is a reference, not an automated pixel comparison.

@@ -14,3 +14,10 @@ gpui.workspace = true
 gpui_platform.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
+flux-ui.workspace = true
+
+[features]
+gallery = []
+
+[dev-dependencies]
+gpui = { workspace = true, features = ["test-support"] }

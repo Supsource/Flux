@@ -5,13 +5,21 @@ Read README.md, docs/architecture.md and docs/development.md before changing bou
 ## Invariants
 
 - Build native Rust with GPUI. Keep support for macOS, Windows and Linux. No web frontend, mandatory account, cloud dependency or telemetry.
-- Keep GPUI types in the desktop crate. Express application decisions in framework-independent Rust. Keep filesystem, process, network and credential handling behind narrow operations. Extract crates when a real consumer needs a boundary.
+- Keep GPUI types in flux and flux-ui. Express application decisions in framework-independent Rust. Keep filesystem, process, network and credential handling behind narrow operations. Extract crates when a real consumer needs a boundary.
 - Keep render and input paths cheap. Use GPUI background tasks for I/O and CPU work, then return owned results to the foreground. Use weak entity handles for view-scoped work. Cancel stale jobs and reject late results. Bound parallelism and retain task handles when cancellation matters.
 - Favor gix for future Git reads. Verify semantics with standard Git. Isolate CLI fallback, pass arguments directly, check exit status and preserve non-UTF-8 paths. Never log secrets, tokens, remote URLs or file contents.
 - Protect the working tree, index, refs and untracked files. Never discard changes implicitly. Serialize conflicting writes, recheck state before mutation and design recovery before shipping destructive actions. Never test writes in the contributor's repository.
 - Use Path and PathBuf, platform directories and safe replacement of settings. Preserve invalid or newer data. Keep secrets out of preferences.
 - Prefer explicit ownership, typed errors and structured tracing. Handle recoverable errors without unwrap or expect. Avoid unsafe code, warning suppressions, speculative interfaces, fake data and inert controls.
 - Use workspace dependencies and commit Cargo.lock. Verify version-specific APIs, native build requirements and redistribution terms before upgrades. Keep Flux MIT. Respect upstream licenses.
+
+## UI engineering
+
+- Read docs/design-system.md and inspect crates/flux-ui before adding controls. Compose existing controls first. Extend shared APIs for demonstrated reuse and keep feature-specific state in flux.
+- Use semantic Theme and Git colors, Type roles, spacing and dimension tokens. Define new values centrally. Draw icons with explicit foreground colors. Preserve both themes and System mode.
+- Provide stable element IDs, accessible names, focus rings, keyboard activation and visible non-color state cues. Trap overlay navigation, handle Escape and restore focus. Keep command entries and shortcuts aligned with executable actions.
+- Keep the gallery development-only and isolated from persisted settings. Exercise new UI in both themes, at minimum width and at high DPI. Check pointer and keyboard paths. Compare actual renders to docs/screenshots and update baselines intentionally.
+- Run gallery tests and all-feature Clippy in addition to the normal checks. Avoid eager large-list rendering and per-frame disk access.
 
 ## Before handing off
 

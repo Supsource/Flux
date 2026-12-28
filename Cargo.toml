@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/flux", "crates/flux-core"]
+members = ["crates/flux", "crates/flux-core", "crates/flux-ui"]
 resolver = "3"
 
 [workspace.package]
@@ -9,6 +9,8 @@ license = "MIT"
 publish = false
 
 [workspace.dependencies]
+flux-ui = { path = "crates/flux-ui" }
+unicode-segmentation = "1.14"
 flux-core = { path = "crates/flux-core" }
 directories = "6.0"
 gpui = "=0.3.0"

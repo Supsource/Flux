@@ -1,85 +1,625 @@
-use super::{Session, toggle_sidebar};
-use gpui::{Context, FontWeight, Window, div, prelude::*, px, rgb};
+use crate::{commands::*, *};
+use flux_core::WIDTHS;
+use flux_ui::*;
+use gpui::{prelude::*, *};
 
-pub struct Shell;
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum Overlay {
+    Palette,
+    Settings,
+    Context(Point<Pixels>),
+    #[cfg(feature = "gallery")]
+    Select(Point<Pixels>),
+    #[cfg(feature = "gallery")]
+    Confirm,
+}
 
-impl Render for Shell {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let hidden = cx.global::<Session>().preferences.sidebar_hidden;
-        let muted = rgb(0x99a2b3);
-        let border = rgb(0x30333b);
-        div()
-            .size_full()
-            .flex()
-            .bg(rgb(0x17191e))
-            .text_color(rgb(0xedeff4))
-            .text_sm()
-            .when(!hidden, |row| {
-                row.child(
-                    div()
-                        .flex_none()
-                        .w(px(224.))
-                        .h_full()
-                        .bg(rgb(0x1e2128))
-                        .border_r_1()
-                        .border_color(border)
-                        .p_5()
-                        .child(
-                            div()
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .child("Repositories"),
-                        )
-                        .child(div().mt_4().text_color(muted).child("No repositories")),
-                )
-            })
+pub struct Shell {
+    root: FocusHandle,
+    restore: Option<FocusHandle>,
+    controls: [FocusHandle; 5],
+    pub(crate) overlay: Option<Overlay>,
+    query: Entity<Input>,
+    index: usize,
+    dragging: bool,
+    #[cfg(feature = "gallery")]
+    pub(crate) gallery: crate::gallery::Gallery,
+}
+impl Shell {
+    pub fn new(w: &mut Window, cx: &mut Context<Self>) -> Self {
+        let root = cx.focus_handle();
+        w.focus(&root, cx);
+        let query = cx.new(|cx| Input::new(Field::Search, "Search commands", cx));
+        cx.subscribe(&query, |s, _, _: &Edited, cx| {
+            s.index = 0;
+            cx.notify()
+        })
+        .detach();
+        Self {
+            root,
+            restore: None,
+            controls: std::array::from_fn(|_| cx.focus_handle()),
+            overlay: None,
+            query,
+            index: 0,
+            dragging: false,
+            #[cfg(feature = "gallery")]
+            gallery: crate::gallery::Gallery::new(cx),
+        }
+    }
+    pub(crate) fn open(&mut self, overlay: Overlay, w: &mut Window, cx: &mut Context<Self>) {
+        if self.overlay.is_none() {
+            self.restore = w.focused(cx)
+        }
+        self.overlay = Some(overlay);
+        self.index = 0;
+        if overlay == Overlay::Palette {
+            self.query.update(cx, |q, cx| q.clear(w, cx));
+            w.focus(&self.query.focus_handle(cx), cx);
+        } else {
+            let initial = match overlay {
+                Overlay::Settings => THEMES
+                    .iter()
+                    .position(|(a, _)| *a == cx.global::<Session>().preferences.appearance)
+                    .unwrap_or_default(),
+                #[cfg(feature = "gallery")]
+                Overlay::Select(_) => self.gallery.selected,
+                _ => 0,
+            };
+            w.focus(&self.controls[initial], cx);
+        }
+        cx.notify();
+    }
+    pub(crate) fn dismiss(&mut self, w: &mut Window, cx: &mut Context<Self>) {
+        if self.overlay.take().is_some() {
+            w.focus(self.restore.take().as_ref().unwrap_or(&self.root), cx);
+            cx.notify();
+        }
+    }
+    pub(crate) fn execute(&mut self, cmd: Command, w: &mut Window, cx: &mut Context<Self>) {
+        if cmd == Command::Settings {
+            return self.open(Overlay::Settings, w, cx);
+        }
+        if !(self.overlay == Some(Overlay::Settings) && matches!(cmd, Command::Theme(_))) {
+            self.dismiss(w, cx)
+        }
+        if cmd == Command::Quit {
+            return cx.quit();
+        }
+        let session = cx.global_mut::<Session>();
+        cmd.apply(&mut session.preferences);
+        session.changed = true;
+        if matches!(cmd, Command::Theme(_)) {
+            apply_theme(cx)
+        }
+        cx.notify();
+    }
+    fn key(&mut self, e: &KeyDownEvent, w: &mut Window, cx: &mut Context<Self>) {
+        let key = e.keystroke.key.as_str();
+        let shift = e.keystroke.modifiers.shift;
+        if key == "escape" && self.overlay.is_some() {
+            self.dismiss(w, cx);
+        } else if key == "f10" && shift {
+            self.open(Overlay::Context(w.mouse_position()), w, cx)
+        } else if let Some(overlay) = self.overlay {
+            let reverse = matches!(key, "up" | "left") || key == "tab" && shift;
+            if overlay == Overlay::Palette || matches!(overlay, Overlay::Context(_)) {
+                let count = if overlay == Overlay::Palette {
+                    search(self.query.read(cx).value()).count()
+                } else {
+                    2
+                };
+                match key {
+                    "up" | "down" | "tab" => self.index = cycle(self.index, count, reverse),
+                    "enter" | "space" if key == "enter" || overlay != Overlay::Palette => {
+                        let cmd = if overlay == Overlay::Palette {
+                            search(self.query.read(cx).value())
+                                .nth(self.index)
+                                .map(|e| e.command)
+                        } else {
+                            Some(COMMANDS[self.index].command)
+                        };
+                        if let Some(cmd) = cmd {
+                            self.execute(cmd, w, cx)
+                        }
+                    }
+                    _ => return,
+                }
+            } else if matches!(key, "tab" | "left" | "right" | "up" | "down") {
+                let count = match overlay {
+                    Overlay::Settings => {
+                        if key == "tab" {
+                            5
+                        } else {
+                            3
+                        }
+                    }
+                    #[cfg(feature = "gallery")]
+                    Overlay::Select(_) => 3,
+                    _ => 2,
+                };
+                let current = self
+                    .controls
+                    .iter()
+                    .position(|h| h.is_focused(w))
+                    .unwrap_or(0);
+                let next = cycle(current, count, reverse);
+                w.focus(&self.controls[next], cx);
+                if overlay == Overlay::Settings && key != "tab" {
+                    self.execute(Command::Theme(THEMES[next].0), w, cx)
+                }
+            } else {
+                return;
+            }
+        } else if key == "tab" {
+            if shift {
+                w.focus_prev(cx)
+            } else {
+                w.focus_next(cx)
+            }
+        } else {
+            return;
+        }
+        w.prevent_default();
+        cx.stop_propagation();
+        cx.notify()
+    }
+
+    fn appearance(&self, t: Theme, p: Preferences, cx: &mut Context<Self>) -> impl IntoElement {
+        dialog(t, "Appearance")
+            .child(div().typeface(Type::Heading).child("Appearance"))
             .child(
-                div()
-                    .flex_1()
-                    .h_full()
-                    .flex()
-                    .flex_col()
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .h(px(50.))
-                            .px_4()
-                            .border_b_1()
-                            .border_color(border)
-                            .child(
-                                div()
-                                    .id("sidebar")
-                                    .cursor_pointer()
-                                    .rounded_md()
-                                    .px_2()
-                                    .py_1()
-                                    .text_color(muted)
-                                    .hover(|s| s.bg(rgb(0x292d36)).text_color(rgb(0xffffff)))
-                                    .on_click(|_, _, cx| toggle_sidebar(cx))
-                                    .child(if hidden {
-                                        "Show sidebar"
-                                    } else {
-                                        "Hide sidebar"
-                                    }),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .flex_1()
-                            .flex()
-                            .flex_col()
-                            .items_center()
-                            .justify_center()
-                            .gap_2()
-                            .child(
-                                div()
-                                    .text_3xl()
-                                    .font_weight(FontWeight::BOLD)
-                                    .text_color(rgb(0x86dcc5))
-                                    .child("Flux"),
+                column()
+                    .child(header(t, "Color theme"))
+                    .child(segments(t).children(THEMES.iter().enumerate().map(
+                        |(i, &(a, icon))| {
+                            segment(
+                                t,
+                                a.label(),
+                                a == p.appearance,
+                                cx.listener(move |s, _, w, cx| s.execute(Command::Theme(a), w, cx)),
                             )
-                            .child(div().text_color(muted).child("No repository open")),
+                            .track_focus(&self.controls[i])
+                            .flex_1()
+                            .child(icon.draw(t.subtle))
+                            .child(a.label())
+                        },
+                    )))
+                    .child(
+                        div()
+                            .typeface(Type::Meta)
+                            .text_color(t.muted)
+                            .child("System follows your computer’s appearance."),
                     ),
             )
+            .child(divider(t))
+            .child(
+                row()
+                    .child(
+                        action(
+                            t,
+                            "defaults",
+                            cx.listener(|_, _, _, cx| {
+                                let session = cx.global_mut::<Session>();
+                                session.preferences = Preferences::default();
+                                session.changed = true;
+                                apply_theme(cx);
+                                cx.notify()
+                            }),
+                        )
+                        .track_focus(&self.controls[3])
+                        .aria_label("Reset theme and layout")
+                        .child("Reset theme and layout"),
+                    )
+                    .child(spacer())
+                    .child(
+                        button(
+                            t,
+                            "done",
+                            Variant::Primary,
+                            State::Enabled,
+                            cx.listener(|s, _, w, cx| s.dismiss(w, cx)),
+                        )
+                        .track_focus(&self.controls[4])
+                        .aria_label("Done")
+                        .child("Done"),
+                    ),
+            )
+    }
+    fn options(&self, t: Theme, context: bool, cx: &mut Context<Self>) -> Div {
+        let q = if context {
+            ""
+        } else {
+            self.query.read(cx).value()
+        };
+        let mut list = column().gap_0();
+        let mut found = false;
+        for (i, e) in search(q)
+            .take(if context { 2 } else { COMMANDS.len() })
+            .enumerate()
+        {
+            found = true;
+            list = list.child(
+                item(
+                    t,
+                    e.name,
+                    i == self.index,
+                    cx.listener(move |s, _, w, cx| s.execute(e.command, w, cx)),
+                )
+                .aria_label(e.name)
+                .role(if context {
+                    Role::MenuItem
+                } else {
+                    Role::ListBoxOption
+                })
+                .tab_stop(false)
+                .child(e.icon.draw(t.subtle))
+                .child(e.name)
+                .child(spacer())
+                .when(!e.hint.is_empty(), |el| el.child(shortcut(t, e.hint))),
+            );
+        }
+        list.when(!found, |el| {
+            el.child(
+                div()
+                    .p(LG)
+                    .text_color(t.muted)
+                    .child("No matching commands"),
+            )
+        })
+    }
+    fn layer(&self, overlay: Overlay, t: Theme, p: Preferences, cx: &mut Context<Self>) -> Div {
+        let layer = div()
+            .absolute()
+            .inset_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .occlude()
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|s, _, w, cx| s.dismiss(w, cx)),
+            );
+        let stop = |_: &MouseDownEvent, _: &mut Window, cx: &mut App| cx.stop_propagation();
+        match overlay {
+            Overlay::Palette => layer.bg(t.overlay).child(
+                dialog(t, "Command palette")
+                    .gap(SM)
+                    .p(SM)
+                    .on_mouse_down(MouseButton::Left, stop)
+                    .child(self.query.clone())
+                    .child(self.options(t, false, cx))
+                    .child(divider(t))
+                    .child(
+                        div()
+                            .typeface(Type::Meta)
+                            .text_color(t.muted)
+                            .px(SM)
+                            .child("↑ ↓   Navigate       ↵   Run       Esc   Dismiss"),
+                    ),
+            ),
+            Overlay::Settings => layer.bg(t.overlay).child(
+                div()
+                    .on_mouse_down(MouseButton::Left, stop)
+                    .child(self.appearance(t, p, cx)),
+            ),
+            Overlay::Context(at) => layer.child(menu(
+                t,
+                at,
+                div()
+                    .w(MENU)
+                    .track_focus(&self.controls[0])
+                    .on_mouse_down(MouseButton::Left, stop)
+                    .child(self.options(t, true, cx)),
+            )),
+            #[cfg(feature = "gallery")]
+            Overlay::Select(at) => layer.child(menu(
+                t,
+                at,
+                self.dropdown(t, &self.controls, cx)
+                    .on_mouse_down(MouseButton::Left, stop),
+            )),
+            #[cfg(feature = "gallery")]
+            Overlay::Confirm => layer.bg(t.overlay).child(
+                self.confirm(t, &self.controls, cx)
+                    .on_mouse_down(MouseButton::Left, stop),
+            ),
+        }
+    }
+
+    #[cfg(not(feature = "gallery"))]
+    fn welcome(&self, t: Theme, cx: &mut Context<Self>) -> Div {
+        column()
+            .items_center()
+            .justify_center()
+            .flex_1()
+            .gap(XL)
+            .child(Icon::Flux.draw(t.accent).size(MARK))
+            .child(empty(
+                t,
+                "No repository open",
+                "Customize your workspace or explore commands.",
+            ))
+            .child(
+                column()
+                    .w(QUICK)
+                    .gap(XS)
+                    .child(
+                        item(
+                            t,
+                            "quick-palette",
+                            false,
+                            cx.listener(|s, _, w, cx| s.open(Overlay::Palette, w, cx)),
+                        )
+                        .child(Icon::Command.draw(t.subtle))
+                        .aria_label("Command palette")
+                        .child("Command palette")
+                        .child(spacer())
+                        .child(shortcut(t, PALETTE)),
+                    )
+                    .child(
+                        item(
+                            t,
+                            "quick-settings",
+                            false,
+                            cx.listener(|s, _, w, cx| s.open(Overlay::Settings, w, cx)),
+                        )
+                        .child(Icon::Settings.draw(t.subtle))
+                        .aria_label("Appearance")
+                        .child("Appearance")
+                        .child(spacer())
+                        .child(shortcut(t, SETTINGS)),
+                    ),
+            )
+    }
+    #[cfg(not(feature = "gallery"))]
+    fn navigation(&self, t: Theme, _: &mut Context<Self>) -> Div {
+        div()
+            .child(
+                panel_header(t, "Repositories")
+                    .child(spacer())
+                    .child(badge(t, "0")),
+            )
+            .child(
+                row()
+                    .px(LG)
+                    .mt(XS)
+                    .typeface(Type::Meta)
+                    .text_color(t.muted)
+                    .child(Icon::Repository.draw(t.muted))
+                    .child("No repositories"),
+            )
+    }
+    fn workspace(&self, t: Theme, p: Preferences, w: &Window, cx: &mut Context<Self>) -> Div {
+        let width = px(p.sidebar_width.into()).min(w.viewport_size().width - MIN_CONTENT);
+        let mut center =
+            row()
+                .items_stretch()
+                .gap_0()
+                .min_h_0()
+                .flex_1()
+                .when(!p.sidebar_hidden, |el| {
+                    el.child(
+                        div()
+                            .relative()
+                            .flex_none()
+                            .w(width)
+                            .bg(t.panel)
+                            .border_r_1()
+                            .border_color(t.divider)
+                            .child(self.navigation(t, cx))
+                            .child(split_handle(t).on_mouse_down(
+                                MouseButton::Left,
+                                cx.listener(|s, _, _, _| s.dragging = true),
+                            )),
+                    )
+                });
+        #[cfg(feature = "gallery")]
+        {
+            center = center.child(self.showcase(t, cx));
+        }
+        #[cfg(not(feature = "gallery"))]
+        {
+            center = center.child(self.welcome(t, cx));
+        }
+        center
+    }
+}
+impl Render for Shell {
+    fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = *cx.global::<Theme>();
+        let p = cx.global::<Session>().preferences;
+        let theme = if t.dark { "Flux Dark" } else { "Flux Light" };
+        let title = if cfg!(feature = "gallery") {
+            "Component gallery"
+        } else {
+            "Flux"
+        };
+        let bar = toolbar(t)
+            .child(Icon::Flux.draw(t.accent).size(LINE))
+            .child(div().typeface(Type::Heading).child(title))
+            .child(icon_button(
+                t,
+                Icon::Panel,
+                "Toggle sidebar",
+                cx.listener(|s, _, w, cx| s.execute(Command::Toggle, w, cx)),
+            ))
+            .child(spacer())
+            .child(
+                button(
+                    t,
+                    "commands",
+                    Variant::Secondary,
+                    State::Enabled,
+                    cx.listener(|s, _, w, cx| s.open(Overlay::Palette, w, cx)),
+                )
+                .w(MENU)
+                .text_color(t.muted)
+                .child(Icon::Search.draw(t.subtle))
+                .aria_label("Search commands")
+                .child("Search commands")
+                .child(spacer())
+                .child(shortcut(t, PALETTE)),
+            )
+            .child(spacer())
+            .child(icon_button(
+                t,
+                Icon::Settings,
+                "Appearance settings",
+                cx.listener(|s, _, w, cx| s.open(Overlay::Settings, w, cx)),
+            ));
+        let status = status_bar(t)
+            .child(Icon::Panel.draw(t.subtle))
+            .child(if p.sidebar_hidden {
+                "Sidebar hidden"
+            } else {
+                "Sidebar visible"
+            })
+            .child(spacer())
+            .child(if t.dark { Icon::Dark } else { Icon::Light }.draw(t.subtle))
+            .child(theme);
+        column()
+            .relative()
+            .gap_0()
+            .size_full()
+            .bg(t.background)
+            .text_color(t.text)
+            .typeface(Type::Body)
+            .track_focus(&self.root)
+            .on_key_down(cx.listener(Self::key))
+            .on_action(cx.listener(|s, _: &ToggleSidebar, w, cx| s.execute(Command::Toggle, w, cx)))
+            .on_action(cx.listener(|s, _: &OpenPalette, w, cx| s.open(Overlay::Palette, w, cx)))
+            .on_action(cx.listener(|s, _: &OpenSettings, w, cx| s.open(Overlay::Settings, w, cx)))
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(|s, e: &MouseDownEvent, w, cx| {
+                    if s.overlay.is_none() {
+                        s.open(Overlay::Context(e.position), w, cx)
+                    }
+                }),
+            )
+            .on_mouse_move(cx.listener(|s, e: &MouseMoveEvent, w, cx| {
+                if s.dragging && e.dragging() {
+                    let session = cx.global_mut::<Session>();
+                    let x = f32::from(e.position.x.min(w.viewport_size().width - MIN_CONTENT))
+                        .round() as u16;
+                    session.preferences.sidebar_width = x.clamp(*WIDTHS.start(), *WIDTHS.end());
+                    session.changed = true;
+                    cx.notify()
+                }
+            }))
+            .on_mouse_up(
+                MouseButton::Left,
+                cx.listener(|s, _, _, _| s.dragging = false),
+            )
+            .child(bar)
+            .child(self.workspace(t, p, w, cx))
+            .child(status)
+            .when_some(self.overlay, |el, overlay| {
+                el.child(self.layer(overlay, t, p, cx))
+            })
+    }
+}
+
+#[cfg(test)]
+mod interaction_tests {
+    use super::{Appearance, OpenPalette, OpenSettings, Overlay, Session, Shell, Theme};
+    use gpui::{Focusable, TestAppContext, px, size};
+
+    fn setup(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            cx.set_global(Session::default());
+            cx.set_global(Theme::new(false));
+            cx.set_reduce_motion(true);
+        });
+    }
+
+    #[gpui::test]
+    fn palette_keyboard_and_focus(cx: &mut TestAppContext) {
+        setup(cx);
+        let (shell, cx) = cx.add_window_view(Shell::new);
+        cx.dispatch_action(OpenPalette);
+        cx.simulate_input("dark");
+        cx.update(|w, cx| {
+            let s = shell.read(cx);
+            assert!(s.query.focus_handle(cx).is_focused(w));
+            assert_eq!(s.query.read(cx).value(), "dark");
+        });
+        cx.simulate_keystrokes("enter");
+        cx.update(|w, cx| {
+            assert!(shell.read(cx).root.is_focused(w));
+            assert!(cx.global::<Theme>().dark);
+            assert_eq!(
+                cx.global::<Session>().preferences.appearance,
+                Appearance::Dark
+            );
+        });
+        cx.dispatch_action(OpenSettings);
+        cx.simulate_keystrokes("left");
+        cx.update(|_, cx| assert!(!cx.global::<Theme>().dark));
+        cx.simulate_keystrokes("tab shift-tab escape");
+        cx.update(|w, cx| assert!(shell.read(cx).root.is_focused(w)));
+        cx.simulate_resize(size(px(600.), px(360.)));
+        cx.dispatch_action(OpenPalette);
+        cx.simulate_input("unknown");
+        cx.simulate_keystrokes("down enter");
+        cx.update(|_, cx| assert!(shell.read(cx).overlay == Some(Overlay::Palette)));
+    }
+
+    #[cfg(feature = "gallery")]
+    #[gpui::test]
+    fn confirmation_and_fields(cx: &mut TestAppContext) {
+        setup(cx);
+        let (shell, cx) = cx.add_window_view(Shell::new);
+        cx.update(|w, cx| {
+            w.focus(&shell.read(cx).gallery.fields[2].focus_handle(cx), cx);
+        });
+        cx.simulate_input("first");
+        cx.simulate_keystrokes("enter");
+        cx.simulate_input("second");
+        cx.simulate_keystrokes(if cfg!(target_os = "macos") {
+            "cmd-a cmd-c right cmd-v"
+        } else {
+            "ctrl-a ctrl-c right ctrl-v"
+        });
+        cx.update(|w, cx| {
+            assert_eq!(
+                shell.read(cx).gallery.fields[2].read(cx).value(),
+                "first\nsecondfirst\nsecond"
+            );
+            shell.update(cx, |s, cx| s.open(Overlay::Confirm, w, cx))
+        });
+        cx.simulate_keystrokes("escape");
+        cx.update(|w, cx| {
+            assert!(
+                shell.read(cx).gallery.fields[2]
+                    .focus_handle(cx)
+                    .is_focused(w)
+            );
+            shell.update(cx, |s, cx| s.open(Overlay::Confirm, w, cx))
+        });
+        cx.simulate_keystrokes("tab");
+        cx.update(|w, cx| assert!(shell.read(cx).controls[1].is_focused(w)));
+        cx.simulate_keystrokes("enter");
+        cx.simulate_event(gpui::KeyUpEvent {
+            keystroke: gpui::Keystroke::parse("enter").unwrap(),
+        });
+        cx.update(|_, cx| assert!(shell.read(cx).gallery.fields[2].read(cx).value().is_empty()));
+    }
+
+    #[gpui::test]
+    fn tooltip_hover(cx: &mut TestAppContext) {
+        setup(cx);
+        let executor = cx.executor();
+        let (_, cx) = cx.add_window_view(Shell::new);
+        let button = cx.debug_bounds("Toggle sidebar").unwrap();
+        cx.simulate_mouse_move(button.center(), None, Default::default());
+        cx.run_until_parked();
+        executor.advance_clock(std::time::Duration::from_secs(1));
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("flux-tooltip").is_some());
+        cx.simulate_mouse_move(gpui::point(px(10.), px(240.)), None, Default::default());
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("flux-tooltip").is_none());
     }
 }
