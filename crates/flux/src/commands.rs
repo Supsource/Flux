@@ -43,6 +43,127 @@ pub const THEMES: [(Appearance, Icon); 3] = [
 ];
 pub const COMMANDS: &[Entry] = &[
     #[cfg(not(feature = "gallery"))]
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    Entry {
+        command: Command::Review(crate::review::Action::Mutate(crate::review::Write::Restore)),
+        name: "Restore tracked file from index",
+        icon: Icon::Commit,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    Entry {
+        command: Command::Review(crate::review::Action::Mutate(crate::review::Write::Recover)),
+        name: "Recover previous working file",
+        icon: Icon::Commit,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Review(crate::review::Action::Mutate(crate::review::Write::Compose)),
+        name: "Focus commit message",
+        icon: Icon::Commit,
+        hint: "F9",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Review(crate::review::Action::Mutate(crate::review::Write::Submit)),
+        name: "Create commit",
+        icon: Icon::Commit,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Review(crate::review::Action::Mutate(crate::review::Write::Amend)),
+        name: "Toggle amend mode",
+        icon: Icon::Commit,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Review(crate::review::Action::Mutate(
+            crate::review::Write::Identity,
+        )),
+        name: "Configure repository identity",
+        icon: Icon::Commit,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Review(crate::review::Action::Mutate(crate::review::Write::Undo)),
+        name: "Undo last eligible Flux commit",
+        icon: Icon::Commit,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Review(crate::review::Action::Mutate(
+            crate::review::Write::StageHunk,
+        )),
+        name: "Stage current hunk",
+        icon: Icon::Commit,
+        hint: "F5",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Review(crate::review::Action::Mutate(
+            crate::review::Write::UnstageHunk,
+        )),
+        name: "Unstage current hunk",
+        icon: Icon::Commit,
+        hint: "F5",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Review(crate::review::Action::Mutate(
+            crate::review::Write::StageLines,
+        )),
+        name: "Stage selected lines",
+        icon: Icon::Commit,
+        hint: "Shift F5",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Review(crate::review::Action::Mutate(
+            crate::review::Write::UnstageLines,
+        )),
+        name: "Unstage selected lines",
+        icon: Icon::Commit,
+        hint: "Shift F5",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Review(crate::review::Action::Mutate(crate::review::Write::Stage)),
+        name: "Stage selected files",
+        icon: Icon::Commit,
+        hint: "F6",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Review(crate::review::Action::Mutate(crate::review::Write::Unstage)),
+        name: "Unstage selected files",
+        icon: Icon::Commit,
+        hint: "Shift F6",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Review(crate::review::Action::Mutate(
+            crate::review::Write::StageAll,
+        )),
+        name: "Stage all eligible files",
+        icon: Icon::Commit,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Review(crate::review::Action::Mutate(
+            crate::review::Write::UnstageAll,
+        )),
+        name: "Unstage all staged files",
+        icon: Icon::Commit,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
     Entry {
         command: Command::Review(crate::review::Action::Files),
         name: "Focus changed files",
