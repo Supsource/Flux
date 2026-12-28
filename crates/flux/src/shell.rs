@@ -71,6 +71,8 @@ impl Shell {
         })
         .detach();
         cx.on_release(|s, cx| {
+            #[cfg(not(feature = "gallery"))]
+            s.lib.flush_drafts(cx).detach();
             s.lib.cancel();
             #[cfg(not(feature = "gallery"))]
             s.review.suspend(cx);
@@ -79,12 +81,22 @@ impl Shell {
         .detach();
         cx.on_app_quit(|s, cx| {
             #[cfg(not(feature = "gallery"))]
+            s.review.stop_writes();
+            #[cfg(not(feature = "gallery"))]
             s.review.suspend(cx);
             s.repo.stop(cx);
             s.lib.cancel();
+            #[cfg(not(feature = "gallery"))]
+            let drafts = s.lib.flush_drafts(cx);
             let save = s.lib.flush(cx);
             async move {
-                let _ = save.await;
+                #[cfg(not(feature = "gallery"))]
+                if !drafts.await {
+                    tracing::warn!("draft flush failed");
+                }
+                if !save.await {
+                    tracing::warn!("library flush failed");
+                }
             }
         })
         .detach();
