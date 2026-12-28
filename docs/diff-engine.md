@@ -56,3 +56,7 @@ Reads check cancellation and file length and modification time for obvious races
 ## Licensing
 
 The workspace remains MIT. gix-imara-diff is Apache-2.0. image 0.25.10 is MIT or Apache-2.0. Tree-sitter and tree-sitter-highlight 0.27.3, tree-sitter-rust 0.24.2, tree-sitter-javascript and tree-sitter-python 0.25.0 and tree-sitter-json 0.24.8 are MIT. Existing rustix and unicode-segmentation dependencies supply filesystem operations and grapheme boundaries. Preserve upstream notices and applicable licenses when redistributing, including native grammar and transitive codec dependencies. No external icon, font or executable asset was added.
+
+## Mutation consumers
+
+Each loaded side records a digest where available. [Partial staging](staging.md) rechecks exact text and modes with a new comparison and addresses changed source lines by side and zero-based index. The comparison API itself remains read-only. Ignore-space and combined projections cannot authorize a partial write.
