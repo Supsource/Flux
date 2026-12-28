@@ -8,7 +8,8 @@ Cargo resolves one lockfile for four members. The flux binary depends on flux-co
 - `crates/flux/src/shell.rs` renders the workspace and manages overlay focus. Commands in `commands.rs` separate preference updates from window actions. The `gallery` feature substitutes an in-memory showcase for production content and skips preference loading.
 - `crates/flux-core/src/registry.rs` stores local library metadata and tab order separately from preferences. The versioned file keeps native paths. No database or runtime dependency is required.
 - `crates/flux/src/library.rs` coordinates registry saves, restoration, selection and background writes. Its views module composes the navigator, tabs, progress and dialogs. See [repository management](repository-management.md).
-- `crates/flux/src/repository.rs` owns active and suspended repository state, cancellation, refresh coalescing, picker results and a virtualized change list. Snapshot generation checks happen before delivery.
+- `crates/flux/src/repository.rs` owns active and suspended repository state, cancellation, refresh coalescing, picker results and delivery to the active changes view. Snapshot generation checks happen before delivery.
+- `crates/flux/src/review.rs` owns per-tab UI state, asynchronous navigation and a single active document. The review directory separates actions, background layout, GPUI code painting and file navigation. Its workers use the [diff engine](diff-engine.md). Presentation preferences live in the versioned registry, with defaults for older files. Source and decoded image data are never persisted.
 - `crates/flux-git` owns repository identity, backend selection, typed metadata, status, process probes, explicit creation and cloning, and watcher signals. Its synchronous [engine API](git-engine.md) runs on workers. It has no UI or runtime dependency.
 - `crates/flux-ui` provides design tokens, original vector icons, controls and short-text editing. It has two consumers within the desktop application, the shell and development gallery. See [design system](design-system.md).
 - `crates/flux-core/src/lib.rs` defines typed preferences and a small concrete storage adapter. Keeping them together avoids a separate infrastructure crate for three fields. Only the adapter knows the disk format.
@@ -32,7 +33,7 @@ GPUI handles pointer dispatch and button activation. The shell owns a single act
 Introduce modules when features arrive. Split into crates when sharing, build cost or dependency isolation warrants it.
 
 - Keep repository identity and inspection in flux-git. Move orchestration to core as additional clients need it. Test compatibility with real fixtures before changing backends.
-- Build diff, merge and history/graph computations over explicit inputs. Bound CPU work and caches. Serialize mutations against shared repository resources and define durable recovery before performing writes.
+- Reuse the diff engine for new endpoints. Build merge and history/graph computations over explicit inputs. Bound CPU work and caches. Serialize mutations against shared repository resources and define durable recovery before performing writes.
 - Keep authentication and hosting optional. Use OS credential stores. Future CLI and agent entry points should reuse application operations without a window. Share visual components within the GPUI layer.
 
 ## Reference decisions
