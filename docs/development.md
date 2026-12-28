@@ -10,6 +10,8 @@ Install [rustup](https://rustup.rs/). At the workspace root rustup selects Rust 
 
 Windows and Linux prerequisites are starting points. Neither platform has been compiled or run here. Check [GPUI setup](https://gpui.rs/docs/) when installing on a new platform.
 
+The auth build also needs CMake and a C compiler for aws-lc-sys. On Debian or Ubuntu install libdbus-1-dev and pkg-config. A running session bus with an unlocked Secret Service collection is needed for Linux sign-in.
+
 ## Build and debug
 
 Run `cargo build --workspace --locked` then `cargo run -p flux`. Use `cargo run --release -p flux` for performance measurements. Development builds retain line tables. For a panic, set RUST_BACKTRACE=1. On macOS use `rust-lldb target/debug/flux` and enter `run` to launch under the debugger.
@@ -107,3 +109,11 @@ The desktop requires exclusive access to the local data profile. Quit another Fl
 Run `cargo test -p flux-git process::tests` for child supervision and `cargo test -p flux-core` for profile locking, layouts, registry and draft persistence. Add the validation commands above, both desktop configurations and the [benchmark suite](benchmarks.md). Use Git 2.39 or newer. Keep Git config changes local to fixtures. The CI matrix in [validate.yml](../.github/workflows/validate.yml) uses command-line engine tests separately from desktop builds and GPUI tests. The Linux job lists the development packages. Use the pinned toolchain with rustfmt and Clippy. Windows requires MSVC build tools and Git for Windows. Verify native dialogs, clipboard, graphics, focus, editor, watch events, permissions and shutdown interactively on each OS before release.
 
 For a restart check, edit subject and body in two repositories, wait beyond 300 ms, quit, reopen each composer and compare. Test Clear draft, failed and successful commits and Save drafts locally off. Attempt a second launch with the same test profile. It must exit before loading state. Check [restored draft](screenshots/draft-restored.png) and [timeout](screenshots/git-timeout.png) reference captures. Test deadlines with a disposable local test executable only in a private per-process PATH. Never replace system Git or modify a real repository for these checks.
+
+## Phase 7B validation
+
+Use `cargo test -p flux-auth` for deterministic offline mocks, `cargo test -p flux --test helper` on Unix for a real Git credential exchange with a synthetic response, and `cargo test -p flux cancellation_and_picker` for the GPUI harness. Run `cargo test -p flux-auth native_roundtrip -- --ignored` separately in an unlocked test session. This creates and removes a synthetic grant in a random test namespace. Never use an existing account as a smoke test. The ignored test requires a real OS service and is run manually.
+
+See [registration](authentication.md) for debug and release configuration. Validate on a separate OS profile. Open Settings → GitHub accounts, request and cancel a code, reconnect, switch defaults, test a second account and set separate repository and remote preferences. Restart and check links. Only use an authorized disposable installation for real private clone and revocation. Check that local work and URL cloning survive missing or locked storage. Never capture real codes. The gallery build excludes the account interface.
+
+The GitHub adapter uses ureq 3.6.1 with rustls 0.23.49 and WebPKI roots, keyring 3.6.3 with target backends, zeroize 1.9.2 and nix 0.31.3 for Unix peer credentials. These direct additions offer MIT terms. The TLS dependency tree includes AWS-LC and third-party notices. Preserve dependency notices when distributing. No new runtime, provider SDK, web view or password input was needed. The small synchronous endpoint set avoids additional reqwest, octocrab and OAuth client stacks.
