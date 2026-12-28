@@ -60,6 +60,8 @@ pub struct Registry {
 #[derive(Clone, Copy, Serialize, Deserialize, Default)]
 #[serde(default)]
 pub struct ReviewPreferences {
+    pub history_list: bool,
+    pub inspector_width: u16,
     pub split: bool,
     pub spaces: bool,
     pub ignore: bool,
