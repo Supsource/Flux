@@ -133,3 +133,7 @@ For native QA use an isolated profile and temporary repositories. Create linear,
 ## [Commit history](history.md)
 
 Run `cargo test -p flux-git --test history`, `cargo test -p flux-git octopus` and `cargo test -p flux history_selection`. Use the default desktop for UI tests. The all-features gallery omits production history. Run `cargo bench -p flux-git --bench history` for generated repositories. Set FLUX_MILLION=1 to add the million-change run. Use disposable profiles and fixtures for all writes. Check F3, /, arrows, Enter, parent changes, inspector dragging, paging, tab switches and quit during an open walk in both themes.
+
+## [Advanced local operations](advanced-operations.md)
+
+Run `cargo test -p flux-git --test advanced`, `cargo test -p flux movement_navigation` and `cargo bench -p flux-git --bench advanced`. In an isolated owned worktree, test Shift+F3, keyboard selection, layer comparisons, preview cancellation, confirmation and recovery after reopening. Check HEAD reflog bytes across a stash round trip. Never use the contributor checkout for a write test.
