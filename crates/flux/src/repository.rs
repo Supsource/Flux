@@ -265,10 +265,15 @@ impl Shell {
             if let Ok(value) = &result {
                 let l = value.repo.location();
                 if let Some(id) = self.lib.data.record(&l.root, &l.git_dir, relocate) {
-                    if self.lib.cloned.as_ref().is_some_and(|(p, _)| *p == l.root)
-                        && let Some((_, user)) = self.lib.cloned.take()
+                    if self
+                        .lib
+                        .cloned
+                        .as_ref()
+                        .is_some_and(|(p, _, _)| *p == l.root)
+                        && let Some((_, user, r)) = self.lib.cloned.take()
                         && let Some(e) = self.lib.data.entries.get_mut(&id)
                     {
+                        e.hosted.insert("origin".into(), (user, r));
                         e.github = Some(user)
                     }
                     self.repo.discard(id, cx);
