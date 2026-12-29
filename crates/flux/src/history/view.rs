@@ -475,6 +475,7 @@ impl Shell {
                     }));
                 }
                 for (label, a) in [
+                    ("Interactive rebase…  R", super::Action::Rewrite),
                     ("Queue / remove commit", super::Action::Queue),
                     ("Cherry-pick…", super::Action::Pick),
                     ("Revert…", super::Action::Revert),
