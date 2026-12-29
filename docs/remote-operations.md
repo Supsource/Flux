@@ -73,3 +73,7 @@ Rebase changes local history only. Refresh remote state before considering publi
 ## GitHub platform
 
 [Creating a repository on GitHub](github-publication.md) leaves Git configuration untouched. Review remote addition, branch publication and upstream tracking separately. Verify the actual push destination even if the fetch URL has a saved hosting identity.
+
+## Pull request integration
+
+Use F4 for reviewed branch publication before creating a pull request and for explicit synchronization after [merge](pull-request-merging.md). No pull action calls a local transfer.
