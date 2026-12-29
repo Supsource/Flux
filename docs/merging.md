@@ -2,7 +2,7 @@
 
 Select a source under **Shift+F2** and choose **Preview merge**. The target is always the currently attached branch. Set base only affects comparisons. Review both tips, incoming count, base and affected paths. Preview lists up to 30 paths. Review comparison shows the endpoint differences, which may differ from the proposed merge result. Reopen the preview after inspecting files.
 
-`Catalog::preview` returns a Plan with pinned identities. It classifies already integrated tips, fast-forwards, clean three-way results and predicted conflicts. Unsupported states return an Issue. The conflict screen lists paths reported by Git without guessing a conflict type. Resolve conflicts outside Flux. No conflicted merge is intentionally started.
+`Catalog::preview` returns a Plan with pinned identities. It classifies already integrated tips, fast-forwards, clean three-way results and predicted conflicts. Unsupported states return an Issue. The conflict screen lists paths reported by Git without guessing a conflict type. A separate confirmed start is available for a restricted single-file conflict. See [interrupted operations](interrupted-operations.md).
 
 A fast-forward uses the same eligibility and integration path as fast-forward pull. For divergence the engine invokes [git merge-tree --write-tree](https://git-scm.com/docs/git-merge-tree) using Git's default two-head strategy. Preview redirects object writes to a private temporary directory and reads existing objects via an alternate. Status runs against a temporary index. Preview creates temporary files and processes. It never publishes preview objects, refs or checkout changes.
 
@@ -20,4 +20,4 @@ Selecting a merge in the timeline reads ordered parents. Choosing Base compares 
 
 ## [Advanced local operations](advanced-operations.md)
 
-Replay uses three-tree index merges in a temporary index. It does not start a repository merge or leave unresolved stages for the user. No merge mainline or conflict editor is offered.
+Replay uses three-tree index merges in a temporary index. It does not start a repository merge or leave unresolved stages for the user. This clean replay path has no merge mainline or conflict stop.
