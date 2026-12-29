@@ -1,5 +1,6 @@
 //! Synchronous, worker-only account operations. No implicit credential lookup.
 mod api;
+pub mod collaboration;
 pub mod pulls;
 #[cfg(test)]
 mod tests;
@@ -24,6 +25,7 @@ pub const VERIFY: &str = "https://github.com/login/device";
 pub type Result<T> = std::result::Result<T, Error>;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Error {
+    Graph,
     Changed,
     Pending,
     Name,
@@ -50,6 +52,9 @@ pub enum Error {
 impl Error {
     pub fn message(self) -> &'static str {
         match self {
+            Self::Graph => {
+                "GitHub returned incomplete discussion data. Check Discussions access and repository settings."
+            }
             Self::Changed => "Revision or state changed. Refresh and review again.",
             Self::Pending => {
                 "Submission recorded. Inspect GitHub before proceeding. Identical submissions are blocked."
