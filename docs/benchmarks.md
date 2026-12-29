@@ -301,3 +301,9 @@ With FLUX_PROFILE=1 on 100,001 commits the raw topological probe took 310.34 ms 
 ## GitHub platform
 
 The Phase 12A accounts benchmark measured 38.12 µs to load 100 accounts, 15 ns per resolution, 4.12 ms per switch and save, 5.87 ms to validate 333 synthetic pages of 30 and 0.497 ms to filter 9,990 records. Parsing increased from 1.90 ms for the old minimal payload with the addition of owner, identity, state validation and duplicate checks. The browser requests one page at a time. Measurements exclude network, vault and GPU latency.
+
+## Pull request integration
+
+Run `cargo bench -p flux-auth --bench reviews`. Apple Silicon release means on synthetic data were 37.42 µs for 20 summaries, 6.30 µs for 20 revision keys, 74.24 µs for ten 20-commit pages, 94.88 µs for ten 20-comment pages and 313.87 µs for 1,000 files across 50 pages. Preparing a 2,000-line patch and split alignment took 310.46 µs. Selecting 30 prepared lines took 43 ns. These exclude HTTP, storage and GPU work. The existing accounts benchmark parsed 333 pages in 6.25 ms versus 5.87 ms previously. Single runs do not establish a regression.
+
+Debug macOS whole-process RSS in the simulated native harness ranged from 86,640 to 95,680 KiB across four screen launches. This is neither peak memory nor an isolated allocation measurement. GPU frame timing was not measured.
