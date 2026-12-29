@@ -16,6 +16,9 @@ pub enum Issue {
     Unmerged,
     History,
     Partial,
+    PopIncomplete,
+    RecoveryFull,
+    StashStack,
     Uncertain,
     Conflict,
 }
@@ -40,7 +43,16 @@ impl Issue {
             Self::Uncertain => {
                 "Operation incomplete or outcome unknown. Inspect HEAD, refs, index and files before retrying."
             }
-            Self::Conflict => "Merge cannot proceed safely. Review conflicts or unsupported state.",
+            Self::RecoveryFull => {
+                "Recovery is full. Review and release a completed point before continuing."
+            }
+            Self::StashStack => "Pop and drop require a single stash. Apply keeps all entries.",
+            Self::PopIncomplete => {
+                "Applied. Stash removal unverified. Inspect before any further action."
+            }
+            Self::Conflict => {
+                "Operation cannot proceed safely. Review conflicts or unsupported state."
+            }
         }
     }
 }
@@ -64,7 +76,7 @@ fn text(b: &[u8]) -> Result<&str> {
     std::str::from_utf8(b).map_err(|_| Failure::Unsupported.into())
 }
 fn oid(s: &str) -> bool {
-    s.len() == 40 && s.bytes().all(|c| c.is_ascii_hexdigit())
+    matches!(s.len(), 40 | 64) && s.bytes().all(|c| c.is_ascii_hexdigit())
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Entry {
@@ -363,6 +375,9 @@ impl From<remote::Issue> for Issue {
 }
 impl Catalog {
     fn fresh(&self, b: &Backend) -> Result<()> {
+        if self.entries.iter().any(|e| e.tip.len() != 40) {
+            return Err(Failure::Unsupported.into());
+        }
         let repo = validate(&self.snap, &b.cancel)?;
         if repo.metadata(&b.cancel)?.references != self.snap.metadata.references
             || super::fingerprint(&b.loc.common_dir.join("config"))? != self.config
@@ -438,4 +453,5 @@ pub use compare::{Comparison, Delta, FileComparison, Relationship, Summary};
 mod merge;
 pub use merge::{Plan, Strategy};
 
+pub mod advanced;
 pub mod history;
