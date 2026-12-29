@@ -2,6 +2,7 @@ use super::*;
 use std::time::{Duration, Instant};
 
 pub(super) enum Request<'a> {
+    Pull(&'a str, pulls::Call<'a>),
     Submit(&'a str, &'a Publication),
     Device(&'a str),
     Poll(&'a str, &'a str),
@@ -60,6 +61,15 @@ impl Http for Github {
         let mut page_info = None;
         let mut expected = 200;
         let mut r = match request {
+ Request::Pull(t,call)=>{
+ page_info=Some(call.info);
+ if let Some((verb,body))=call.payload{
+ use pulls::Verb;
+ let url=format!("https://api.github.com/{}",call.path);
+ let builder=match verb{Verb::Post=>{expected=if call.path.ends_with("/reviews"){200}else{201};agent.post(url)},Verb::Patch=>agent.patch(url),Verb::Put=>agent.put(url)};
+ builder.header("Authorization",bearer(t)?).header("X-GitHub-Api-Version","2026-03-10").header("Accept","application/vnd.github+json").header("Content-Type","application/json").send(body.to_string().as_bytes())
+ }else{get(&call.path,t)?.call()}
+ }
  Request::Submit(t,p)=>{
  let (path,body)=match &p.source{
  Source::Empty(_)=>{expected=201;("user/repos".to_owned(),serde_json::json!({"name":p.name,"private":p.private,"auto_init":false}))}
@@ -127,7 +137,7 @@ impl Http for Github {
                 return Err(Error::Retry(seconds.max(1)));
             }
         }
-        if code == 422 {
+        if matches!(code, 405 | 409 | 422) {
             return Err(Error::Rejected);
         }
         if (200..300).contains(&code) && code != expected {
