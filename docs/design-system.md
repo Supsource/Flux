@@ -95,3 +95,7 @@ Use compact positional rows, action labels, move controls and a separate review 
 ## Historical investigation
 
 [Line origins](blame.md) use virtualized rows, a distinct attribution gutter and text labels for local edits. Use the shared keyboard focus and confirmation controls for investigation actions.
+
+## GitHub platform
+
+GitHub account dialogs use the shared overlay, focus controls, scroll panel and semantic colors. Show the selected account, textual visibility and stale state. Use distinct review and execution controls for publication. See [native examples](github-integration.md).
