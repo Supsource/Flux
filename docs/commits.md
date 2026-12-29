@@ -35,3 +35,7 @@ Commit detail reads an immutable object and can show separate author and committ
 ## [Advanced local operations](advanced-operations.md)
 
 Replay uses commit-tree with explicit identities and ordered parents. It refuses unsupported signing or hooks and never consumes the worktree commit draft. Its recovery point is independent of single-commit Undo.
+
+## Conflict workflows
+
+Use Review continuation for an active supported merge, pick or revert. Review all staged paths and edit the operation message separately from F9. See [resolution](conflict-resolution.md), [editor](merge-editor.md) and [operation limits](interrupted-operations.md).
