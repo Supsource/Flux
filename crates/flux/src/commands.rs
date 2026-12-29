@@ -280,6 +280,20 @@ pub const COMMANDS: &[Entry] = &[
     },
     #[cfg(not(feature = "gallery"))]
     Entry {
+        command: Command::Timeline(crate::history::Action::Investigate),
+        name: "Inspect file · blame, rename history and content search",
+        icon: Icon::History,
+        hint: "I",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Timeline(crate::history::Action::Bisect),
+        name: "Start or resume bisect",
+        icon: Icon::History,
+        hint: "G",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
         command: Command::Timeline(crate::history::Action::Search),
         name: "Search history",
         icon: Icon::History,
