@@ -23,3 +23,7 @@ Save draft persists one message and optional range per pull. The private profile
 Before sending, Flux reserves a record for the operation fingerprint. Lost responses remain uncertain and identical requests are blocked across restarts. The worker verifies returned IDs, author and content against follow-up reads. Inspect GitHub before trying any changed request. See [recovery](pull-request-merging.md). No general provider idempotency is implied.
 
 Native simulations show [files](screenshots/pr-files.png), [split view](screenshots/pr-split.png), [multiline selection](screenshots/pr-inline.png), [replies and suggestions](screenshots/pr-threads.png), [draft](screenshots/pr-draft.png), [submission](screenshots/pr-submit.png) and [revision warning](screenshots/pr-stale.png).
+
+## Conversation boundaries
+
+Issue and discussion comments share session and submission infrastructure with pull reviews. A discussion reply cannot serve as a line review. [Drafts](collaboration.md) are stored separately.
