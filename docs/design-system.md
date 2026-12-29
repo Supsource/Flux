@@ -87,3 +87,7 @@ The operations view uses History controls, semantic warning text, virtual rows a
 ## Conflict workflows
 
 Document-mode Input supports multiline selection, tabs and bounded undo. Use semantic Git colors plus source labels, numbered lines and textual warnings. See [resolution](conflict-resolution.md), [editor](merge-editor.md) and [operation limits](interrupted-operations.md).
+
+## Interactive rebase
+
+Use compact positional rows, action labels, move controls and a separate review action. Keep confirmation reachable above long mappings. Use the shared document input for resolution and message text. See [planner](interactive-rebase.md) and [session safety](rebase-sessions.md).
