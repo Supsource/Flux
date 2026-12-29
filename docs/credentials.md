@@ -30,3 +30,7 @@ During successful refresh, cancellation after rotation still permits identity va
 ## Pull request integration
 
 [Review drafts](code-review.md) are private plaintext files in the profile. Receipts and drafts survive account removal. Their paths include the service namespace and numeric IDs. Remove drafts explicitly before disconnecting.
+
+## Local collaboration files
+
+Only the existing vault holds grants. Drafts, cached topics and receipts have a separate [plaintext retention policy](collaboration.md). Account removal does not erase these files.
