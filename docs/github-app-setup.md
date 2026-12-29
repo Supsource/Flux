@@ -24,7 +24,7 @@ FLUX_GITHUB_CLIENT_ID='<production client ID>' cargo build --release --locked -p
 | Empty personal repository | Repository creation write for an explicitly enabled registration |
 | Personal fork of public source | Repository creation write and Contents read on the source |
 | Future pull requests and reviews | Pull requests read for inspection, write for changes and reviews, subject to endpoint checks |
-| Future issues, Actions and releases | Issues or Actions read/write per operation. Releases generally need Contents read/write. Recheck each endpoint before enabling. |
+| Future Actions and releases | Actions read/write per operation. Releases generally need Contents read/write. Recheck each endpoint before enabling. |
 
 The last two rows are planning guidance only. No collaboration grants are requested. GitHub lists GitHub App user tokens and narrower creation permissions for [personal creation](https://docs.github.com/en/rest/repos/repos#create-a-repository-for-the-authenticated-user) and [forks](https://docs.github.com/en/rest/repos/forks#create-a-fork). Avoid broad Administration write. Keep creation optional. A new destination may still require installation selection before verification or transport.
 
@@ -47,4 +47,8 @@ Phase 12B adds optional native review operations. The earlier planning row for p
 | [Check runs](https://docs.github.com/en/rest/checks/runs) and [statuses](https://docs.github.com/en/rest/commits/statuses) | Checks read and Commit statuses read respectively |
 | [Merge commit](https://docs.github.com/en/rest/pulls/pulls#merge-a-pull-request) | Contents write in addition to inspection access |
 
-Do not request Administration, Actions write or general Issues privileges. Reviewer requests, labels, draft transitions and thread resolution are deferred. Recheck endpoint and GraphQL requirements before enabling them. The app owner must opt into additional grants, installation administrators must approve, then users should Reconnect and verify access. A successful identity check does not validate review or merge rights. Live sign-in, approval restrictions, comment and review routing, stale-head rejection, protected branches and queue behavior require a dedicated authorized installation and disposable repository before release.
+For pull requests alone do not request Administration, Actions write or general Issues privileges. Reviewer requests, labels, draft transitions and thread resolution are deferred. Recheck endpoint and GraphQL requirements before enabling them. The app owner must opt into additional grants, installation administrators must approve, then users should Reconnect and verify access. A successful identity check does not validate review or merge rights. Live sign-in, approval restrictions, comment and review routing, stale-head rejection, protected branches and queue behavior require a dedicated authorized installation and disposable repository before release.
+
+## Optional collaboration permissions
+
+Consult the [GitHub App permission table](https://docs.github.com/en/rest/authentication/permissions-required-for-github-apps). Retain Metadata read. Request Issues read for browsing issues and comments, Issues write for editing, posting and metadata changes. Request Discussions read for browsing and write for posting and answer changes. Effective access depends on installation selection, user rights and repository settings. Obtain updated approvals and reconnect. Test restricted and private repositories separately before release. No grant enables [native notifications](notifications.md) with this token type.
