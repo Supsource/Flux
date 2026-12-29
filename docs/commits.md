@@ -39,3 +39,7 @@ Replay uses commit-tree with explicit identities and ordered parents. It refuses
 ## Conflict workflows
 
 Use Review continuation for an active supported merge, pick or revert. Review all staged paths and edit the operation message separately from F9. See [resolution](conflict-resolution.md), [editor](merge-editor.md) and [operation limits](interrupted-operations.md).
+
+## Interactive rebase
+
+Reword and message-only Edit use the planner document. They leave ordinary composer drafts alone. Folded groups retain the first surviving author. See [planner](interactive-rebase.md) and [session safety](rebase-sessions.md).

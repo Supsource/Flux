@@ -141,3 +141,11 @@ Run `cargo test -p flux-git --test advanced`, `cargo test -p flux movement_navig
 ## Conflict workflows
 
 Run cargo test -p flux-git --test conflict and cargo test -p flux edit_and_reopen. In an isolated profile compare git ls-files -u before Save and after Stage. Exercise stale writes, both themes, narrow layouts, relaunch and quit with a dirty draft. See [resolution](conflict-resolution.md), [editor](merge-editor.md) and [operation limits](interrupted-operations.md).
+
+## Interactive rebase
+
+Run cargo test -p flux-git --test rebase, cargo test -p flux-git --test conflict and cargo test -p flux planner_moves_and_resumes. In a disposable profile check F3, R, save, restart and preview. Compare mappings with git log and review the protected tip. See [planner](interactive-rebase.md) and [session safety](rebase-sessions.md).
+
+## Historical investigation
+
+Run `cargo test -p flux-git --test analysis`, `cargo test -p flux investigate_history` and `cargo bench -p flux-git --bench analysis`. In an isolated profile and disposable repository test **F3**, **I**, **W** and **F**. Check [bisect](bisect.md) through restart, marks and End. Compare branch, tip, status and disk bytes with the baseline. Never use a contributor checkout.

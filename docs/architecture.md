@@ -65,3 +65,11 @@ The operations panel in `flux/src/history/operations.rs` shares History’s sess
 ## Conflict workflows
 
 History owns editor sessions, cancellable reads and generation checks. The branch writer gate serializes desktop requests. Git state and publication stay in flux_git::conflict. See [resolution](conflict-resolution.md), [editor](merge-editor.md) and [operation limits](interrupted-operations.md).
+
+## Interactive rebase
+
+The History operations desk hosts the planner. flux_git::advanced owns typed replay, checkpoints and publication. The conflict module owns standalone draft persistence and shared text merging. See [planner](interactive-rebase.md) and [session safety](rebase-sessions.md).
+
+## Historical investigation
+
+The history Catalog owns [analysis](historical-analysis.md) and [bisect](bisect.md). The desktop investigation view schedules cancellable reads and routes decisions through the branch writer gate. It drops late results by worktree and generation.

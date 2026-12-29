@@ -27,7 +27,7 @@ pub enum TagEdit {
     Delete { expected: String },
 }
 
-fn object(g: &gix::Repository, id: &str, kind: gix::object::Kind) -> Result<Vec<u8>> {
+pub(super) fn object(g: &gix::Repository, id: &str, kind: gix::object::Kind) -> Result<Vec<u8>> {
     let key = gix::ObjectId::from_hex(id.as_bytes()).map_err(|_| Issue::Missing)?;
     if g.find_header(key).map_err(|_| Issue::Missing)?.size() > 1024 * 1024 {
         return Err(Failure::OutputLimit.into());

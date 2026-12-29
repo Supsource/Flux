@@ -65,3 +65,7 @@ Keep the same profile and common directory. Moving the repository, restoring a p
 [Toolbar and divergence](screenshots/remote-diverged.png) · [Settings](screenshots/remote-summary.png) · [Upstream](screenshots/remote-tracking.png) · [Anonymous HTTPS](screenshots/remote-public.png) · [Public fetch result](screenshots/remote-public-result.png) · [Progress](screenshots/remote-progress.png) · [Behind](screenshots/remote-behind.png) · [Pull](screenshots/remote-pull.png) · [Publish](screenshots/remote-publish.png) · [Push](screenshots/remote-push.png) · [Rejection](screenshots/remote-rejected.png) · [Lease](screenshots/remote-lease.png)
 
 Captures used temporary local repositories and a native macOS QA driver. The public fetch was read-only. All server writes targeted disposable local bare fixtures.
+
+## Interactive rebase
+
+Rebase changes local history only. Refresh remote state before considering publication. Preserve explicit branch selection, verification and exact leases. Never infer permission to force push. See [planner](interactive-rebase.md) and [session safety](rebase-sessions.md).

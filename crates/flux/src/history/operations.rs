@@ -1,3 +1,5 @@
+mod analysis;
+mod rewrite;
 use super::Action;
 use super::{
     view::{control, meta},
@@ -6,6 +8,9 @@ use super::{
 use flux_git::advanced::{Layer, Movement, Preview, Request};
 
 pub(super) struct Desk {
+    lab: Option<analysis::Lab>,
+    summary: Option<(String, Preview, bool)>,
+    rewrite: Option<rewrite::Planner>,
     page: Action,
     rows: Vec<Movement>,
     selected: usize,
@@ -19,8 +24,14 @@ pub(super) struct Desk {
     preview: Option<(Arc<Catalog>, Preview)>,
 }
 impl Desk {
+    pub(super) fn unsaved(&self, cx: &App) -> bool {
+        self.rewrite.as_ref().is_some_and(|p| p.unsaved(cx))
+    }
     fn new(page: Action, cx: &mut Context<Shell>) -> Self {
         Self {
+            lab: None,
+            summary: None,
+            rewrite: None,
             page,
             rows: vec![],
             selected: 0,
@@ -125,6 +136,13 @@ impl Shell {
     pub(super) fn advanced_action(&mut self, page: Action, w: &mut Window, cx: &mut Context<Self>) {
         use Action::*;
         let h = &mut self.history;
+        if page == Action::Rewrite {
+            if let Some(v) = &h.selection {
+                let first = v.id.clone();
+                self.start_rewrite(first, w, cx)
+            }
+            return;
+        }
         let mut request = None;
         if matches!(page, Queue | Pick | Revert | Mixed | Soft) {
             let Some(v) = &h.selection else { return };
@@ -258,6 +276,7 @@ impl Shell {
         let Some((_, snap)) = self.repo.current.clone() else {
             return;
         };
+        let checkpoint = d.rewrite.as_mut().and_then(|v| v.saved.take());
         let retire = d.retire.take();
         let plan = d.preview.take();
         let dir = snap.location.git_dir.clone();
@@ -279,20 +298,44 @@ impl Shell {
             } else if let Some((a, p)) = plan
                 && a.snapshot().location == snap.location
             {
-                a.execute(&p, &c).map(Some)
+                let v = a.execute(&p, &c)?;
+                let summary = if matches!(p.request(), Request::Rebase(_)) {
+                    let cleanup = checkpoint.is_none_or(|cp| {
+                        rewrite::directory(&a)
+                            .and_then(|dir| a.store_checkpoint(&dir, cp, true))
+                            .is_ok()
+                    });
+                    Some((v.tip.clone(), p, cleanup))
+                } else {
+                    None
+                };
+                Ok(Some((v, summary)))
             } else {
                 Err(Issue::Missing)
             }
         });
         cx.spawn(async move |weak, cx| {
-            let result = task.await;
+            let mut result = task.await;
             let _ = weak.update(cx, |s, cx| {
                 s.branches.writing = false;
                 s.branches.stop = None;
+                if let Ok(Some((_, summary))) = &mut result
+                    && summary.is_some()
+                    && s.repo
+                        .current
+                        .as_ref()
+                        .is_some_and(|v| v.1.location.git_dir == dir)
+                    && !s.history.active
+                {
+                    let mut d = Desk::new(Action::Rewrite, cx);
+                    d.summary = summary.take();
+                    s.history.desk = Some(d);
+                    s.history.active = true;
+                }
                 s.lib.message = Some(
                     match result {
                         Ok(None) => "Recovery point released",
-                        Ok(Some(v)) if v.late_cancel => {
+                        Ok(Some((v, _))) if v.late_cancel => {
                             "Completed before cancellation · see Recovery"
                         }
                         Ok(_) => "Operation complete · recovery point retained",
@@ -316,6 +359,12 @@ impl Shell {
     pub(super) fn desk_key(&mut self, key: &str, w: &mut Window, cx: &mut Context<Self>) -> bool {
         let h = &mut self.history;
         let Some(d) = &mut h.desk else { return false };
+        if d.lab.is_some() {
+            return self.lab_key(key, w, cx);
+        }
+        if d.rewrite.is_some() && d.preview.is_none() {
+            return self.rewrite_key(key, w, cx);
+        }
         if key == "escape" {
             if d.preview.take().is_none() && d.retire.take().is_none() {
                 h.leave(cx)
@@ -347,6 +396,9 @@ impl Shell {
     }
     pub(super) fn desk_view(&self, d: &Desk, t: Theme, cx: &mut Context<Self>) -> Div {
         let h = &self.history;
+        if let Some(lab) = &d.lab {
+            return self.lab_view(lab, t, cx);
+        }
         let mut bar = row().px(SM).h(BAR);
         for (label, page) in [
             ("Stashes", Action::Stashes),
@@ -365,11 +417,38 @@ impl Shell {
             .gap_0()
             .child(bar)
             .child(divider(t));
+        if let Some((tip, p, cleaned)) = &d.summary {
+            let mut content = column()
+                .p(MD)
+                .child("Rebase complete")
+                .child(meta(t, format!("Original   {}", p.head())))
+                .child(meta(t, format!("New tip   {tip}")))
+                .child("Original history retained in Recovery · no remote changes");
+            if !cleaned {
+                content = content.child(
+                    meta(
+                        t,
+                        "Checkpoint cleanup failed. Reopen and inspect before deleting.",
+                    )
+                    .text_color(t.warning),
+                )
+            }
+            for (old, new) in p.mapping() {
+                content = content.child(meta(
+                    t,
+                    format!("{old} → {}", new.as_deref().unwrap_or("Dropped")),
+                ))
+            }
+            return pane.child(content.id("rebase-result").overflow_y_scroll());
+        }
         if let Some(r) = &d.retire {
             return pane.child(column().p(MD).child("Release this recovery point?").child(display(&r.message)).child(display(&r.id)).child(meta(t,"Git may later discard unreachable objects. Keep a branch first if needed.").text_color(t.warning)).child(row().child(control(t,"Cancel",cx,|s,w,cx|{s.desk_key("escape",w,cx);})).child(control(t,"Release permanently",cx,|s,_,cx|s.publish_plan(cx)))));
         }
         if let Some((_, p)) = &d.preview {
             let note = match p.request() {
+                Request::Rebase(_) => {
+                    "Rewrite local history and update files. Published commits may diverge. No push will run."
+                }
                 Request::Soft(_) => {
                     "Move the branch only. Keep index and files. Published history may diverge."
                 }
@@ -402,6 +481,28 @@ impl Shell {
                 .child(meta(t, format!("Result tree  {}", p.result_tree())))
                 .child(meta(t, note).text_color(t.warning));
             match p.request() {
+                Request::Rebase(r) => {
+                    body = body.child(meta(t, format!("Onto  {}", r.onto)));
+                    for v in &r.rows {
+                        body = body.child(meta(
+                            t,
+                            format!(
+                                "{:?}   {}   {}",
+                                v.action,
+                                v.id,
+                                display(v.message.lines().next().unwrap_or(""))
+                            ),
+                        ))
+                    }
+                    body = body.child(divider(t)).child("Proposed mapping");
+                    for (old, new) in p.mapping() {
+                        body = body.child(meta(
+                            t,
+                            format!("{old} → {}", new.as_deref().unwrap_or("Dropped")),
+                        ))
+                    }
+                    body = body.child("Commit messages and authors");
+                }
                 Request::Soft(id) | Request::Mixed(id) | Request::Drop(id) => {
                     body = body.child(format!("Target  {id}"))
                 }
@@ -422,7 +523,7 @@ impl Shell {
                     .child(format!(
                         "{}   {}",
                         step.id,
-                        display(step.message.lines().next().unwrap_or(""))
+                        display(step.message.trim_end())
                     ))
                     .child(meta(t, display(&step.author)))
             }
@@ -432,7 +533,6 @@ impl Shell {
             }
 
             return pane
-                .child(body.flex_1().min_h_0().id("plan").overflow_y_scroll())
                 .child(divider(t))
                 .child(
                     row()
@@ -444,7 +544,8 @@ impl Shell {
                             control(t, "Confirm operation", cx, |s, _, cx| s.publish_plan(cx))
                                 .text_color(t.warning),
                         ),
-                );
+                )
+                .child(body.flex_1().min_h_0().id("plan").overflow_y_scroll());
         }
         if h.busy {
             return pane.child(row().p(MD).child("Checking repository…").child(control(
@@ -456,6 +557,9 @@ impl Shell {
         }
         if let Some(err) = h.error {
             pane = pane.child(meta(t, err).text_color(t.warning).p(SM))
+        }
+        if let Some(r) = &d.rewrite {
+            return pane.child(self.rewrite_view(r, t, cx));
         }
         if !matches!(d.page, Action::Stashes | Action::Reflog | Action::Ledger) {
             return pane.child(meta(t, "Return to Graph to select commits.").p(MD));

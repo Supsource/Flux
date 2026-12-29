@@ -881,6 +881,14 @@ impl Render for Shell {
                 s.execute(Command::Quit, w, cx)
             }))
             .on_action(cx.listener(|s, _: &OpenRepo, w, cx| s.execute(Command::Open, w, cx)))
+            .on_action(cx.listener(|_s, _: &crate::InspectHistory, _w, _cx| {
+                #[cfg(not(feature = "gallery"))]
+                _s.timeline(crate::history::Action::Investigate, _w, _cx)
+            }))
+            .on_action(cx.listener(|_s, _: &crate::OpenBisect, _w, _cx| {
+                #[cfg(not(feature = "gallery"))]
+                _s.timeline(crate::history::Action::Bisect, _w, _cx)
+            }))
             .on_action(cx.listener(|_s, _: &ToggleHistory, _w, _cx| {
                 #[cfg(not(feature = "gallery"))]
                 _s.execute(Command::History, _w, _cx);

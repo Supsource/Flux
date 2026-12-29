@@ -28,3 +28,11 @@ The desktop reuses cancellable history jobs with generation checks for reads and
 ## Conflict workflows
 
 Single conflicting pick and revert use a separate ManualPlan. Multi-commit replay still requires clean previews. See [resolution](conflict-resolution.md), [editor](merge-editor.md) and [operation limits](interrupted-operations.md).
+
+## Interactive rebase
+
+Request::Rebase adds grouped output commits and private text pauses to the existing calculation and guarded publication path. Ordinary Pick and Revert queues retain their previous restrictions. See [planner](interactive-rebase.md) and [session safety](rebase-sessions.md).
+
+## Historical investigation
+
+[Manual bisect](bisect.md) only moves the checkout on explicit request. End it before starting replay or resetting a branch to avoid stale session state.

@@ -27,6 +27,9 @@ pub enum Action {
     Stashes,
     Ledger,
     Reflog,
+    Investigate,
+    Bisect,
+    Rewrite,
     Pick,
     Revert,
     Soft,
@@ -73,6 +76,7 @@ pub struct Panel {
     drafts: Vec<resolve::Buffer>,
     discard_warning: bool,
     desk: Option<Desk>,
+    bisect_focus: Option<String>,
     queue: Vec<String>,
     query: Query,
     search: Entity<Input>,
@@ -109,6 +113,7 @@ impl Panel {
             drafts: vec![],
             discard_warning: false,
             desk: None,
+            bisect_focus: None,
             queue: vec![],
             query: Query::default(),
             search: cx.new(|cx| {
@@ -187,6 +192,7 @@ impl Panel {
         self.restore = None;
         self.active = false;
         self.desk = None;
+        self.bisect_focus = None;
         self.queue.clear();
         self.query = Query::default();
         self.pin = None;
@@ -257,11 +263,12 @@ impl Shell {
         }
         let h = &mut self.history;
         match a {
-            Stashes | Reflog | Ledger | Pick | Revert | Soft | Mixed | Queue => {
+            Stashes | Reflog | Ledger | Rewrite | Pick | Revert | Soft | Mixed | Queue => {
                 self.advanced_action(a, w, cx)
             }
             SaveStash | ApplyStash | PopStash | DropStash | InspectStash | Recover | ReloadLog
             | VerifyRecord => self.desk_action(a, w, cx),
+            Investigate | Bisect => self.investigate(a == Bisect, None, w, cx),
             Conflicts => {
                 w.focus(&self.history.focus, cx);
                 self.open_conflicts(cx)
@@ -599,6 +606,35 @@ impl Shell {
             ..Default::default()
         };
         match text.split_once(':') {
+            Some(("count" | "changed", v)) => {
+                q.path = h.query.path.clone();
+                q.author = h.query.author.clone();
+                q.since = h.query.since.clone();
+                q.until = h.query.until.clone();
+                q.case_sensitive = true;
+                q.content = Some(if text.starts_with("count:") {
+                    Content::Occurrences(v.into())
+                } else {
+                    Content::ChangedLines(v.into())
+                });
+            }
+            Some(("lines", v)) => {
+                let Some((range, path)) = v.split_once(':') else {
+                    h.error = Some("Use lines:1-10:path");
+                    cx.notify();
+                    return;
+                };
+                let Some((a, b)) = range
+                    .split_once('-')
+                    .and_then(|(a, b)| Some((a.parse().ok()?, b.parse().ok()?)))
+                else {
+                    h.error = Some("Use lines:1-10:path");
+                    cx.notify();
+                    return;
+                };
+                q.path = path.into();
+                q.content = Some(Content::Lines(a, b));
+            }
             Some(("ref" | "id", v)) => q.scope = Scope::Tip(v.into()),
             Some(("author", v)) => q.author = v.into(),
             Some(("path", v)) => q.path = v.into(),
@@ -770,6 +806,9 @@ impl Shell {
                     )
                 }
             }
+            "i" => self.timeline(Action::Investigate, w, cx),
+            "g" => self.timeline(Action::Bisect, w, cx),
+            "r" => self.timeline(Action::Rewrite, w, cx),
             "space" => {
                 h.inspector = Inspector::Actions;
                 cx.notify()

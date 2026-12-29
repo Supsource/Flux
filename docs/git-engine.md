@@ -87,3 +87,11 @@ Use `flux_git::advanced` and the snapshot-scoped catalog. Gitoxide parses commit
 ## Conflict workflows
 
 Workspace groups unmerged index entries. Gitoxide reads stage blobs. Supervised Git handles merge-file, exact index plumbing and operation transitions. See [resolution](conflict-resolution.md), [editor](merge-editor.md) and [operation limits](interrupted-operations.md).
+
+## Interactive rebase
+
+Catalog::rebase reads pinned commits with Gitoxide. Supervised Git computes the merge base, private index transitions, textual merges, hashes and proposed commits. No sequence editor runs. See [planner](interactive-rebase.md) and [session safety](rebase-sessions.md).
+
+## Historical investigation
+
+The object layer supplies pinned historical data. Supervised Git supplies blame porcelain, rename similarity, line ranges, pickaxe and reachability ranking. Keep [bisect decisions](bisect.md) separate from read-only queries.

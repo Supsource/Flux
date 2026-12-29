@@ -277,3 +277,5 @@ impl Document {
 }
 mod lifecycle;
 pub use lifecycle::*;
+mod draft;
+pub use draft::Draft;

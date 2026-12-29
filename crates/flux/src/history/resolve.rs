@@ -9,6 +9,7 @@ use flux_git::{
     mutation::Failure,
 };
 pub(super) struct Buffer {
+    saved: Option<(conflict::Draft, bool)>,
     doc: Arc<Document>,
     input: Entity<Input>,
 }
@@ -28,6 +29,7 @@ enum Confirmation {
     Start(Arc<Catalog>, Box<conflict::ManualPlan>),
     File(Pick, Write),
     Operation(Arc<Review>, Finish),
+    DeleteDraft,
     Discard,
 }
 pub(super) struct Editor {
@@ -43,12 +45,59 @@ pub(super) struct Editor {
 }
 impl Panel {
     pub(crate) fn warn_drafts(&mut self, cx: &App) -> bool {
-        let warn = !self.discard_warning && self.drafts.iter().any(|v| v.dirty(cx));
+        let warn = !self.discard_warning
+            && (self.drafts.iter().any(|v| v.dirty(cx))
+                || self.desk.as_ref().is_some_and(|d| d.unsaved(cx)));
         self.discard_warning = warn;
         warn
     }
 }
+#[derive(Clone, Copy)]
+enum DraftAction {
+    Read,
+    Save,
+    Delete,
+}
 impl Shell {
+    fn manage_draft(&mut self, action: DraftAction, cx: &mut Context<Self>) {
+        let Some(i) = self.history.editor.as_ref().and_then(|e| e.buffer) else {
+            return;
+        };
+        let Some(buf) = self.history.drafts.get(i) else {
+            return;
+        };
+        let doc = buf.doc.clone();
+        let revision = buf.saved.as_ref().map_or(0, |(d, _)| d.revision());
+        let content =
+            matches!(action, DraftAction::Save).then(|| buf.input.read(cx).value().to_owned());
+        self.history_job(
+            cx,
+            move |c| {
+                c.check()?;
+                let dir = flux_core::Storage::discover()
+                    .map_err(|_| Failure::Recovery)?
+                    .recovery_dir()
+                    .with_file_name("resolution-v1");
+                if !matches!(action, DraftAction::Read) {
+                    doc.write_draft(&dir, revision, content)?
+                }
+                Ok(doc.read_draft(&dir)?)
+            },
+            move |s, saved, _| {
+                if let Some(buf) = s.history.drafts.get_mut(i) {
+                    s.lib.message = Some(
+                        match &saved {
+                            None => "No saved draft for this path",
+                            Some((_, true)) => "Local draft available",
+                            Some(_) => "Stale draft retained for review",
+                        }
+                        .into(),
+                    );
+                    buf.saved = saved
+                }
+            },
+        )
+    }
     pub(crate) fn open_conflicts(&mut self, cx: &mut Context<Self>) {
         let Some((_, snap)) = self.repo.current.clone() else {
             return;
@@ -124,7 +173,7 @@ impl Shell {
                 })
                 .detach();
                 e.buffer = Some(h.drafts.len());
-                h.drafts.push(Buffer { doc, input });
+                h.drafts.push(Buffer { doc, input,saved:None });
             },
         )
     }
@@ -208,6 +257,10 @@ impl Shell {
                     _ => Failure::Stale,
                 })
             }),
+            Confirmation::DeleteDraft => {
+                self.manage_draft(DraftAction::Delete, cx);
+                return;
+            }
             Confirmation::Discard => {
                 if let Some(i) = input {
                     h.drafts.remove(i);
@@ -229,7 +282,15 @@ impl Shell {
                     let root = flux_core::Storage::discover()
                         .map_err(|_| Failure::Recovery)?
                         .recovery_dir();
-                    doc.publish(choice, a, &root, &token)
+                    let drafts = root.with_file_name("resolution-v1");
+                    let saved = doc.read_draft(&drafts).ok().flatten();
+                    doc.publish(choice, a, &root, &token)?;
+                    if let Some((draft, true)) = saved
+                        && doc.write_draft(&drafts, draft.revision(), None).is_err()
+                    {
+                        return Err(Failure::Partial);
+                    }
+                    Ok(())
                 })
             }
             Confirmation::Operation(p, _) => {
@@ -328,8 +389,10 @@ impl Shell {
         let h = &self.history;
         let op = e.workspace.as_ref().and_then(|w| w.operation());
         let mut bar = row()
+            .flex_wrap()
+            .min_h(BAR)
+            .flex_none()
             .px(SM)
-            .h(BAR)
             .child(Icon::Warning.draw(t.warning))
             .child(format!(
                 "{}   ·   {} unresolved",
@@ -357,6 +420,11 @@ impl Shell {
             match a {
                 Confirmation::Start(_, p) => {
                     body=body.child(format!("Start {:?} with manual resolution?",p.kind())).child(meta(t,format!("HEAD   {}",p.head()))).child(meta(t,format!("Source   {}",p.source()))).child(display(p.path())).child(meta(t,"Git will update the index and working file. A recovery point is retained. Stash entries are never removed.").text_color(t.warning));
+                }
+                Confirmation::DeleteDraft => {
+                    body = body.child(
+                        "Delete the local checkpoint? The current editor contents will stay open.",
+                    )
                 }
                 Confirmation::Discard => body = body.child("Discard this unsaved result?"),
                 Confirmation::File(pick, write) => {
@@ -610,6 +678,46 @@ impl Shell {
                     }
                     let input = buf.input.clone();
                     let search = e.search.clone();
+                    let mut local =
+                        row()
+                            .flex_wrap()
+                            .child(control(t, "Check saved draft", cx, |s, _, cx| {
+                                s.manage_draft(DraftAction::Read, cx)
+                            }));
+                    if let Some((draft, valid)) = &buf.saved {
+                        let text = draft.text.clone();
+                        if *valid {
+                            let target = buf.input.clone();
+                            local = local.child(control(
+                                t,
+                                "Restore in editor",
+                                cx,
+                                move |_, w, cx| {
+                                    target.update(cx, |v, cx| v.set_value(&text, w, cx))
+                                },
+                            ));
+                        } else {
+                            local = local
+                                .child(meta(t, "Stale · review only").text_color(t.warning))
+                                .child(control(t, "Copy stale draft", cx, move |_, _, cx| {
+                                    cx.write_to_clipboard(ClipboardItem::new_string(text.clone()))
+                                }));
+                        }
+                        local = local.child(control(t, "Delete draft…", cx, |s, _, _| {
+                            if let Some(e) = &mut s.history.editor {
+                                e.confirm = Some(Confirmation::DeleteDraft)
+                            }
+                        }));
+                    }
+                    if buf.dirty(cx) && buf.saved.as_ref().is_none_or(|(_, valid)| *valid) {
+                        local = local.child(control(
+                            t,
+                            "Save local draft · plaintext",
+                            cx,
+                            |s, _, cx| s.manage_draft(DraftAction::Save, cx),
+                        ))
+                    }
+                    body = body.child(local);
                     let mut result = row()
                         .flex_wrap()
                         .child(meta(
@@ -791,13 +899,15 @@ fn reveal(e: &Editor, buf: &Buffer, w: &Window, cx: &mut Context<Shell>) {
         })
     }
 }
-fn source_line(doc: &Document, n: usize, i: usize, block: usize, t: Theme) -> Option<Div> {
-    let pane = doc.pane(n)?;
-    let range = pane.lines.get(i)?;
-    let text = std::str::from_utf8(doc.source(n)?.get(range.clone())?).ok()?;
+pub(super) fn highlight_line(
+    t: Theme,
+    text: &str,
+    range: &std::ops::Range<usize>,
+    spans: &[flux_git::diff::syntax::Span],
+) -> StyledText {
     let mut runs = vec![];
-    let start = pane.spans.partition_point(|s| s.range.end <= range.start);
-    for span in &pane.spans[start..] {
+    let start = spans.partition_point(|s| s.range.end <= range.start);
+    for span in &spans[start..] {
         if span.range.start >= range.end {
             break;
         }
@@ -819,6 +929,13 @@ fn source_line(doc: &Document, n: usize, i: usize, block: usize, t: Theme) -> Op
             },
         ))
     }
+    StyledText::new(text.to_owned()).with_highlights(runs)
+}
+
+fn source_line(doc: &Document, n: usize, i: usize, block: usize, t: Theme) -> Option<Div> {
+    let pane = doc.pane(n)?;
+    let range = pane.lines.get(i)?;
+    let text = std::str::from_utf8(doc.source(n)?.get(range.clone())?).ok()?;
     let selected = doc
         .regions()
         .get(block)
@@ -839,7 +956,7 @@ fn source_line(doc: &Document, n: usize, i: usize, block: usize, t: Theme) -> Op
                 div()
                     .typeface(Type::Key)
                     .whitespace_nowrap()
-                    .child(StyledText::new(text.to_owned()).with_highlights(runs)),
+                    .child(highlight_line(t, text, range, &pane.spans)),
             ),
     )
 }

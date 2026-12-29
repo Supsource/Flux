@@ -62,3 +62,7 @@ Use the Stashes button to start review. Local operations share the existing writ
 ## Conflict workflows
 
 Shift+F4 opens the unmerged path navigator. Ordinary hunk staging stays separate from Stage Resolution. See [resolution](conflict-resolution.md), [editor](merge-editor.md) and [operation limits](interrupted-operations.md).
+
+## Historical investigation
+
+For [working attribution](blame.md), open History, press **I**, set the tracked path and press **W**. This compares disk with HEAD across both staged and unstaged changes.

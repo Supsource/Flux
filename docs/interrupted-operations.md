@@ -17,3 +17,11 @@ The supervisor checks exit status, operation and real stages. Unexpected success
 ## Records and retention
 
 Worktree-specific refs below refs/flux/recovery retain an old tip or stash object. Pending names identify the action and source. Verified stops add a state digest. Stash matching uses HEAD and conflict identities. Verified completion transitions the record with expected values. Ordinary external per-file resolutions do not create a separate operation log. Release completed entries deliberately. The 32-record limit can block new work. Pending records survive uncertainty and can require manual investigation if outside tools finish the operation. This is partial reconciliation. Ref retention does not preserve arbitrary file bytes or guarantee rollback. See [recovery](recovery.md).
+
+## Interactive rebase
+
+A Flux planner pause can be reopened with R from History after saving a checkpoint. External Git rebases remain inspection only. Never run a Git continuation command for a private preview. See [planner](interactive-rebase.md) and [session safety](rebase-sessions.md).
+
+## Historical investigation
+
+Flux-owned [bisects](bisect.md) reopen via History **G**. Native Git bisects remain under external control, including no-checkout sessions.

@@ -1,7 +1,7 @@
 use super::*;
 use crate::process::{Policy, Running};
 use std::ops::Range;
-pub(super) fn supported(data: &[u8]) -> bool {
+pub(in crate::mutation) fn supported(data: &[u8]) -> bool {
     data.len() <= 65536
         && !data.contains(&0)
         && !data.contains(&13)
@@ -56,7 +56,7 @@ pub fn markers(text: &str) -> bool {
             .any(|m| l.starts_with(m))
     })
 }
-fn blocks(text: &str) -> Vec<Region> {
+pub(in crate::mutation) fn blocks(text: &str) -> Vec<Region> {
     let mut out = vec![];
     let mut start = 0;
     let mut left = 0;
@@ -109,33 +109,9 @@ pub(super) fn compare(doc: &Document, c: &Cancel) -> Result<Vec<Region>> {
         return Ok(vec![]);
     }
     let b = Backend::inspect(&doc.workspace.snap, c)?;
-    let parent = b.index.parent().ok_or(Failure::Unsupported)?;
-    for (name, bytes) in [
-        ("current", left.as_slice()),
-        ("base", base.as_deref().unwrap_or_default()),
-        ("incoming", right.as_slice()),
-    ] {
-        fs::write(parent.join(name), bytes)?
-    }
-    let mut cmd = b.cmd(&["merge-file", "-p", "--", "current", "base", "incoming"]);
-    cmd.current_dir(parent)
-        .env_remove("GIT_DIR")
-        .env_remove("GIT_WORK_TREE")
-        .env_remove("GIT_INDEX_FILE")
-        .env("GIT_CONFIG_NOSYSTEM", "1")
-        .env(
-            "GIT_CONFIG_GLOBAL",
-            if cfg!(windows) { "NUL" } else { "/dev/null" },
-        )
-        .env(
-            "GIT_CEILING_DIRECTORIES",
-            parent.parent().ok_or(Failure::Unsupported)?,
-        );
-    let (status, bytes) = Running::start(&mut cmd, Policy::Commit, c)?.transfer(|| {});
-    match status {
-        Ok(()) => return Ok(vec![]),
-        Err(Error::Command(Some(1..=127))) => (),
-        Err(e) => return Err(e.into()),
+    let (bytes, conflicted) = merge_text(&b, base.as_deref().unwrap_or_default(), left, right, c)?;
+    if !conflicted {
+        return Ok(vec![]);
     }
     let verified = blocks(std::str::from_utf8(&bytes).map_err(|_| Failure::Unsupported)?);
     let mut actual =
@@ -165,4 +141,38 @@ pub(super) fn compare(doc: &Document, c: &Cancel) -> Result<Vec<Region>> {
         }
     }
     Ok(actual)
+}
+
+pub(in crate::mutation) fn merge_text(
+    b: &Backend,
+    base: &[u8],
+    left: &[u8],
+    right: &[u8],
+    c: &Cancel,
+) -> Result<(Vec<u8>, bool)> {
+    let parent = b.index.parent().ok_or(Failure::Unsupported)?;
+    for (name, bytes) in [("current", left), ("base", base), ("incoming", right)] {
+        fs::write(parent.join(name), bytes)?
+    }
+    let mut cmd = b.cmd(&["merge-file", "-p", "--", "current", "base", "incoming"]);
+    cmd.current_dir(parent)
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_WORK_TREE")
+        .env_remove("GIT_INDEX_FILE")
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .env(
+            "GIT_CONFIG_GLOBAL",
+            if cfg!(windows) { "NUL" } else { "/dev/null" },
+        )
+        .env(
+            "GIT_CEILING_DIRECTORIES",
+            parent.parent().ok_or(Failure::Unsupported)?,
+        );
+    let (status, bytes) = Running::start(&mut cmd, Policy::Commit, c)?.transfer(|| {});
+    match status {
+        Ok(()) => return Ok((bytes, false)),
+        Err(Error::Command(Some(1..=127))) => (),
+        Err(e) => return Err(e.into()),
+    }
+    Ok((bytes, true))
 }
