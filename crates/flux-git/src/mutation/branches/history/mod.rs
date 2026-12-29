@@ -5,7 +5,10 @@ use std::{
     io::{Seek, Write},
     process::Stdio,
 };
+mod analysis;
 pub mod graph;
+pub use analysis::*;
+pub mod bisect;
 mod objects;
 pub use objects::*;
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -25,6 +28,7 @@ pub struct Query {
     pub merges: Option<bool>,
     pub author: String,
     pub message: String,
+    pub content: Option<Content>,
     pub path: String,
     pub since: String,
     pub until: String,
@@ -32,7 +36,8 @@ pub struct Query {
 }
 impl Query {
     pub fn filtered(&self) -> bool {
-        self.merges.is_some()
+        self.content.is_some()
+            || self.merges.is_some()
             || [
                 &self.author,
                 &self.message,
@@ -150,6 +155,9 @@ impl Catalog {
             "--no-notes",
             "--no-patch",
             "--no-follow",
+            "--no-ext-diff",
+            "--no-textconv",
+            "--no-renames",
             "--no-use-mailmap",
             "--no-color",
             "--encoding=UTF-8",
@@ -158,6 +166,9 @@ impl Catalog {
             "--fixed-strings",
             "--stdin",
         ]);
+        if let Some(content) = &q.content {
+            content.configure(&mut cmd, &q.path, tips.len())?;
+        }
         if q.first_parent {
             cmd.arg("--first-parent");
         }
@@ -185,7 +196,7 @@ impl Catalog {
             return Err(Issue::History);
         }
         cmd.arg("--");
-        if !q.path.is_empty() {
+        if !q.path.is_empty() && !matches!(q.content, Some(Content::Lines(..))) {
             crate::diff::endpoints::validate(q.path.as_ref())?;
             cmd.arg(&q.path);
         }
