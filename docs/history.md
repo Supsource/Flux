@@ -57,3 +57,7 @@ The command palette exposes Open history and Open working changes according to t
 ## [Advanced local operations](advanced-operations.md)
 
 Space opens commit actions. Queue order controls replay. Shift+F3 opens the virtualized stash and reflog workspace. Show in graph starts a walk from the selected object. Search is limited to loaded entries.
+
+## Conflict workflows
+
+A reviewed single conflicting cherry-pick or revert can enter the editor. The source remains pinned to its commit ID. See [resolution](conflict-resolution.md), [editor](merge-editor.md) and [operation limits](interrupted-operations.md).
