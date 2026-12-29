@@ -89,3 +89,9 @@ Use the existing design system. Run expensive work on cancellable workers, guard
 Read docs/history.md, docs/commit-graph.md and docs/tags.md. Reuse flux_git::history and the shared diff viewer. Keep traversal, object retrieval, searching, graph layout and comparisons on workers. Bound rows, frontiers, caches and parallel work. Cancel obsolete jobs and reject late results across tabs. Preserve a single cursor's ordering and lane state across pages. Identify content with immutable object IDs. Branch and tag labels do not define ancestry. Draw only supported parent edges and distinguish shallow boundaries from original roots. Never invent a child or connect across filtered rows.
 
 Do not check out files, trigger a network request or resolve credentials for inspection. Keep the existing worktree, index, hook, signing, transaction, lease and stale-state checks on every write. Require explicit tag confirmation and use the raw expected ref value on deletion. Test merges, octopus histories, unrelated roots, pagination, missing objects, filters, races and cancellation in isolated fixtures. Check both themes and inspect real native captures.
+
+## Advanced operations and recovery
+
+Read docs/advanced-operations.md, docs/stashes.md and docs/recovery.md. Use typed requests and revalidate exact worktree, refs, objects, index and disk inputs. Respect locks and retain unrelated work. Use the shared worker, history and diff infrastructure. Preserve repository trust boundaries and offline behavior.
+
+Protect recovery objects before publication. Maintain explicit retention limits and exact-value retirement. Distinguish rejection, late cancellation, partial effects and uncertainty. Never blindly retry, remove another writer’s locks or initiate destructive recovery. Use isolated Git differential tests, inspect actual refs and reflog bytes and document unsupported cases.
