@@ -35,3 +35,7 @@ The compact action list takes cues from [Lazygit](https://github.com/jesseduffie
 In an isolated Apple Silicon profile, a saved reordered plan with a reworded message reopened after relaunch. The two actual replacement IDs matched the preview and the recovery ref retained the old tip. A second plan produced consecutive text conflicts while the checkout stayed clean. After restarting, the saved first result returned in the editor. Confirming Abort removed that checkpoint and left the branch and checkout unchanged. The compact capture uses an 830 × 650 point window with the sidebar hidden. These checks do not establish Windows or Linux behavior, complete pointer coverage, or recovery from a machine failure mid-publication.
 
 [Compact light appearance](screenshots/rebase-compact.png) · [Confirming abort](screenshots/rebase-abort.png)
+
+## Historical investigation
+
+Finish [bisect](bisect.md) before rewriting its original branch. A moved tip can invalidate restoration. Bisect never replays commits.
