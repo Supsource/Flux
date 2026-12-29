@@ -283,3 +283,17 @@ Run `cargo bench -p flux-git --bench rebase`. One optimized Apple Silicon macOS 
 | 16 | 3.94 | 1320 | 12.79 | 1524 |
 
 The conflict benchmark repeated 1,000 replacements on 14,310 bytes in 7.58 ms. The 5,000-file unstage sample was 64.48 ms versus 78.37 ms in the previous run. These single runs do not establish a regression trend. The native debug process sampled 96,240 KiB RSS near a private stop. No peak, GPU or input-to-frame measurements. Keep the 64 KiB and 1,024-line limits pending larger document shaping and undo measurements.
+
+## Historical investigation
+
+Apple Silicon macOS, Git 2.39.5, optimized synthetic fixtures. Run `cargo bench -p flux-git --bench analysis`. Single samples in milliseconds by generated line count, including worker-side parsing but excluding GPUI rendering.
+
+| Lines | Historical | Repeat | Working | Group | Follow | Directory | Count | Changed | Range |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+|100|47.81|0.000334|46.87|0.0025|22.63|17.98|17.78|16.06|16.02|
+|2000|79.29|0.000209|95.41|0.0427|28.13|19.67|19.37|19.48|18.58|
+|12000|281.65|285.54|298.43|0.1617|24.57|16.83|18.44|23.79|18.32|
+
+The first two repeats are cache lookups. The large file bypasses retention. Boundary validation took 52.21 ms, start 45.32, resume and rank 23.83, skip 65.13, checkout 254.95 and restoration 163.50.
+
+With FLUX_PROFILE=1 on 100,001 commits the raw topological probe took 310.34 ms before fixture indexing and 10.83 ms after. Building the fixture index took 364.74 ms. Indexed Flux catalog inspection took 23.57 ms, first page 25.55 ms and layout 18.29 µs. The prior indexed first page measured 25.71 ms. No clear traversal improvement or regression in this sample. No implicit indexing. The million-commit case was not repeated. A native debug process sample reported 112,480 KiB RSS. GPU tracing required full Xcode and was unavailable.
