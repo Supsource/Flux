@@ -52,6 +52,13 @@ impl Shell {
         w.on_window_should_close(cx, move |_, cx| {
             weak.update(cx, |s, cx| {
                 #[cfg(not(feature = "gallery"))]
+                if s.history.warn_drafts(cx) {
+                    s.lib.message =
+                        Some("Unsaved merge drafts. Close again to discard them.".into());
+                    cx.notify();
+                    return false;
+                }
+                #[cfg(not(feature = "gallery"))]
                 if s.review.writing() || s.sync.busy() || s.branches.writing {
                     s.lib.message =
                         Some("Wait for the pending repository operation before closing.".into());
@@ -225,6 +232,8 @@ impl Shell {
         }
         match cmd {
             #[cfg(not(feature = "gallery"))]
+            Command::Resolve(a) => return self.resolve_action(a, w, cx),
+            #[cfg(not(feature = "gallery"))]
             Command::Timeline(a) => return self.timeline(a, w, cx),
             #[cfg(not(feature = "gallery"))]
             Command::History => return self.toggle_history(w, cx),
@@ -236,6 +245,12 @@ impl Shell {
             _ => (),
         }
         if cmd == Command::Quit {
+            #[cfg(not(feature = "gallery"))]
+            if self.history.warn_drafts(cx) {
+                self.lib.message = Some("Unsaved merge drafts. Quit again to discard them.".into());
+                cx.notify();
+                return;
+            }
             #[cfg(not(feature = "gallery"))]
             if self.review.writing() || self.sync.busy() || self.branches.writing {
                 self.lib.message =
@@ -286,7 +301,11 @@ impl Shell {
         }
         #[cfg(not(feature = "gallery"))]
         if self.overlay.is_none() && key == "f4" {
-            self.remote_action(crate::sync::Action::Manage, w, cx);
+            if shift {
+                self.timeline(crate::history::Action::Conflicts, w, cx)
+            } else {
+                self.remote_action(crate::sync::Action::Manage, w, cx);
+            }
             cx.stop_propagation();
             return;
         }
@@ -504,6 +523,8 @@ impl Shell {
             Command::Branch(_) => self.repo.current.is_some() && !self.branches.writing,
             #[cfg(not(feature = "gallery"))]
             Command::Remote(a) => self.remote_available(a),
+            #[cfg(not(feature = "gallery"))]
+            Command::Resolve(a) => self.resolve_available(a),
             #[cfg(not(feature = "gallery"))]
             Command::Timeline(a) => self.timeline_available(a),
             #[cfg(not(feature = "gallery"))]
