@@ -8,9 +8,27 @@ use flux_git::{
 use flux_ui::*;
 use gpui::{prelude::*, *};
 use std::{path::PathBuf, sync::Arc};
+mod operations;
 mod view;
+use operations::Desk;
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Action {
+    SaveStash,
+    ApplyStash,
+    PopStash,
+    DropStash,
+    InspectStash,
+    Recover,
+    ReloadLog,
+    VerifyRecord,
+    Stashes,
+    Ledger,
+    Reflog,
+    Pick,
+    Revert,
+    Soft,
+    Mixed,
+    Queue,
     Search,
     Jump,
     Head,
@@ -48,6 +66,8 @@ struct Selection {
 }
 pub struct Panel {
     pub active: bool,
+    desk: Option<Desk>,
+    queue: Vec<String>,
     query: Query,
     search: Entity<Input>,
     name: Entity<Input>,
@@ -79,6 +99,8 @@ impl Panel {
     pub fn new(cx: &mut Context<Shell>) -> Self {
         Self {
             active: false,
+            desk: None,
+            queue: vec![],
             query: Query::default(),
             search: cx.new(|cx| {
                 Input::new(
@@ -154,6 +176,8 @@ impl Panel {
         self.reset(cx);
         self.restore = None;
         self.active = false;
+        self.desk = None;
+        self.queue.clear();
         self.query = Query::default();
         self.pin = None;
         self.back.clear();
@@ -182,7 +206,11 @@ impl Shell {
             return false;
         }
         match a {
-            Open => !h.active,
+            Stashes | Ledger | Reflog => !self.review.comparing() && !self.branches.writing,
+            Open => !h.active || h.desk.is_some(),
+            SaveStash | ApplyStash | PopStash | DropStash | InspectStash | Recover | ReloadLog
+            | VerifyRecord => self.desk_available(a),
+            _ if h.desk.is_some() => false,
             Changes => h.active,
             Path => (!h.active || self.review.comparing()) && self.review.selected_path().is_some(),
             _ if !h.active || self.review.comparing() => false,
@@ -216,6 +244,11 @@ impl Shell {
         }
         let h = &mut self.history;
         match a {
+            Stashes | Reflog | Ledger | Pick | Revert | Soft | Mixed | Queue => {
+                self.advanced_action(a, w, cx)
+            }
+            SaveStash | ApplyStash | PopStash | DropStash | InspectStash | Recover | ReloadLog
+            | VerifyRecord => self.desk_action(a, w, cx),
             Open | Changes => self.toggle_history(w, cx),
             Path => {
                 if let Some(path) = self.review.selected_path().map(str::to_owned) {
@@ -297,7 +330,7 @@ impl Shell {
         if self.review.comparing() {
             self.exit_delta(cx)
         }
-        if self.history.active {
+        if self.history.active && self.history.desk.take().is_none() {
             self.history.leave(cx)
         } else {
             self.history.active = true;
@@ -307,6 +340,9 @@ impl Shell {
         cx.notify()
     }
     pub fn sync_history(&mut self, cx: &mut Context<Self>) {
+        if self.history.desk.is_some() {
+            return;
+        }
         if !self.history.active
             && let Some((_, s)) = &self.repo.current
             && let Some((q, id)) = self.history.saved.remove(&s.location.git_dir)
@@ -660,6 +696,9 @@ impl Shell {
     }
     pub fn history_key(&mut self, key: &str, w: &mut Window, cx: &mut Context<Self>) -> bool {
         let h = &mut self.history;
+        if h.desk.is_some() {
+            return self.desk_key(key, w, cx);
+        }
         if key == "escape" {
             h.inspector = Inspector::Summary;
             w.focus(&h.focus, cx);
