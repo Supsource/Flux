@@ -13,7 +13,7 @@ The [REST pull endpoints](https://docs.github.com/en/rest/pulls/pulls) return pa
 ## Create and manage
 
 1. Publish any local branch separately with F4. Confirm the account, destination and upstream using [remote review](remote-operations.md).
-2. From the browser choose New pull request. Supply two already published same-repository branches and a title. The supported branch subset uses ASCII letters, digits, underscores, hyphens, dots and slash-separated components.
+2. From the browser choose New pull request. Supply two already published same-repository branches, a title and an optional description of up to 32,000 bytes. The supported branch subset uses ASCII letters, digits, underscores, hyphens, dots and slash-separated components.
 3. Compare resolves both exact heads and requires a positive ahead count in the provider comparison. Check both SHAs before creating. Flux repeats the checks before POST and verifies the returned pull. GitHub's creation endpoint accepts branch names, so this sequence cannot lock the refs.
 4. Close and reopen require explicit confirmation and provider verification. The GitHub page is available for unsupported operations. See [merge safeguards](pull-request-merging.md).
 
@@ -22,3 +22,7 @@ Supported creation opens a regular pull request. Draft creation, editing metadat
 ## Native captures
 
 Simulated [browser](screenshots/pr-browser.png), [overview](screenshots/pr-overview.png), [conversation](screenshots/pr-conversation.png), [commits](screenshots/pr-commits.png), [creation](screenshots/pr-create.png) and [checks](screenshots/pr-checks.png) on macOS. These fixtures do not demonstrate live API authorization.
+
+## Issue entry point
+
+An [issue](issues.md) can suggest a head, title and neutral reference in the [editable description](screenshots/collab-pull.png). Both the title and description are verified after submission. Use Edit to return to the composer before creating. A suggested name carries no proof of publication. Verify both remote heads separately.
