@@ -191,19 +191,33 @@ fn create_checks_published_tips_and_verifies_result() {
     ];
     let mut replies = refs.clone();
     replies.extend(refs.clone());
-    replies.extend([pull(), pull()]);
+    let mut opened = pull();
+    opened["title"] = json!("Review");
+    opened["body"] = json!("Related to #4");
+    replies.extend([opened.clone(), opened]);
     with(dir.path(), replies, |s| {
         let plan = s
-            .prepare("main".into(), "tab-order".into(), "Review".into())
+            .prepare(
+                "main".into(),
+                "tab-order".into(),
+                "Review".into(),
+                "Related to #4".into(),
+            )
             .unwrap();
         assert_eq!(s.create(plan), Ok(27));
         assert!(
-            s.prepare("../main".into(), "head".into(), "title".into())
-                .is_err()
+            s.prepare(
+                "../main".into(),
+                "head".into(),
+                "title".into(),
+                String::new()
+            )
+            .is_err()
         );
     });
     with(dir.path(), refs, |s| {
         let changed = NewPull {
+            description: String::new(),
             title: "Review".into(),
             head: "tab-order".into(),
             base: "main".into(),
