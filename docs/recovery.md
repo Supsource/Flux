@@ -21,3 +21,7 @@ Refs use normal Git permissions and can retain uncommitted source. No separate p
 [Recovery view](screenshots/advanced-recovery-light.png) · [Revert review](screenshots/advanced-revert-dark.png)
 
 Choose Verify current state for a fresh read of HEAD, target equality, index tree, status path count and whether the saved object occurs in the recent stash slice. This does not classify an operation as successful or release the anchor. The recorded target for stash creation is a stash ID, so HEAD normally differs.
+
+## Conflict workflows
+
+Pending conflict refs protect the original tip or stash. Single-file preimages share the ordinary recovery slot and can be inaccessible during conflict or after index changes. See [resolution](conflict-resolution.md), [editor](merge-editor.md) and [operation limits](interrupted-operations.md).

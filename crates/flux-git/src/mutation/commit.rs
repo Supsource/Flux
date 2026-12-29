@@ -58,7 +58,7 @@ impl CommitInfo {
     pub fn can_amend(&self) -> bool {
         self.original.is_some() && self.parents.len() <= 1 && self.previous_message.is_some()
     }
-    fn inspect(s: &Snapshot, b: &Backend) -> Result<Self> {
+    pub(super) fn inspect(s: &Snapshot, b: &Backend) -> Result<Self> {
         let file = b.loc.common_dir.join("config");
         let config_stamp = fingerprint(&file)?;
         let cfg = b.config()?;

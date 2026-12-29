@@ -23,7 +23,7 @@ Gitoxide 0.91.0 handles inspection and creation without installed Git. Require m
 | Reftable | Unsupported. Custom ref storage is outside the write policy |
 | Partial clones, promisor remotes, missing objects | No repair or lazy network access. Configured promisor formats excluded from normal writes |
 | Submodules | Limited status and gitlink inspection. No recursive management or staging submodule rows |
-| Conflicts and active Git operations | Inspect only while unresolved |
+| Conflicts and active Git operations | [Resolution](conflict-resolution.md) for bounded regular files, restricted single-operation finish, external rebase inspection only. Disk replacement targets macOS and Linux. Only Apple Silicon macOS exercised for this increment. |
 | Native paths | NUL-delimited Git entries. Unix opaque-byte conversion tested. APFS rejected invalid UTF-8 on disk. Linux disk case awaits CI. Display may be lossy |
 | Executable bits, symlinks | Unix mode and link-target staging tested. Restoration excludes links and hardlinks. Windows parity unverified |
 

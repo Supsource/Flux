@@ -4,6 +4,8 @@ use flux_ui::Icon;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Command {
     #[cfg(not(feature = "gallery"))]
+    Resolve(crate::history::Resolve),
+    #[cfg(not(feature = "gallery"))]
     Review(crate::review::Action),
     Create,
     CloneRepo,
@@ -52,6 +54,118 @@ pub const THEMES: [(Appearance, Icon); 3] = [
     (Appearance::Dark, Icon::Dark),
 ];
 pub const COMMANDS: &[Entry] = &[
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Resolve(crate::history::Resolve::Next),
+        name: "Next conflicted file",
+        icon: Icon::Warning,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Resolve(crate::history::Resolve::Previous),
+        name: "Previous conflicted file",
+        icon: Icon::Warning,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Resolve(crate::history::Resolve::NextBlock),
+        name: "Next conflict block",
+        icon: Icon::Warning,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Resolve(crate::history::Resolve::PreviousBlock),
+        name: "Previous conflict block",
+        icon: Icon::Warning,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Resolve(crate::history::Resolve::First),
+        name: "Accept conflict stage 2",
+        icon: Icon::Warning,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Resolve(crate::history::Resolve::Second),
+        name: "Accept conflict stage 3",
+        icon: Icon::Warning,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Resolve(crate::history::Resolve::Both),
+        name: "Accept both conflict sides",
+        icon: Icon::Warning,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Resolve(crate::history::Resolve::Focus),
+        name: "Focus merge result",
+        icon: Icon::Warning,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Resolve(crate::history::Resolve::Find),
+        name: "Find in merge result",
+        icon: Icon::Warning,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Resolve(crate::history::Resolve::Save),
+        name: "Review saving merge result",
+        icon: Icon::Warning,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Resolve(crate::history::Resolve::Stage),
+        name: "Review staging disk result",
+        icon: Icon::Warning,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Resolve(crate::history::Resolve::Publish),
+        name: "Review saving and staging resolution",
+        icon: Icon::Warning,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Resolve(crate::history::Resolve::Continue),
+        name: "Review operation continuation",
+        icon: Icon::Warning,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Resolve(crate::history::Resolve::Abort),
+        name: "Review safe abort",
+        icon: Icon::Warning,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Resolve(crate::history::Resolve::Reload),
+        name: "Reload conflicts",
+        icon: Icon::Warning,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Timeline(crate::history::Action::Conflicts),
+        name: "Resolve conflicts or review interrupted operation",
+        icon: Icon::Warning,
+        hint: "Shift F4",
+    },
     #[cfg(not(feature = "gallery"))]
     Entry {
         command: Command::Timeline(crate::history::Action::VerifyRecord),

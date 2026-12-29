@@ -68,3 +68,7 @@ Each loaded side records a digest where available. [Partial staging](staging.md)
 ## [Commit history](history.md)
 
 History supplies FileComparison through the same virtualized viewer. Raw tree comparisons use NUL-delimited paths, full IDs and modes. Rename detection, external diffs and text conversion are disabled. A tree preview compares an empty side with one stored blob. Existing byte, binary, image and gitlink limits apply. [Example split view](screenshots/history-diff.png).
+
+## Conflict workflows
+
+The editor shares syntax analysis. Three-way candidates use supervised merge-file and exact matching against the current document instead of pairwise hunk offsets. See [resolution](conflict-resolution.md), [editor](merge-editor.md) and [operation limits](interrupted-operations.md).

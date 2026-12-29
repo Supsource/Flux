@@ -61,3 +61,7 @@ The desktop owns the active query, generation, selection, inspector and worktree
 ## [Advanced local operations](advanced-operations.md)
 
 The operations panel in `flux/src/history/operations.rs` shares History’s session, cancellation generation, virtual list and comparisons. The worker API lives under `flux-git/src/mutation/branches/advanced`. Plans contain owned data. The GPUI writer gate and engine lease have different lifetimes. Recovery refs remain in the repository.
+
+## Conflict workflows
+
+History owns editor sessions, cancellable reads and generation checks. The branch writer gate serializes desktop requests. Git state and publication stay in flux_git::conflict. See [resolution](conflict-resolution.md), [editor](merge-editor.md) and [operation limits](interrupted-operations.md).

@@ -345,3 +345,53 @@ impl Restoration {
         Ok(())
     }
 }
+
+pub(super) fn save_conflict(
+    s: Arc<Snapshot>,
+    path: PathBuf,
+    root: PathBuf,
+    expected: &Disk,
+    result: &Disk,
+    verify: impl Fn() -> Result<()>,
+) -> Result<()> {
+    let before = original(&s, &path, &Cancel::default())?;
+    if before.bytes != expected.bytes
+        || (before.mode == 0) != (expected.mode == 0)
+        || (result.mode != 0 && expected.mode != 0 && result.mode != expected.mode)
+    {
+        return Err(Failure::Stale);
+    }
+    let after = Disk {
+        mode: if result.mode == 0 {
+            0
+        } else if before.mode == 0 {
+            if result.mode == 0o100755 {
+                0o700
+            } else {
+                0o600
+            }
+        } else {
+            before.mode
+        },
+        bytes: result.bytes.clone(),
+    };
+    let data = backup(&s, &path, &before, &after)?;
+    let dest = slot(&root, &s);
+    verify()?;
+    store(&root, &dest, &data).map_err(|_| Failure::Recovery)?;
+    let job = Restoration {
+        s,
+        path,
+        root,
+        before,
+        after,
+        recover: None,
+    };
+    job.replace(|| {
+        verify()?;
+        if original(&job.s, &job.path, &Cancel::default())? != job.before {
+            return Err(Failure::Stale);
+        }
+        Ok(())
+    })
+}

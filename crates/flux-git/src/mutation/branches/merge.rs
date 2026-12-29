@@ -23,6 +23,9 @@ pub struct Plan {
     identity: Option<CommitInfo>,
 }
 impl Plan {
+    pub(crate) fn source_name(&self) -> &str {
+        &self.source
+    }
     pub fn strategy(&self) -> Strategy {
         self.strategy
     }

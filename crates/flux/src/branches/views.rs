@@ -451,10 +451,11 @@ impl Shell {
                             body = body.child("Already integrated. No changes required.")
                         }
                         Strategy::Conflicts => {
+                            confirm = Some("Start manual merge");
                             body = body.child(
                                 div()
                                     .text_color(t.warning)
-                                    .child("Conflicts predicted. Merge blocked."),
+                                    .child("Conflicts predicted. One ordinary file only. Protect HEAD and start without committing."),
                             )
                         }
                         Strategy::FastForward => confirm = Some("Fast-forward"),

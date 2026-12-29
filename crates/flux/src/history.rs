@@ -9,6 +9,8 @@ use flux_ui::*;
 use gpui::{prelude::*, *};
 use std::{path::PathBuf, sync::Arc};
 mod operations;
+mod resolve;
+pub use resolve::Resolve;
 mod view;
 use operations::Desk;
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -21,6 +23,7 @@ pub enum Action {
     Recover,
     ReloadLog,
     VerifyRecord,
+    Conflicts,
     Stashes,
     Ledger,
     Reflog,
@@ -66,6 +69,9 @@ struct Selection {
 }
 pub struct Panel {
     pub active: bool,
+    editor: Option<resolve::Editor>,
+    drafts: Vec<resolve::Buffer>,
+    discard_warning: bool,
     desk: Option<Desk>,
     queue: Vec<String>,
     query: Query,
@@ -99,6 +105,9 @@ impl Panel {
     pub fn new(cx: &mut Context<Shell>) -> Self {
         Self {
             active: false,
+            editor: None,
+            drafts: vec![],
+            discard_warning: false,
             desk: None,
             queue: vec![],
             query: Query::default(),
@@ -142,6 +151,7 @@ impl Panel {
         self.busy = false;
     }
     fn reset(&mut self, cx: &App) {
+        self.editor = None;
         self.interrupt();
         self.page.cancel();
         self.page = Cancel::default();
@@ -206,8 +216,11 @@ impl Shell {
             return false;
         }
         match a {
-            Stashes | Ledger | Reflog => !self.review.comparing() && !self.branches.writing,
-            Open => !h.active || h.desk.is_some(),
+            Conflicts | Stashes | Ledger | Reflog => {
+                !self.review.comparing() && !self.branches.writing
+            }
+            Open => !h.active || h.desk.is_some() || h.editor.is_some(),
+            _ if h.editor.is_some() => false,
             SaveStash | ApplyStash | PopStash | DropStash | InspectStash | Recover | ReloadLog
             | VerifyRecord => self.desk_available(a),
             _ if h.desk.is_some() => false,
@@ -249,6 +262,10 @@ impl Shell {
             }
             SaveStash | ApplyStash | PopStash | DropStash | InspectStash | Recover | ReloadLog
             | VerifyRecord => self.desk_action(a, w, cx),
+            Conflicts => {
+                w.focus(&self.history.focus, cx);
+                self.open_conflicts(cx)
+            }
             Open | Changes => self.toggle_history(w, cx),
             Path => {
                 if let Some(path) = self.review.selected_path().map(str::to_owned) {
@@ -340,7 +357,7 @@ impl Shell {
         cx.notify()
     }
     pub fn sync_history(&mut self, cx: &mut Context<Self>) {
-        if self.history.desk.is_some() {
+        if self.history.desk.is_some() || self.history.editor.is_some() {
             return;
         }
         if !self.history.active
@@ -696,6 +713,9 @@ impl Shell {
     }
     pub fn history_key(&mut self, key: &str, w: &mut Window, cx: &mut Context<Self>) -> bool {
         let h = &mut self.history;
+        if h.editor.is_some() {
+            return self.resolve_key(key, w, cx);
+        }
         if h.desk.is_some() {
             return self.desk_key(key, w, cx);
         }

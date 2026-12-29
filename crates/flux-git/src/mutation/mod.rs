@@ -4,6 +4,7 @@ mod restore;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 pub use restore::Restoration;
 mod commit;
+pub mod conflict;
 pub use commit::{CommitInfo, CommitPlan, Person, Undo, configure};
 mod partial;
 pub use partial::{Lines, Partial};
@@ -251,12 +252,24 @@ impl Lock {
         bytes: &[u8],
         check: impl FnOnce() -> Result<()>,
     ) -> Result<()> {
+        self.publish_checked(s, c, bytes, || {
+            check()?;
+            validate(s, c)?;
+            Ok(())
+        })
+    }
+    fn publish_checked(
+        &mut self,
+        s: &Snapshot,
+        c: &Cancel,
+        bytes: &[u8],
+        check: impl FnOnce() -> Result<()>,
+    ) -> Result<()> {
         self.file.write_all(bytes)?;
         self.file.sync_all()?;
         // Recheck after writing and syncing the candidate, before the single rename.
         let loc = &s.location;
         check()?;
-        validate(s, c)?;
         c.check()?;
         if !self.matches() {
             return Err(Failure::IndexLock);

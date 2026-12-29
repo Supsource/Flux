@@ -95,3 +95,7 @@ Do not check out files, trigger a network request or resolve credentials for ins
 Read docs/advanced-operations.md, docs/stashes.md and docs/recovery.md. Use typed requests and revalidate exact worktree, refs, objects, index and disk inputs. Respect locks and retain unrelated work. Use the shared worker, history and diff infrastructure. Preserve repository trust boundaries and offline behavior.
 
 Protect recovery objects before publication. Maintain explicit retention limits and exact-value retirement. Distinguish rejection, late cancellation, partial effects and uncertainty. Never blindly retry, remove another writer’s locks or initiate destructive recovery. Use isolated Git differential tests, inspect actual refs and reflog bytes and document unsupported cases.
+
+## Conflicts and interrupted operations
+
+Read docs/conflict-resolution.md, docs/merge-editor.md and docs/interrupted-operations.md. Reuse flux_git::conflict and the native editor including for future rebase work. Inspect real unmerged stages with operation-specific labels. Keep typed requests, Git locks, repository trust checks and fresh conflict identity verification before publication. Preserve unrelated manual edits and active recovery refs. Never automatically discard, resolve or retry an uncertain operation. Distinguish drafts, disk saves and staged results. Bound documents and undo, keep expensive work on workers, test with isolated repositories and document unsupported behavior.

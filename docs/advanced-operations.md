@@ -24,3 +24,7 @@ Replay accepts up to 16 distinct full commit IDs, with zero or one parent each. 
 Use an owned, complete SHA-1 working repository with a local branch, ordinary UTF-8 regular files, usable identity and supported configuration. Replay needs a fully clean worktree including ignored files. The engine rejects unsupported conversions, custom filters, hook or signing requirements, sparse or special index states, shallow history, unsupported submodules, locks and active operations. A sequencer directory blocks mutation even without a specific in-progress marker. Plans are limited to 512 distinct paths and process output limits. [Stashes](stashes.md) have additional rules.
 
 The desktop reuses cancellable history jobs with generation checks for reads and the shared branch writer for publication. Cancellation after the recovery boundary cannot safely interrupt checkout. Late cancellation can therefore report completion. Files, index and refs cannot be updated atomically together. A crash, external edit or subprocess failure can leave partial effects. Inspect the actual state and the recovery record before deciding what to do. Flux never automatically retries, rolls back, stashes or pushes.
+
+## Conflict workflows
+
+Single conflicting pick and revert use a separate ManualPlan. Multi-commit replay still requires clean previews. See [resolution](conflict-resolution.md), [editor](merge-editor.md) and [operation limits](interrupted-operations.md).

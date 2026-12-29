@@ -132,7 +132,7 @@ impl Catalog {
         }
     }
 }
-pub(super) fn namespace(b: &Backend) -> String {
+pub(in crate::mutation) fn namespace(b: &Backend) -> String {
     let hash = Sha256::digest(b.loc.git_dir.as_os_str().as_encoded_bytes());
     let key: String = hash.iter().map(|v| format!("{v:02x}")).collect();
     format!("refs/flux/recovery/{key}/")
@@ -172,10 +172,14 @@ impl Catalog {
                 .ok_or(Issue::History)?
                 .split('-')
                 .collect();
-            let [time, operation, outcome, target] = fields.as_slice() else {
+            let [time, operation, outcome, target, ..] = fields.as_slice() else {
                 return Err(Issue::History);
             };
-            if !oid(target)
+            if fields.len() > 5
+                || fields
+                    .get(4)
+                    .is_some_and(|digest| digest.len() != 64 || !oid(digest))
+                || !oid(target)
                 || !matches!(*outcome, "pending" | "complete" | "partial" | "uncertain")
                 || !operation.chars().all(|c| c.is_ascii_alphabetic())
             {

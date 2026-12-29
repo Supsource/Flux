@@ -58,3 +58,7 @@ harness = false
 [[bench]]
 name = "advanced"
 harness = false
+
+[[bench]]
+name = "conflict"
+harness = false

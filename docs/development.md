@@ -137,3 +137,7 @@ Run `cargo test -p flux-git --test history`, `cargo test -p flux-git octopus` an
 ## [Advanced local operations](advanced-operations.md)
 
 Run `cargo test -p flux-git --test advanced`, `cargo test -p flux movement_navigation` and `cargo bench -p flux-git --bench advanced`. In an isolated owned worktree, test Shift+F3, keyboard selection, layer comparisons, preview cancellation, confirmation and recovery after reopening. Check HEAD reflog bytes across a stash round trip. Never use the contributor checkout for a write test.
+
+## Conflict workflows
+
+Run cargo test -p flux-git --test conflict and cargo test -p flux edit_and_reopen. In an isolated profile compare git ls-files -u before Save and after Stage. Exercise stale writes, both themes, narrow layouts, relaunch and quit with a dirty draft. See [resolution](conflict-resolution.md), [editor](merge-editor.md) and [operation limits](interrupted-operations.md).

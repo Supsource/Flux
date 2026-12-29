@@ -152,3 +152,4 @@ impl From<gix::Error> for Error {
         }
     }
 }
+pub use mutation::conflict;

@@ -71,7 +71,7 @@ pub struct Step {
 }
 
 // A preview's writes (including write-tree and synthetic parents) never reach the repository.
-pub(super) struct Sandbox<'a, 'b> {
+pub(in crate::mutation) struct Sandbox<'a, 'b> {
     pub b: &'a Backend<'b>,
     objects: Option<tempfile::TempDir>,
 }

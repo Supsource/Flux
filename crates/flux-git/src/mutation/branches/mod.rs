@@ -374,7 +374,7 @@ impl From<remote::Issue> for Issue {
     }
 }
 impl Catalog {
-    fn fresh(&self, b: &Backend) -> Result<()> {
+    pub(in crate::mutation) fn fresh(&self, b: &Backend) -> Result<()> {
         if self.entries.iter().any(|e| e.tip.len() != 40) {
             return Err(Failure::Unsupported.into());
         }

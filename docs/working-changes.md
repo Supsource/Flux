@@ -58,3 +58,7 @@ The clock beside a file in the viewer searches HEAD for its literal path. A new 
 ## [Advanced local operations](advanced-operations.md)
 
 Use the Stashes button to start review. Local operations share the existing writer exclusion. Refresh after publication. Layer comparisons use the read-only historical viewer.
+
+## Conflict workflows
+
+Shift+F4 opens the unmerged path navigator. Ordinary hunk staging stays separate from Stage Resolution. See [resolution](conflict-resolution.md), [editor](merge-editor.md) and [operation limits](interrupted-operations.md).

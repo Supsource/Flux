@@ -12,7 +12,15 @@ pub enum Field {
     Search,
 }
 pub struct Edited;
+#[derive(Default)]
+struct Editing {
+    undo: std::collections::VecDeque<(String, usize)>,
+    redo: Vec<(String, usize)>,
+    scroll: Option<Point<Pixels>>,
+    limit: bool,
+}
 pub struct Input {
+    editing: Option<Box<Editing>>,
     focus: FocusHandle,
     kind: Field,
     label: &'static str,
@@ -57,6 +65,7 @@ impl Input {
             focus: cx.focus_handle().tab_index(0),
             kind,
             label,
+            editing: None,
             text: String::new(),
             anchor: 0,
             caret: 0,
@@ -71,6 +80,58 @@ impl Input {
         self.text = value.into();
         self.anchor = self.text.len();
         self.caret = self.anchor;
+    }
+    pub fn document(text: &str, cx: &mut Context<Self>) -> Self {
+        let mut v = Self::new(Field::Multi, "Merge result", cx);
+        v.text = text.to_owned();
+        v.editing = Some(Box::default());
+        v
+    }
+    pub fn limited(&self) -> bool {
+        self.editing.as_ref().is_some_and(|e| e.limit)
+    }
+    pub fn reveal(&mut self, index: usize, w: &Window, cx: &mut Context<Self>) {
+        if self.text.is_char_boundary(index) {
+            self.move_to(index, false, w, cx);
+            if let Some(e) = &mut self.editing {
+                let line = self.text[..index].bytes().filter(|v| *v == 10).count();
+                e.scroll = Some(point(px(0.), LINE * line.saturating_sub(1) as f32))
+            }
+        }
+    }
+    pub fn find(&mut self, needle: &str, w: &Window, cx: &mut Context<Self>) {
+        if needle.is_empty() {
+            return;
+        }
+        if let Some(i) = self.text[self.caret..]
+            .find(needle)
+            .map(|i| i + self.caret)
+            .or_else(|| self.text.find(needle))
+        {
+            self.anchor = i;
+            self.move_to(i + needle.len(), true, w, cx)
+        }
+    }
+    pub fn undo(&mut self, redo: bool, w: &mut Window, cx: &mut Context<Self>) {
+        let Some(e) = &mut self.editing else { return };
+        let Some((text, pos)) = (if redo {
+            e.redo.pop()
+        } else {
+            e.undo.pop_back()
+        }) else {
+            return;
+        };
+        let old = (std::mem::replace(&mut self.text, text), self.caret);
+        if redo {
+            e.undo.push_back(old)
+        } else {
+            e.redo.push(old)
+        }
+        self.lines.clear();
+        self.marked = None;
+        self.move_to(pos, false, w, cx);
+        w.notify_text_input_changed(&self.focus);
+        cx.emit(Edited)
     }
     pub fn value(&self) -> &str {
         &self.text
@@ -99,6 +160,9 @@ impl Input {
     fn move_to(&mut self, to: usize, extend: bool, w: &Window, cx: &mut Context<Self>) {
         if !extend {
             self.anchor = to
+        }
+        if let Some(e) = &mut self.editing {
+            e.scroll = None
         }
         self.caret = to;
         w.notify_text_selection_changed(&self.focus);
@@ -141,6 +205,11 @@ impl Input {
             return;
         }
         match k {
+            "z" if cmd && self.editing.is_some() => self.undo(m.shift, w, cx),
+            "y" if cmd && self.editing.is_some() => self.undo(true, w, cx),
+            "tab" if !m.shift && self.editing.is_some() => {
+                self.replace_text_in_range(None, "\t", w, cx)
+            }
             "a" if cmd => {
                 self.anchor = 0;
                 self.move_to(self.text.len(), true, w, cx)
@@ -211,7 +280,17 @@ impl Input {
             let run = TextRun {
                 len: line.len(),
                 font: font.clone(),
-                color: if empty { t.muted } else { t.text },
+                color: if empty {
+                    t.muted
+                } else if self.editing.is_some()
+                    && ["<<<<<<<", "=======", ">>>>>>>", "|||||||"]
+                        .iter()
+                        .any(|m| line.starts_with(m))
+                {
+                    t.warning
+                } else {
+                    t.text
+                },
                 background_color: None,
                 underline: None,
                 strikethrough: None,
@@ -226,6 +305,13 @@ impl Input {
         let cursor = self.locate(self.caret);
         self.origin.x -= (cursor.x + HAIR - b.right()).max(px(0.));
         self.origin.y -= (cursor.y + LINE - b.bottom()).max(px(0.));
+        if let Some(e) = &mut self.editing {
+            if let Some(scroll) = e.scroll {
+                self.origin = b.origin - scroll
+            } else {
+                e.scroll = Some(b.origin - self.origin)
+            }
+        }
         let selection = self.selection();
         let focused = self.focus.is_focused(w);
         w.with_content_mask(Some(ContentMask { bounds: b }), |w| {
@@ -293,7 +379,9 @@ impl Render for Input {
             .aria_value(self.text.clone())
             .aria_placeholder(self.label)
             .w_full()
-            .h(if self.kind == Field::Multi {
+            .h(if self.editing.is_some() {
+                LINE * 8. + SM
+            } else if self.kind == Field::Multi {
                 LINE * 3. + SM
             } else {
                 CONTROL
@@ -306,6 +394,26 @@ impl Render for Input {
             .focus(move |s| s.border_color(t.focus))
             .cursor(CursorStyle::IBeam)
             .on_key_down(cx.listener(Self::key))
+            .when(self.editing.is_some(), |el| {
+                el.typeface(Type::Key)
+                    .on_scroll(cx.listener(|s, ev: &ScrollEvent, _, cx| {
+                        let max = s
+                            .lines
+                            .iter()
+                            .map(|(_, l)| l.width)
+                            .fold(px(0.), Pixels::max);
+                        if let Some(e) = &mut s.editing {
+                            let pos = e.scroll.unwrap_or_default() - ev.delta.pixel_delta(LINE);
+                            e.scroll = Some(point(
+                                pos.x.clamp(px(0.), max),
+                                pos.y
+                                    .clamp(px(0.), LINE * s.lines.len().saturating_sub(1) as f32),
+                            ));
+                            cx.notify();
+                            cx.stop_propagation()
+                        }
+                    }))
+            })
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|s, e: &MouseDownEvent, w, cx| {
@@ -336,7 +444,9 @@ impl Render for Input {
                     move |b, _, w, cx| entity.update(cx, |s, cx| s.paint(b, w, cx)),
                 )
                 .flex_1()
-                .h(if self.kind == Field::Multi {
+                .h(if self.editing.is_some() {
+                    LINE * 8.
+                } else if self.kind == Field::Multi {
                     LINE * 3.
                 } else {
                     LINE
@@ -394,7 +504,25 @@ impl EntityInputHandler for Input {
             .map(|v| self.bytes(v))
             .or_else(|| self.marked.take())
             .unwrap_or_else(|| self.selection());
-        let clean = if self.kind == Field::Multi {
+        let clean = if let Some(e) = &mut self.editing {
+            e.limit = text.contains(['\r', '\0'])
+                || self.text.len() - dest.len() + text.len() > 65536
+                || self.text.bytes().filter(|v| *v == 10).count()
+                    - self.text[dest.clone()].bytes().filter(|v| *v == 10).count()
+                    + text.bytes().filter(|v| *v == 10).count()
+                    >= 1024;
+            if e.limit {
+                cx.notify();
+                return;
+            }
+            if e.undo.len() >= 32 {
+                e.undo.pop_front();
+            }
+            e.undo.push_back((self.text.clone(), self.caret));
+            e.redo.clear();
+            e.scroll = None;
+            text.into()
+        } else if self.kind == Field::Multi {
             text.replace("\r\n", "\n").replace('\r', "\n")
         } else {
             text.replace(['\n', '\r'], " ")

@@ -265,3 +265,9 @@ Run `cargo bench -p flux-git --bench advanced`. This sample excludes catalog set
 100 small HEAD reflog reads took 2.18 ms combined. Concurrent builds and tests increased save preparation to 1.79 s in a separate sample. Per-file hash subprocesses, tree enumeration and repeated checks warrant profiling before widening the limits. These are worker timings, not frame times.
 
 The native debug run used an isolated macOS profile and disposable repository. A temporary GPUI event driver exercised sizing, themes, stash comparisons, apply, save and a confirmed revert. The final driver-free build reopened the same profile, opened Stashes with Shift+F3 and inspected recovery and verification via the keyboard palette. Both launches shut down normally. No frame-rate, crash-injection, live-provider, Windows or Linux results are implied.
+
+## Conflict resolution on Apple Silicon macOS
+
+Run `cargo bench -p flux-git --bench conflict`. One optimized disposable single-file run with Apple Git 2.39.5 measured 23.19 ms for snapshot plus inspection, 9.90 ms for stage reads and comparison, 7.58 ms total for 1,000 independent Both replacements on 14,310 bytes including string copies and 140.57 ms for staging and verification. This measures the region operation, excluding GPUI input, rendering and display latency. Two debug app resident memory samples were 109,920 and 98,144 KiB. Neither measures peak usage.
+
+The accompanying suites measured 651 ms for the 10k branch catalog, 312 ms for the first 128 history rows on 100,001 commits, 51.38 ms for line staging and 78.37 ms for 5,000-file unstage (previous sample 61.57 ms). Repeat the slower unstage case on an idle machine before attributing a regression. Build activity varied across these samples.

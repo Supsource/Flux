@@ -530,6 +530,8 @@ impl Shell {
             return;
         }
         let mut org = p.org.clone();
+        let manual =
+            matches!(&change,Some((_,Change::Merge(p,_))) if p.strategy()==Strategy::Conflicts);
         let write = change.is_some();
         p.writing = true;
         let location = b.snapshot().location.clone();
@@ -578,7 +580,11 @@ impl Shell {
                         b.apply(&source, edit, &c)?;
                     }
                     Change::Merge(plan, msg) => {
-                        b.merge(&plan, &msg, &c)?;
+                        if manual {
+                            b.start_merge(&plan, &c)?
+                        } else {
+                            b.merge(&plan, &msg, &c)?;
+                        }
                     }
                 }
             }
@@ -594,6 +600,7 @@ impl Shell {
                 s.branches.stop = None;
                 if write || !matches!(result, Ok(true)) {
                     let summary = match result {
+                        Ok(true) if manual => "Merge paused for resolution.",
                         Ok(true) => "Branch operation complete.",
                         Ok(false) if write => "Git updated. Branch preferences could not be saved.",
                         Ok(false) => "Could not save branch preferences.",
@@ -611,6 +618,15 @@ impl Shell {
                         .is_some_and(|v| v.1.location.common_dir == location.common_dir)
                 {
                     s.branches.invalidate();
+                    if manual
+                        && result.is_ok()
+                        && s.repo
+                            .current
+                            .as_ref()
+                            .is_some_and(|v| v.1.location.git_dir == location.git_dir)
+                    {
+                        s.open_conflicts(cx)
+                    }
                     s.refresh(Refresh::Full, cx)
                 }
                 cx.notify()
