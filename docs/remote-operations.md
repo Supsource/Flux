@@ -69,3 +69,7 @@ Captures used temporary local repositories and a native macOS QA driver. The pub
 ## Interactive rebase
 
 Rebase changes local history only. Refresh remote state before considering publication. Preserve explicit branch selection, verification and exact leases. Never infer permission to force push. See [planner](interactive-rebase.md) and [session safety](rebase-sessions.md).
+
+## GitHub platform
+
+[Creating a repository on GitHub](github-publication.md) leaves Git configuration untouched. Review remote addition, branch publication and upstream tracking separately. Verify the actual push destination even if the fetch URL has a saved hosting identity.
