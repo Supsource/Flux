@@ -33,3 +33,18 @@ The last two rows are planning guidance only. No collaboration grants are reques
 [Device authorization](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-user-access-token-for-a-github-app) uses a constrained verification URL, bounded polling, slowdown and expiry checks. GitHub's [refresh documentation](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/refreshing-user-access-tokens) exempts grants issued by device flow from the secret requirement and announces expiring tokens for newly registered apps starting January 5, 2027. The normal lifetimes are eight hours and six months. Flux uses returned expiry values and a 60-second margin. A process-wide nonblocking lock serializes refresh. Once rotation returns, Flux finishes identity verification and vault replacement even if the UI cancelled. Verification failure, lost responses, crashes or unavailable storage can still require reconnection. Review phishing risk and the provider's PKCE guidance before release.
 
 With explicit approval, use a clean profile, test registration and disposable users. Check login, restart, user switching, reauthorization, actual expiry and rotation, denied repository selection, approval and revocation. Test a private clone, fetch and single reviewed push to the disposable remote. Check creation and fork receipts, delayed access and subsequent installation changes. Disconnect and verify vault removal. Repeat per OS. No live registration, private transport or hosted mutation was exercised in this increment.
+
+## Pull request permissions
+
+Phase 12B adds optional native review operations. The earlier planning row for pull requests now applies to enabled features. Keep baseline installations minimal. GitHub App user tokens are supported by the selected REST endpoints. Actual access remains the intersection of installation selection, effective app grants, user access and server policy.
+
+| Enabled workflow | Repository permission |
+|---|---|
+| [List and inspect pulls, commits and files](https://docs.github.com/en/rest/pulls/pulls), read reviews and inline comments | Pull requests read |
+| Create, close or reopen pulls, [review](https://docs.github.com/en/rest/pulls/reviews) and [comment inline](https://docs.github.com/en/rest/pulls/comments) | Pull requests write |
+| [Conversation comments](https://docs.github.com/en/rest/issues/comments) on a pull | Pull requests read or write as applicable. No additional Issues grant needed |
+| [Read refs](https://docs.github.com/en/rest/git/refs) and [compare](https://docs.github.com/en/rest/commits/commits#compare-two-commits) before creation | Contents read |
+| [Check runs](https://docs.github.com/en/rest/checks/runs) and [statuses](https://docs.github.com/en/rest/commits/statuses) | Checks read and Commit statuses read respectively |
+| [Merge commit](https://docs.github.com/en/rest/pulls/pulls#merge-a-pull-request) | Contents write in addition to inspection access |
+
+Do not request Administration, Actions write or general Issues privileges. Reviewer requests, labels, draft transitions and thread resolution are deferred. Recheck endpoint and GraphQL requirements before enabling them. The app owner must opt into additional grants, installation administrators must approve, then users should Reconnect and verify access. A successful identity check does not validate review or merge rights. Live sign-in, approval restrictions, comment and review routing, stale-head rejection, protected branches and queue behavior require a dedicated authorized installation and disposable repository before release.
