@@ -16,7 +16,7 @@ Press / to search and Enter to apply. Each submission replaces the previous filt
 |---|---|
 | ordinary text, or `case:Fix` | Fixed-string message search including the body, case-insensitive by default |
 | `loaded:fix` | Search retained IDs, subjects, authors and emails only. Next and Previous or N and B cycle through the counted matches |
-| `id:abcdef12` | Jump by unambiguous 4–40 digit hexadecimal commit ID |
+| `id:abcdef12` | Jump by unambiguous 4–64 digit hexadecimal commit ID |
 | `branch:main`, `tag:v1`, `ref:refs/remotes/origin/main` | Begin at an exact catalog tip |
 | `tags:v1` | History reachable from local commit tags whose names contain v1 |
 | `author:example.org` | Git author header including email |
@@ -46,10 +46,14 @@ The desktop requests 128 rows at a time, retaining up to 2,048. Older requests e
 
 ## Limits
 
-The catalog currently supports SHA-1 and UTF-8 reference names. Partial clones, grafts, unsupported ref storage and sparse configurations are restricted. No implicit fetch occurs. A shallow boundary may have fewer traversal parents than the original object. Missing objects or an incomplete walk can return an error. Author and subject fields are capped at 384 characters, raw commit and tag reads at 1 MiB and parent count at 128. Catalog and tree output also have independent subprocess limits. Git's own topology computation can delay the first page substantially. See [measurements](benchmarks.md#phase-9).
+The catalog currently supports SHA-1 and limited SHA-256 reads with UTF-8 reference names. Partial clones, grafts, unsupported ref storage and sparse configurations are restricted. No implicit fetch occurs. A shallow boundary may have fewer traversal parents than the original object. Missing objects or an incomplete walk can return an error. Author and subject fields are capped at 384 characters, raw commit and tag reads at 1 MiB and parent count at 128. Catalog and tree output also have independent subprocess limits. Git's own topology computation can delay the first page substantially. See [measurements](benchmarks.md#phase-9).
 
 The interaction design draws on [GitHub Desktop history](https://docs.github.com/en/desktop/making-changes-in-a-branch/viewing-the-branch-history-in-github-desktop), [VS Code file and repository history](https://code.visualstudio.com/docs/sourcecontrol/history) and [GitLens graph navigation](https://help.gitkraken.com/gitlens/gl-commit-graph/). The implementation uses the existing Rust and GPUI dependencies. No third-party graph code or assets were imported.
 
 ## Palette
 
 The command palette exposes Open history and Open working changes according to the active view. In history, search for Jump to commit by ID, Jump to HEAD, Select next commit, Select previous commit, Navigate to first parent, Focus commit graph, Focus commit details, Focus historical changed files, Copy selected commit ID, Pin selected commit as comparison base, Compare selected commit with HEAD or Refresh history. Branch and tag commands open forms. Open selected file history uses the viewer's current path. Commands depend on an available selection and repository state.
+
+## [Advanced local operations](advanced-operations.md)
+
+Space opens commit actions. Queue order controls replay. Shift+F3 opens the virtualized stash and reflog workspace. Show in graph starts a walk from the selected object. Search is limited to loaded entries.
