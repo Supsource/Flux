@@ -61,3 +61,7 @@ F4 or Settings → Repository remotes opens [remote configuration and transfers]
 ## Branch state
 
 [Branch organization](branches.md) uses branches-v1 files keyed by the common Git directory. Favorites, recent names and grouping follow shared refs. A remembered previous HEAD is offered only in its original worktree. Drafts remain worktree-local. Changing repositories cancels obsolete branch reviews. Reopening a tab revalidates its refs. A [pending publication](remote-operations.md#persistent-verification) remains relevant across linked tabs and restarts.
+
+## GitHub platform
+
+[Hosted associations](github-integration.md) persist per registry entry and remote name as a pair of account and repository numbers. Older entries default to no pairs. Changing an account preference never rewrites a Git URL. Verify moved destinations again.
