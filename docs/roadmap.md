@@ -18,4 +18,6 @@
 13. **10B conflict resolution (implemented subset)** — [merge editor](merge-editor.md), bounded publication and [single-operation recovery](interrupted-operations.md). Broader structural resolution and interruption reconciliation remain open.
 14. **10C [interactive rebase](interactive-rebase.md) (implemented subset)** — private linear replay, visual editing, explicit [session checkpoints](rebase-sessions.md), repeated text stops and protected publication. Content editing, splitting and external sequencer control remain unsupported.
 
+15. **10D historical analysis (implemented subset)** — [manual bisect](bisect.md), [blame](blame.md), [rename following, ranges and literal pickaxe](historical-analysis.md). Automatic session discovery, broader history support and platform validation remain open. GitHub integration is future work.
+
 Later milestones are provisional. Each needs correctness tests and native platform checks before release.
