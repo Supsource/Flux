@@ -27,3 +27,7 @@ keyring = { version = "=3.6.3", features = ["sync-secret-service", "crypto-rust"
 [[bench]]
 name = "accounts"
 harness = false
+
+[[bench]]
+name = "reviews"
+harness = false
