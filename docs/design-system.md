@@ -99,3 +99,7 @@ Use compact positional rows, action labels, move controls and a separate review 
 ## GitHub platform
 
 GitHub account dialogs use the shared overlay, focus controls, scroll panel and semantic colors. Show the selected account, textual visibility and stale state. Use distinct review and execution controls for publication. See [native examples](github-integration.md).
+
+## Pull request integration
+
+Hosted review uses shared overlays, buttons, inputs and virtualized line styling. Keep stale anchors and uncertain operations visible in text. Compare [unified](screenshots/pr-inline.png) and [split](screenshots/pr-split.png) projections in both themes.
