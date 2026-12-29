@@ -43,3 +43,7 @@ These native macOS captures used an isolated profile and temporary test driver. 
 ## GitHub platform
 
 See [registration and permissions](github-app-setup.md) before enabling optional creation. Browse opens a verified overview before clone. [Hosting links](github-integration.md) are separate from credential preferences.
+
+## Pull request integration
+
+See [review grants](github-app-setup.md) before enabling pull operations. An account must be explicitly selected and validated for network work.
