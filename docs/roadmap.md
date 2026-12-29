@@ -20,6 +20,8 @@
 
 15. **10D historical analysis (implemented subset)** — [manual bisect](bisect.md), [blame](blame.md), [rename following, ranges and literal pickaxe](historical-analysis.md). Automatic session discovery, broader history support and platform validation remain open.
 16. **12A [GitHub platform](github-integration.md) (implemented subset)** — per-account discovery, historical remote identities, clone review and [personal creation and public forks](github-publication.md). Live registration, private transfers, hosted writes and cross-platform tests remain release gates.
-17. **12B [pull requests](pull-requests.md) (implemented subset)** — REST discovery, same-repository creation, [reviews](code-review.md), close, reopen and [merge commit](pull-request-merging.md). Live verification, queue support, thread resolution, local checkout and pending reviews remain open. Phase 12C is future work.
+17. **12B [pull requests](pull-requests.md) (implemented subset)** — REST discovery, same-repository creation, [reviews](code-review.md), close, reopen and [merge commit](pull-request-merging.md). Live verification, queue support, thread resolution, local checkout and pending reviews remain open.
 
 Later milestones are provisional. Each needs correctness tests and native platform checks before release.
+
+18. **12C [collaboration](collaboration.md) (implemented subset)** — [issues](issues.md), [discussions](discussions.md), drafts, local associations and [browser notifications](notifications.md). Live verification, richer search, templates, relationships, reactions, deeper threads and recovery tooling remain open.
