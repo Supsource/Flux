@@ -103,3 +103,9 @@ Read docs/conflict-resolution.md, docs/merge-editor.md and docs/interrupted-oper
 ## Interactive rebase and commit editing
 
 Read docs/interactive-rebase.md, docs/commit-editing.md and docs/rebase-sessions.md. Separate typed planning from execution. Pin full object IDs, validate the exact linear range, branch, destination, worktree and clean state again before publication. Keep preview objects and index private. Protect original history first, preserve active records and never retry uncertain writes or perform destructive recovery automatically. Respect Git sequencer ownership. Never execute external todo instructions, arbitrary editors, repository commands or hooks. Keep the shared conflict engine, protect manual drafts, validate source identities and preserve stale text for review. Run Git, persistence and expensive work off the UI thread. Never silently publish rewritten history or weaken remote verification and explicit leases. Test rewrite effects, linked worktrees, cancellation, restart and recovery in disposable repositories and profiles. Describe limitations explicitly.
+
+## Investigation and bisect
+
+Read docs/historical-analysis.md, docs/blame.md and docs/bisect.md. Reuse the shared engine, immutable IDs and actual Git ancestry. Keep inspection read-only and bounded on cancellable workers. Label partial searches, heuristic renames and copies, and distinguish attribution from verified authorship. Compare against standard Git in isolated fixtures and document unsupported cases.
+
+Use typed decisions. Recheck the candidate, session and worktree before classification. Never infer a test result or execute repository scripts. Protect the original ref before checkout. Preserve active recovery records across interruptions and isolate linked worktrees. Test dirty state, cancellation, ambiguous outcomes and exact restoration.
