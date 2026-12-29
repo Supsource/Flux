@@ -5,6 +5,7 @@ pub enum Request {
     Save { message: String, untracked: bool },
     Apply { id: String, index: bool, pop: bool },
     Drop(String),
+    Rebase(Box<Rebase>),
     Pick(Vec<String>),
     Revert(Vec<String>),
     Soft(String),
@@ -17,6 +18,7 @@ impl Request {
             Self::Apply { pop: true, .. } => "Pop",
             Self::Apply { .. } => "Apply",
             Self::Drop(_) => "Drop",
+            Self::Rebase(_) => "Rebase",
             Self::Pick(_) => "CherryPick",
             Self::Revert(_) => "Revert",
             Self::Soft(_) => "SoftReset",
@@ -26,6 +28,8 @@ impl Request {
 }
 #[derive(PartialEq, Eq)]
 pub struct Preview {
+    mapping: Vec<(String, Option<String>)>,
+    pub(super) stop: Option<Pause>,
     worktree: PathBuf,
     pub(super) request: Request,
     pub(super) branch: String,
@@ -40,6 +44,12 @@ pub struct Preview {
     pub(super) time: u64,
 }
 impl Preview {
+    pub fn mapping(&self) -> &[(String, Option<String>)] {
+        &self.mapping
+    }
+    pub fn pause(&self) -> Option<&Pause> {
+        self.stop.as_ref()
+    }
     pub fn request(&self) -> &Request {
         &self.request
     }
@@ -136,7 +146,7 @@ impl<'a, 'b> Sandbox<'a, 'b> {
             })
             .collect()
     }
-    fn changed(&self, left: &str, right: &str) -> Result<Vec<String>> {
+    pub(super) fn changed(&self, left: &str, right: &str) -> Result<Vec<String>> {
         self.names(&[
             "diff-tree",
             "--no-commit-id",
@@ -174,7 +184,7 @@ impl<'a, 'b> Sandbox<'a, 'b> {
         }
         Ok(())
     }
-    fn merge(&self, base: &str, ours: &str, theirs: &str) -> Result<String> {
+    pub(super) fn merge(&self, base: &str, ours: &str, theirs: &str) -> Result<String> {
         self.run(&["read-tree", ours], &[])?;
         self.run(
             &["read-tree", "-i", "-m", "--aggressive", base, ours, theirs],
@@ -357,6 +367,7 @@ impl Catalog {
             remote::pull::trees(b, &[id])?;
             Ok(())
         };
+        let mut stop = None;
         match &request {
             Request::Save { message, untracked } => {
                 if message.contains(char::is_control) || message.len() > 512 {
@@ -513,6 +524,15 @@ impl Catalog {
                 after = self.detail(id, c)?.tree;
                 paths = x.changed(&old, id)?;
             }
+            Request::Rebase(plan) => {
+                remote::pull::clean(&self.snap, b)?;
+                let replay = self.replay(x, plan)?;
+                after = replay.tree;
+                index = after.clone();
+                steps = replay.steps;
+                stop = replay.pause;
+                paths = x.changed(&old, &after)?;
+            }
             Request::Pick(ids) | Request::Revert(ids) => {
                 if ids.is_empty()
                     || ids.len() > 16
@@ -584,7 +604,9 @@ impl Catalog {
             }
         }
         self.fresh(b)?;
-        Ok(Preview {
+        let mut preview = Preview {
+            mapping: vec![],
+            stop,
             worktree: b.loc.git_dir.clone(),
             request,
             branch: head.reference.clone(),
@@ -597,6 +619,25 @@ impl Catalog {
             steps,
             paths,
             time,
-        })
+        };
+        if let Request::Rebase(plan) = &preview.request
+            && preview.stop.is_none()
+        {
+            let mut parent = plan.onto.clone();
+            let mut steps = preview.steps.iter();
+            for row in &plan.rows {
+                let result = match row.action {
+                    Instruction::Drop => None,
+                    Instruction::Squash | Instruction::Fixup => Some(parent.clone()),
+                    _ => {
+                        let step = steps.next().ok_or(Issue::History)?;
+                        parent = publish::make_commit(x, &preview, step, &[&parent])?;
+                        Some(parent.clone())
+                    }
+                };
+                preview.mapping.push((row.id.clone(), result))
+            }
+        }
+        Ok(preview)
     }
 }
