@@ -335,6 +335,19 @@ impl Running {
         self.out.clear();
         self.cancel.check()
     }
+    // Release a prepared verification lock without writing a reflog entry.
+    pub(crate) fn abort(mut self) -> Result<()> {
+        self.owner
+            .leader()
+            .stdin
+            .take()
+            .ok_or(Error::Internal)?
+            .write_all(b"abort\n")?;
+        if self.finish()? != b"abort: ok\n" {
+            return Err(Error::Changed);
+        }
+        Ok(())
+    }
     pub(crate) fn publish(mut self) -> Result<()> {
         // After commit is sent, ignore cancellation and give Git its own deadline.
         self.cancel = Cancel::default();
