@@ -17,3 +17,7 @@ Pop with index restores and verifies first. Drop only removes a stash. Both requ
 [Native stash view](screenshots/advanced-stashes-dark.png) · [Layer comparison](screenshots/advanced-stash-dark.png)
 
 [Light stash view](screenshots/advanced-stashes-light.png)
+
+## Conflict workflows
+
+Apply with conflicts retains the stash and supports one overlapping regular edit without a staged or untracked layer. There is no stash continuation commit. See [resolution](conflict-resolution.md), [editor](merge-editor.md) and [operation limits](interrupted-operations.md).
