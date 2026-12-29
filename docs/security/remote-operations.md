@@ -17,3 +17,7 @@ No commit, username, credential, raw URL or provider response belongs in a diagn
 ## GitHub platform
 
 The GitHub picker revalidates the selected URL and numeric repository before credential delivery. Provider verification cannot lock a name across a later Git exchange. Saved hosting links are historical and must never bypass transport checks or pending publication reconciliation.
+
+## Pull request integration
+
+[Hosted merge](../pull-request-merging.md) has a separate submission marker and expected head. Never infer Git push authorization from a pull role or synthesize a local rollback.
