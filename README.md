@@ -25,7 +25,7 @@ Choose Open repository or pass a path with `cargo run -p flux -- "/path/to/repos
 
 Use Cmd on macOS or Ctrl on Windows and Linux with O to open, N to create, Shift+C to clone, P to switch, R to refresh or Shift+W to close. Right-click a sidebar entry to organize it. Use the command palette (Cmd/Ctrl+Shift+P) to toggle session restoration.
 
-Review staged, unstaged or combined changes in inline and split views. Search unfolded lines with Cmd/Ctrl+F, navigate hunks with F7 and files with F8. Diff options include context, wrap, whitespace, syntax, source copying and opening a working file externally. Use F6 to stage, Shift+F6 to unstage, F5 for a hunk, Shift+F5 for marked lines and F9 to compose a commit. Review the proposed operation before confirming. Conflict resolution remains external.
+Review staged, unstaged or combined changes in inline and split views. Search unfolded lines with Cmd/Ctrl+F, navigate hunks with F7 and files with F8. Diff options include context, wrap, whitespace, syntax, source copying and opening a working file externally. Use F6 to stage, Shift+F6 to unstage, F5 for a hunk, Shift+F5 for marked lines and F9 to compose a commit. Review the proposed operation before confirming. Press **Shift+F4** for [conflict resolution](docs/conflict-resolution.md), the [native editor](docs/merge-editor.md) and [supported continuation and abort](docs/interrupted-operations.md).
 
 [Staging and restoration](docs/staging.md) · [Commits and identity](docs/commits.md) · [Write safety and recovery limits](docs/repository-mutations.md)
 
