@@ -57,3 +57,7 @@ The desktop branches module coordinates a virtual picker, management panel, comp
 ## [Commit history](history.md)
 
 The desktop owns the active query, generation, selection, inspector and worktree-specific return state. The worker owns the supervised cursor while paging. The engine computes graph topology without GPUI. Only visible rows create native graph elements. Selection uses a separate cancellation token so changing rows does not kill pagination. FileComparison carries immutable endpoints independently of a branch relationship.
+
+## [Advanced local operations](advanced-operations.md)
+
+The operations panel in `flux/src/history/operations.rs` shares History’s session, cancellation generation, virtual list and comparisons. The worker API lives under `flux-git/src/mutation/branches/advanced`. Plans contain owned data. The GPUI writer gate and engine lease have different lifetimes. Recovery refs remain in the repository.
