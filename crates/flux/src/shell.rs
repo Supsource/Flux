@@ -337,6 +337,12 @@ impl Shell {
             return;
         }
         #[cfg(not(feature = "gallery"))]
+        if self.overlay == Some(Overlay::Accounts) && self.pull_key(key, w, cx) {
+            w.prevent_default();
+            cx.stop_propagation();
+            return;
+        }
+        #[cfg(not(feature = "gallery"))]
         if matches!(self.overlay, Some(Overlay::Accounts | Overlay::Remotes)) && key != "escape" {
             if key == "tab" {
                 if shift {
