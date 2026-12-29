@@ -153,3 +153,7 @@ Run `cargo test -p flux-git --test analysis`, `cargo test -p flux investigate_hi
 ## GitHub platform
 
 Run `cargo test -p flux-auth` and `cargo bench -p flux-auth --bench accounts`. On a disposable unlocked test profile, `cargo test -p flux-auth vault::native_roundtrip -- --ignored` exercises a unique OS vault entry. Follow [setup](github-app-setup.md) for authorized live testing. Never use a personal account or real grants for fixtures.
+
+## Pull request integration
+
+Run `cargo test -p flux-auth pulls::`, `cargo test -p flux review_focus_and_cancellation` and `cargo bench -p flux-auth --bench reviews`. Use synthetic data. Live writes require explicit authorization and disposable resources. See [review limits](code-review.md).
