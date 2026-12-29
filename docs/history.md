@@ -61,3 +61,7 @@ Space opens commit actions. Queue order controls replay. Shift+F3 opens the virt
 ## Conflict workflows
 
 A reviewed single conflicting cherry-pick or revert can enter the editor. The source remains pinned to its commit ID. See [resolution](conflict-resolution.md), [editor](merge-editor.md) and [operation limits](interrupted-operations.md).
+
+## Interactive rebase
+
+Select the oldest included row and press R or use the Space menu. A saved checkpoint takes precedence. Review the full mapping before publication. See [planner](interactive-rebase.md) and [session safety](rebase-sessions.md).
