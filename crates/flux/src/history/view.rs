@@ -85,6 +85,9 @@ fn graph_cell(t: Theme, r: Arc<Row>, width: Pixels) -> impl IntoElement {
 impl Shell {
     pub fn history_view(&self, t: Theme, cx: &mut Context<Self>) -> Div {
         let h = &self.history;
+        if let Some(editor) = &h.editor {
+            return self.resolve_view(editor, t, cx);
+        }
         if let Some(d) = &h.desk {
             return self.desk_view(d, t, cx);
         }
@@ -462,6 +465,15 @@ impl Shell {
                     );
             }
             Inspector::Actions => {
+                for (label, kind) in [
+                    ("Conflicting pick…", flux_git::conflict::Manual::CherryPick),
+                    ("Conflicting revert…", flux_git::conflict::Manual::Revert),
+                ] {
+                    let id = sel.id.clone();
+                    panel = panel.child(control(t, label, cx, move |s, _, cx| {
+                        s.manual_preview(kind, id.clone(), cx)
+                    }));
+                }
                 for (label, a) in [
                     ("Queue / remove commit", super::Action::Queue),
                     ("Cherry-pick…", super::Action::Pick),
