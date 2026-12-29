@@ -145,7 +145,19 @@ fn start(cx: &mut App) {
         ),
     ]);
 
-    cx.on_action(|_: &Quit, cx| cx.quit());
+    // A focused control can disappear during worker refresh. Keep the same
+    // writer and draft safeguards when the action has no focused responder.
+    cx.on_action(|_: &Quit, cx| {
+        cx.defer(|cx| {
+            if let Some(handle) = cx
+                .windows()
+                .into_iter()
+                .find_map(|h| h.downcast::<shell::Shell>())
+            {
+                let _ = handle.update(cx, |s, w, cx| s.execute(commands::Command::Quit, w, cx));
+            }
+        })
+    });
     let mut menus = vec![
         Menu::new("Flux").items([
             MenuItem::action("Appearance…", OpenSettings),
