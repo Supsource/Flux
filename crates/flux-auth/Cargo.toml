@@ -31,3 +31,7 @@ harness = false
 [[bench]]
 name = "reviews"
 harness = false
+
+[[bench]]
+name = "collaboration"
+harness = false
