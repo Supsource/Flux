@@ -48,3 +48,7 @@ Actions in the inspector pass a full commit ID into the existing create and deta
 ## [Advanced local operations](advanced-operations.md)
 
 Recovery, stash-base and previous-reflog targets open existing local branch creation at a full commit ID. Branch creation, switch and subsequent application require separate decisions. Recovery refs stay outside the ordinary branch catalog.
+
+## Interactive rebase
+
+Rewrites require an attached eligible local branch. A copied destination ID is fixed even when a branch label later moves. No other branch is automatically updated. See [planner](interactive-rebase.md) and [session safety](rebase-sessions.md).
