@@ -11,6 +11,8 @@
 9. **7C remote workflows (implemented subset)** — [remote configuration and synchronization](remote-operations.md), explicit fetch, fast-forward pull, publication, push, reviewed leases and reconciliation. Windows account transport, hosted authorization testing and further platform checks remain open.
 
 10. **8 branches (implemented subset)** — [branch management](branches.md), persistent remote verification, [comparison](branch-comparison.md) and [reviewed local merges](merging.md). Forced deletion, dirty checkout, arbitrary strategies and manual resolution remain outside this subset.
-11. **9 history (implemented subset)** — [paginated traversal and inspection](history.md), [graph navigation](commit-graph.md), historical files, merge parents, commit comparison and [local tags](tags.md). Large-walk startup, nested tags, non-SHA-1 catalogs, rename heuristics and broader platform validation remain open.
+11. **9 history (implemented subset)** — [paginated traversal and inspection](history.md), [graph navigation](commit-graph.md), historical files, merge parents, commit comparison and [local tags](tags.md). Large-walk startup, nested tags, broader SHA-256 support, rename heuristics and broader platform validation remain open.
+
+12. **10A advanced operations (implemented subset)** — [stash layers](stashes.md), [reviewed replay and soft or mixed reset](advanced-operations.md), local [reflog and recovery](recovery.md). Unified receipts across older operations, broader stash stacks, richer previews, interruption testing and additional platforms remain open.
 
 Later milestones are provisional. Each needs correctness tests and native platform checks before release.
