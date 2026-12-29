@@ -3,7 +3,7 @@ use crate::{
     library,
     shell::{Overlay, Shell},
 };
-use flux_auth::{Accounts, Action, Repo, Service};
+use flux_auth::{Accounts, Action, Publication, Repo, Service, Source};
 use flux_git::Cancel;
 use flux_ui::*;
 use gpui::{prelude::*, *};
@@ -17,12 +17,19 @@ pub(crate) enum Page {
     Disconnect(u64),
     Browse(u64, u16),
     Links(u64),
+    Publish(u64),
+    Review,
+    Overview(u64, u16),
 }
 
 pub(crate) struct Panel {
     data: Accounts,
+    plan: Option<Publication>,
+    name: Entity<Input>,
     page: Page,
     repos: Vec<Repo>,
+    info: flux_auth::PageInfo,
+    local: Option<(u64, String)>,
     search: Entity<Input>,
     job: Option<Cancel>,
     generation: u64,
@@ -39,8 +46,12 @@ impl Panel {
             .detach();
         Self {
             data: Accounts::default(),
+            plan: None,
+            name: cx.new(|cx| Input::new(Field::Single, "New repository name", cx)),
             page: Page::List,
             repos: vec![],
+            info: Default::default(),
+            local: None,
             search,
             job: None,
             generation: 0,
@@ -57,6 +68,9 @@ impl Panel {
         self.generation += 1;
         self.code = None;
         self.repos.clear();
+        self.plan = None;
+        self.info = Default::default();
+        self.local = None;
         self.notice = None;
         self.error = None;
     }
@@ -84,8 +98,13 @@ impl Shell {
         self.accounts.stop();
         self.accounts.page = page;
         w.focus(&self.accounts.focus, cx);
+        if matches!(page, Page::Publish(_)) {
+            self.accounts.name.update(cx, |v, cx| v.clear(w, cx));
+        }
         if let Page::Browse(id, n) = page {
-            self.accounts.search.update(cx, |f, cx| f.clear(w, cx));
+            if n == 1 {
+                self.accounts.search.update(cx, |f, cx| f.clear(w, cx));
+            }
             self.account_job(Action::Browse(id, n), cx);
         }
         cx.notify()
@@ -95,9 +114,29 @@ impl Shell {
         if panel.job.is_some() {
             return;
         }
+        let fallback = match &action {
+            Action::Browse(id, page)
+                if panel.page == Page::Browse(*id, *page) && !panel.repos.is_empty() =>
+            {
+                Some((
+                    std::mem::take(&mut panel.repos),
+                    std::mem::take(&mut panel.info),
+                ))
+            }
+            _ => None,
+        };
+        let local = if matches!(&action, Action::Remote(..)) {
+            panel.local.take()
+        } else {
+            None
+        };
         panel.stop();
+        panel.local = local;
         let gen_id = panel.generation;
         let notice = match action {
+            Action::Publish(_) => Some(
+                "Repository identity verified. No local remote or push performed. Use F4 for remote review.",
+            ),
             Action::Validate(_) => Some("Identity verified with GitHub."),
             Action::Remove(_) => Some("Disconnected locally. GitHub authorization remains active."),
             Action::Connect(_) => Some("GitHub account verified and saved."),
@@ -146,12 +185,19 @@ impl Shell {
                     Ok(reply) => {
                         panel.data = reply.accounts;
                         panel.repos = reply.repos;
+                        panel.info = reply.page;
                         panel.notice = notice;
-                        if !matches!(panel.page, Page::Browse(..)) {
+                        if !matches!(panel.page, Page::Browse(..) | Page::Overview(..)) {
                             panel.page = Page::List
                         }
                     }
-                    Err(e) => panel.error = Some(e),
+                    Err(e) => {
+ if matches!(e,flux_auth::Error::Timeout|flux_auth::Error::Network|flux_auth::Error::Rate|flux_auth::Error::Retry(_)) && let Some((rows,info))=fallback{
+ panel.repos=rows;panel.info=info;
+ panel.notice=Some("Cached page · may be stale. Opening a repository requires verification.");
+ }
+ panel.error=Some(e)
+ },
                 }
                 cx.notify()
             });
@@ -191,10 +237,11 @@ impl Shell {
             return;
         };
         let name = folder.to_owned();
+        let repo_id = repo.id;
         self.show(library::Panel::Clone, w, cx);
         self.lib.fields[0].update(cx, |f, cx| f.set_value(&name, w, cx));
         self.lib.fields[3].update(cx, |f, cx| f.set_value(&url, w, cx));
-        self.lib.selected_account = Some((id, url, self.accounts.login(id)));
+        self.lib.selected_account = Some((id, url, self.accounts.login(id), repo_id));
         w.focus(&self.lib.fields[1].focus_handle(cx), cx);
     }
 
@@ -280,6 +327,13 @@ impl Shell {
                                             .flex_wrap()
                                             .child(page("browse", "Browse", Page::Browse(id, 1)))
                                             .child(page("link", "Links", Page::Links(id)))
+                                            .when(self.repo.current.is_some(), |e| {
+                                                e.child(page(
+                                                    "publish",
+                                                    "Publish…",
+                                                    Page::Publish(id),
+                                                ))
+                                            })
                                             .child(
                                                 action(
                                                     t,
@@ -335,7 +389,7 @@ impl Shell {
                 }
                 Page::Links(id) => {
                     title = format!("Repository links  ·  {}", a.login(id));
-                    body=body.child(note("GitHub HTTPS only. A remote choice overrides the repository preference. Select a linked row again to unlink.".into()));
+                    body=body.child(note("Account choices apply to HTTPS. Select again to unlink. Verifying sends the fetch repository name to GitHub. Saved IDs are historical until checked again.".into()));
                     let mut linked = vec![];
                     for (&key, e) in &self.lib.data.entries {
                         let name = crate::repository::display(&e.name());
@@ -370,13 +424,65 @@ impl Shell {
                             };
                         body = body.child(binding(format!("Repository · {name}"), None, e.github));
                         if let Some((_, snap)) = &self.repo.current {
-                            for remote in &snap.metadata.remotes {
+                            for (i, remote) in snap.metadata.remotes.iter().enumerate() {
                                 if let Ok(r) = std::str::from_utf8(&remote.name) {
                                     body = body.child(binding(
                                         format!("Remote · {}", crate::repository::display(r)),
                                         Some(r.to_owned()),
                                         e.remote_accounts.get(r).copied(),
-                                    ))
+                                    ));
+                                    let name = r.to_string();
+                                    let saved = e.hosted.get(r).copied();
+                                    if let Some((account, number)) = saved {
+                                        let remove = name.clone();
+                                        body = body.child(
+                                            row()
+                                                .gap(SM)
+                                                .child(note(format!(
+                                                    "Saved ID {number} · {}",
+                                                    a.login(account)
+                                                )))
+                                                .child(
+                                                    action(
+                                                        t,
+                                                        ("unlink-id", i),
+                                                        cx.listener(move |s, _, _, cx| {
+                                                            if let Some(entry) =
+                                                                s.lib.data.entries.get_mut(&key)
+                                                            {
+                                                                entry.hosted.remove(&remove);
+                                                                s.persist(cx);
+                                                                cx.notify()
+                                                            }
+                                                        }),
+                                                    )
+                                                    .child("Forget ID"),
+                                                ),
+                                        )
+                                    }
+                                    if saved.is_none_or(|(account, _)| account == id) {
+                                        let snapshot = snap.clone();
+                                        body = body.child(
+                                            action(
+                                                t,
+                                                ("verify-host", i),
+                                                cx.listener(move |s, _, w, cx| {
+                                                    s.account_page(Page::Overview(id, 0), w, cx);
+                                                    s.accounts.local = Some((key, name.clone()));
+                                                    s.account_job(
+                                                        Action::Remote(
+                                                            id,
+                                                            snapshot.clone(),
+                                                            name.clone(),
+                                                            saved.map(|v| v.1),
+                                                        ),
+                                                        cx,
+                                                    )
+                                                }),
+                                            )
+                                            .child("Verify fetch repository on GitHub"),
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -389,9 +495,253 @@ impl Shell {
                                 linked.join(", ")
                             });
                 }
+                Page::Publish(id) => {
+                    title = format!("Publish  ·  {}", a.login(id));
+                    body=body.child("Create an empty personal GitHub repository").child(a.name.clone())
+ .child(note("Choose visibility to review. You will configure a remote and push separately.".into()));
+                    if let Some((_, snap)) = &self.repo.current
+                        && matches!(snap.metadata.head, flux_git::Head::Attached(..))
+                        && snap.metadata.operation.is_none()
+                    {
+                        let mut choices = row().gap(SM);
+                        for (private, label) in [(true, "Review private"), (false, "Review public")]
+                        {
+                            let snapshot = snap.clone();
+                            choices = choices.child(
+                                action(
+                                    t,
+                                    label,
+                                    cx.listener(move |s, _, w, cx| {
+                                        let Some(user) = s.accounts.data.users.get(&id) else {
+                                            return;
+                                        };
+                                        let plan = Publication {
+                                            account: id,
+                                            owner: user.login.clone(),
+                                            name: s
+                                                .accounts
+                                                .name
+                                                .read(cx)
+                                                .value()
+                                                .trim()
+                                                .to_owned(),
+                                            private,
+                                            source: Source::Empty(snapshot.clone()),
+                                        };
+                                        if plan.destination().is_err() {
+                                            s.accounts.error = Some(flux_auth::Error::Name);
+                                            cx.notify();
+                                            return;
+                                        }
+                                        s.account_page(Page::Review, w, cx);
+                                        s.accounts.plan = Some(plan);
+                                        cx.notify()
+                                    }),
+                                )
+                                .child(label),
+                            )
+                        }
+                        body = body.child(choices)
+                    } else {
+                        body = body.child("Select a committed branch without an active operation.")
+                    }
+                }
+                Page::Review => {
+                    title = "Review GitHub creation".into();
+                    if let Some(plan) = &a.plan {
+                        let plan = plan.clone();
+                        body = body
+                            .child(format!(
+                                "{}  ·  Account {}",
+                                a.login(plan.account),
+                                plan.account
+                            ))
+                            .child(
+                                div()
+                                    .typeface(Type::Heading)
+                                    .child(format!("github.com/{}/{}", plan.owner, plan.name)),
+                            )
+                            .child(if plan.private {
+                                "Private · restricted access"
+                            } else {
+                                "Public · visible to everyone"
+                            });
+                        let label = match &plan.source {
+                            Source::Empty(snapshot) => {
+                                body = body.child(note(crate::repository::display(
+                                    &snapshot.location.root.to_string_lossy(),
+                                )));
+                                if let flux_git::Head::Attached(b, commit) = &snapshot.metadata.head
+                                {
+                                    body = body
+                                        .child(crate::repository::display(
+                                            &String::from_utf8_lossy(&b.0),
+                                        ))
+                                        .child(note(commit.id.0.clone()))
+                                }
+                                body=body.child("Only an empty repository will be created. No files or commits will be uploaded. Configure a remote and push separately in F4.");
+                                "Create empty repository"
+                            }
+                            Source::Fork { full_name, id } => {
+                                body=body.child(format!("Fork {full_name} · ID {id}")).child("GitHub copies the public source. Availability may be delayed. No local files or remotes will change.");
+                                "Create public fork"
+                            }
+                        };
+                        body=body.child(note("Requires Repository creation write access. Forks also require Contents read. Check GitHub after interruption.".into()))
+ .child(button(t,"submit-hosted",Variant::Primary,State::Enabled,cx.listener(move|s,_,w,cx|{
+ if let Source::Empty(snapshot)=&plan.source && !s.repo.current.as_ref().is_some_and(|(_,current)|std::sync::Arc::ptr_eq(current,snapshot)){s.accounts.error=Some(flux_auth::Error::Destination);cx.notify();return}
+ s.account_page(Page::Overview(plan.account,1),w,cx);
+ s.account_job(Action::Publish(plan.clone()),cx)
+ })).child(label))
+                    }
+                }
+                Page::Overview(id, n) => {
+                    title = format!("{}  ·  Repository", a.login(id));
+                    if n > 0 {
+                        body =
+                            body.child(page("return-list", "‹ Repositories", Page::Browse(id, n)))
+                    } else {
+                        body =
+                            body.child(page("return-links", "‹ Repository links", Page::Links(id)))
+                    }
+                    if let Some(r) = a.repos.first() {
+                        let url = r.web();
+                        let clone = r.url();
+                        let number = r.id;
+                        body = body
+                            .child(
+                                div()
+                                    .typeface(Type::Heading)
+                                    .truncate()
+                                    .child(r.full_name.clone()),
+                            )
+                            .child(note(format!(
+                                "{}  ·  {}  ·  ID {}{}",
+                                r.visibility(),
+                                if r.fork { "Fork" } else { "Repository" },
+                                r.id,
+                                if r.disabled {
+                                    "  ·  Disabled"
+                                } else if r.archived {
+                                    "  ·  Archived"
+                                } else {
+                                    ""
+                                }
+                            )))
+                            .when_some(r.description.clone(), |e, v| e.child(div().child(v)))
+                            .child(divider(t))
+                            .child(format!(
+                                "Default branch   {}     ·     {}",
+                                r.default_branch.as_deref().unwrap_or("Unknown"),
+                                r.language.as_deref().unwrap_or("Language unknown")
+                            ))
+                            .child(note(format!(
+                                "Updated   {}",
+                                r.updated_at.as_deref().unwrap_or("Unknown")
+                            )))
+                            .when_some(r.parent.as_ref(), |e, p| {
+                                e.child(note(format!("Forked from {}", p.full_name)))
+                            })
+                            .child(format!("User access   {}", r.access()))
+                            .child(note(
+                                "App installation and branch rules may restrict this access."
+                                    .into(),
+                            ))
+                            .child(
+                                row()
+                                    .gap(SM)
+                                    .when(cfg!(unix) && !r.disabled, |e| {
+                                        e.child(
+                                            button(
+                                                t,
+                                                "clone-hosted",
+                                                Variant::Primary,
+                                                State::Enabled,
+                                                cx.listener(move |s, _, w, cx| {
+                                                    s.pick_repo(id, 0, w, cx)
+                                                }),
+                                            )
+                                            .child("Clone…"),
+                                        )
+                                    })
+                                    .child(
+                                        action(t, "web", move |_, _, cx| cx.open_url(&url))
+                                            .child("Open GitHub"),
+                                    )
+                                    .child(
+                                        action(t, "copy-url", move |_, _, cx| {
+                                            cx.write_to_clipboard(ClipboardItem::new_string(
+                                                clone.clone(),
+                                            ))
+                                        })
+                                        .child("Copy HTTPS"),
+                                    ),
+                            );
+                        if r.visibility() == "Public"
+                            && !r.private
+                            && r.owner.id != id
+                            && !r.disabled
+                            && let Some(user) = a.data.users.get(&id)
+                            && let Some((_, name)) = r.full_name.split_once('/')
+                        {
+                            let plan = Publication {
+                                account: id,
+                                owner: user.login.clone(),
+                                name: name.into(),
+                                private: false,
+                                source: Source::Fork {
+                                    full_name: r.full_name.clone(),
+                                    id: r.id,
+                                },
+                            };
+                            body = body.child(
+                                action(
+                                    t,
+                                    "review-fork",
+                                    cx.listener(move |s, _, w, cx| {
+                                        s.account_page(Page::Review, w, cx);
+                                        s.accounts.plan = Some(plan.clone());
+                                        cx.notify()
+                                    }),
+                                )
+                                .child("Review public fork…"),
+                            )
+                        }
+                        if let Some((key, remote)) = &a.local
+                            && self.lib.data.active == Some(*key)
+                        {
+                            let key = *key;
+                            let remote = remote.clone();
+                            let label = crate::repository::display(&remote);
+                            body = body.child(
+                                action(
+                                    t,
+                                    "save-link",
+                                    cx.listener(move |s, _, w, cx| {
+                                        if s.lib.data.active == Some(key)
+                                            && let Some(entry) = s.lib.data.entries.get_mut(&key)
+                                        {
+                                            entry.hosted.insert(remote.clone(), (id, number));
+                                            s.persist(cx);
+                                            s.account_page(Page::Links(id), w, cx)
+                                        }
+                                    }),
+                                )
+                                .child(format!("Save hosting identity · {}", label)),
+                            )
+                        }
+                    }
+                }
                 Page::Browse(id, n) => {
                     title = format!("{}  ·  Repositories", a.login(id));
                     let q = a.search.read(cx).value().to_ascii_lowercase();
+                    body = body.child(note(
+                        "Filter this page · org:   owner:name   private:   fork:   archived:"
+                            .into(),
+                    ));
+                    if let Some(left) = a.info.remaining {
+                        body = body.child(note(format!("{left} core requests remaining")))
+                    }
                     body = body.child(a.search.clone()).child(
                         row()
                             .gap(SM)
@@ -403,7 +753,17 @@ impl Shell {
                                 ))
                             })
                             .child(note(format!("Page {n}")))
-                            .when(a.repos.len() == 30 && n < u16::MAX, |e| {
+                            .child(
+                                action(
+                                    t,
+                                    "refresh-page",
+                                    cx.listener(move |s, _, _, cx| {
+                                        s.account_job(Action::Browse(id, n), cx)
+                                    }),
+                                )
+                                .child("Refresh"),
+                            )
+                            .when(a.info.next && n < u16::MAX, |e| {
                                 e.child(page("next", "Next", Page::Browse(id, n.saturating_add(1))))
                             }),
                     );
@@ -416,21 +776,27 @@ impl Shell {
                     }
                     let mut rows = column();
                     for (i, r) in a.repos.iter().enumerate().filter(|(_, r)| r.matches(&q)) {
-                        let visibility = if r.private { "Private" } else { "Public" };
+                        let visibility = r.visibility();
                         rows = rows.child(
                             button(
                                 t,
                                 ("repo", i),
                                 Variant::Ghost,
-                                if cfg!(unix) {
-                                    State::Enabled
-                                } else {
-                                    State::Disabled
-                                },
-                                cx.listener(move |s, _, w, cx| s.pick_repo(id, i, w, cx)),
+                                State::Enabled,
+                                cx.listener(move |s, _, w, cx| {
+                                    let Some(r) = s.accounts.repos.get(i) else {
+                                        return;
+                                    };
+                                    let action =
+                                        Action::Inspect(id, r.full_name.clone(), Some(r.id));
+                                    s.account_page(Page::Overview(id, n), w, cx);
+                                    s.account_job(action, cx)
+                                }),
                             )
                             .child(Icon::Repository.draw(t.subtle))
                             .child(div().flex_1().truncate().child(r.full_name.clone()))
+                            .when(r.archived, |e| e.child(note("Archived".into())))
+                            .when(r.fork, |e| e.child(note("Fork".into())))
                             .child(note(visibility.into())),
                         );
                     }
@@ -451,7 +817,15 @@ impl Shell {
             )
             .child(divider(t))
             .when_some(a.error, |el, e| {
-                el.child(div().text_color(t.error).child(e.message()))
+                el.child(div().text_color(t.error).child(
+                    if let flux_auth::Error::Retry(seconds) = e {
+                        format!(
+                            "GitHub rate limit reached. Wait {seconds} seconds before retrying."
+                        )
+                    } else {
+                        e.message().into()
+                    },
+                ))
             })
             .when_some(a.notice, |el, msg| el.child(note(msg.into())))
             .child(scroll("account-content").flex_initial().child(body))
@@ -505,6 +879,7 @@ mod tests {
                 s.accounts.repos.push(Repo {
                     full_name: "demo/atlas".into(),
                     private: true,
+                    ..Default::default()
                 });
                 s.pick_repo(2, 0, w, cx);
                 assert!(s.overlay == Some(Overlay::Library(library::Panel::Clone)));
