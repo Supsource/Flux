@@ -2,6 +2,8 @@
 
 Flux is an open-source native Git desktop client in early development. The goal is a fast, local-first alternative to GitHub Desktop for macOS, Windows and Linux.
 
+In History (**F3**), press **I** for [line origins](docs/blame.md) and [file history](docs/historical-analysis.md), or **G** for a [manual bisect](docs/bisect.md). Reopen the same worktree and press **F3**, **G** to recover a saved investigation.
+
 In History, select the oldest included commit and press **R** for [interactive rebase](docs/interactive-rebase.md). Reorder, reword, combine or drop commits in a private preview. [Save a checkpoint](docs/rebase-sessions.md) before leaving.
 
 ![Flux history](docs/screenshots/history-dark.png)
