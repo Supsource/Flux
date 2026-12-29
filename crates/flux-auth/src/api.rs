@@ -2,11 +2,13 @@ use super::*;
 use std::time::{Duration, Instant};
 
 pub(super) enum Request<'a> {
+    Submit(&'a str, &'a Publication),
     Device(&'a str),
     Poll(&'a str, &'a str),
     Refresh(&'a str, &'a str),
     User(&'a str),
-    Repos(&'a str, u16),
+    Repos(&'a str, u16, &'a mut PageInfo),
+    Repository(&'a str, &'a str),
 }
 pub(super) trait Http {
     fn send(&self, request: Request<'_>) -> Result<Zeroizing<Vec<u8>>>;
@@ -38,11 +40,15 @@ impl Http for Github {
             .build()
             .new_agent();
         let post = |url: &str| agent.post(url).header("Accept", "application/json");
-        let get = |path: &str, token: &str| {
+        let bearer = |token: &str| {
             let header = Zeroizing::new(format!("Bearer {token}"));
             let mut auth =
                 ureq::http::HeaderValue::from_str(&header).map_err(|_| Error::Invalid)?;
             auth.set_sensitive(true);
+            Ok::<_, Error>(auth)
+        };
+        let get = |path: &str, token: &str| {
+            let auth = bearer(token)?;
             Ok::<_, Error>(
                 agent
                     .get(format!("https://api.github.com/{path}"))
@@ -51,7 +57,17 @@ impl Http for Github {
                     .header("Authorization", auth),
             )
         };
+        let mut page_info = None;
+        let mut expected = 200;
         let mut r = match request {
+ Request::Submit(t,p)=>{
+ let (path,body)=match &p.source{
+ Source::Empty(_)=>{expected=201;("user/repos".to_owned(),serde_json::json!({"name":p.name,"private":p.private,"auto_init":false}))}
+ Source::Fork{full_name,..}=>{expected=202;(format!("repos/{full_name}/forks"),serde_json::json!({"name":p.name}))}
+ };
+ agent.post(format!("https://api.github.com/{path}")).header("Authorization",bearer(t)?).header("X-GitHub-Api-Version","2026-03-10").header("Accept","application/vnd.github+json").header("Content-Type","application/json").send(body.to_string().as_bytes())
+ }
+
             Request::Device(id) => {
                 post("https://github.com/login/device/code").send_form([("client_id", id)])
             }
@@ -65,12 +81,16 @@ impl Http for Github {
                 ("refresh_token", token),
                 ("grant_type", "refresh_token"),
             ]),
+            Request::Repository(t, name) => get(&format!("repos/{name}"), t)?.call(),
             Request::User(t) => get("user", t)?.call(),
-            Request::Repos(t, page) => get(
-                &format!("user/repos?per_page=30&sort=full_name&page={page}"),
-                t,
-            )?
-            .call(),
+            Request::Repos(t, page, info) => {
+                page_info = Some(info);
+                get(
+                    &format!("user/repos?per_page=30&sort=full_name&page={page}"),
+                    t,
+                )?
+                .call()
+            }
         }
         .map_err(|e| {
             if matches!(e, ureq::Error::Timeout(_)) {
@@ -79,8 +99,42 @@ impl Http for Github {
                 Error::Network
             }
         })?;
+        if let Some(info) = page_info {
+            info.next = r
+                .headers()
+                .get_all("link")
+                .iter()
+                .filter_map(|h| h.to_str().ok())
+                .any(has_next);
+            info.remaining = r
+                .headers()
+                .get("x-ratelimit-remaining")
+                .and_then(|h| h.to_str().ok()?.parse().ok());
+            info.reset = r
+                .headers()
+                .get("x-ratelimit-reset")
+                .and_then(|h| h.to_str().ok()?.parse().ok());
+        }
+        let code = r.status().as_u16();
+        if matches!(code, 403 | 429) {
+            let number = |key: &str| r.headers().get(key)?.to_str().ok()?.parse::<u64>().ok();
+            if let Some(seconds) = number("retry-after").or_else(|| {
+                if number("x-ratelimit-remaining")? != 0 {
+                    return None;
+                }
+                Some(number("x-ratelimit-reset")?.saturating_sub(now().ok()?))
+            }) {
+                return Err(Error::Retry(seconds.max(1)));
+            }
+        }
+        if code == 422 {
+            return Err(Error::Rejected);
+        }
+        if (200..300).contains(&code) && code != expected {
+            return Err(Error::Response);
+        }
         status(
-            r.status().as_u16(),
+            if code == expected { 200 } else { code },
             r.headers()
                 .get("x-ratelimit-remaining")
                 .is_some_and(|s| s == "0")
@@ -202,4 +256,23 @@ fn provider_errors() {
     ] {
         assert_eq!(status(code, true), Err(e))
     }
+}
+
+// Use the relation only. The request path and page number are always constructed locally.
+fn has_next(value: &str) -> bool {
+    value.split(',').any(|link| {
+        link.split(';')
+            .skip(1)
+            .any(|attr| attr.trim() == "rel=\"next\"")
+    })
+}
+#[test]
+fn page_relations() {
+    assert!(has_next(
+        "<https://api.github.com/user/repos?page=1>; rel=\"prev\", <https://api.github.com/user/repos?page=3>; rel=\"next\""
+    ));
+    assert!(!has_next(
+        "<https://api.github.com/user/repos?page=1>; rel=\"prev\""
+    ));
+    assert!(!has_next("next"));
 }
