@@ -24,3 +24,7 @@ Clone opens existing destination review. Before handing a credential to Git, Flu
 ## Native fixtures
 
 These [accounts](screenshots/github-accounts.png), [filtered browser](screenshots/github-browser.png), [overview](screenshots/github-overview.png), [links](screenshots/github-links.png), [clone](screenshots/github-clone.png), [offline](screenshots/github-offline.png) and [denial](screenshots/github-denied.png) captures use simulated data in a disposable macOS profile.
+
+## Pull request integration
+
+From a verified overview open [Pull requests](pull-requests.md). The account and repository numbers are pinned across every network operation. An in-memory page is discarded when leaving the board.
