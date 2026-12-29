@@ -69,3 +69,7 @@ History owns editor sessions, cancellable reads and generation checks. The branc
 ## Interactive rebase
 
 The History operations desk hosts the planner. flux_git::advanced owns typed replay, checkpoints and publication. The conflict module owns standalone draft persistence and shared text merging. See [planner](interactive-rebase.md) and [session safety](rebase-sessions.md).
+
+## Historical investigation
+
+The history Catalog owns [analysis](historical-analysis.md) and [bisect](bisect.md). The desktop investigation view schedules cancellable reads and routes decisions through the branch writer gate. It drops late results by worktree and generation.
