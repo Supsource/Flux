@@ -2,6 +2,8 @@
 
 Flux is an open-source native Git desktop client in early development. The goal is a fast, local-first alternative to GitHub Desktop for macOS, Windows and Linux.
 
+Choose **Pull requests** in a GitHub repository overview for [discovery and creation](docs/pull-requests.md), [code review](docs/code-review.md) and [guarded merge](docs/pull-request-merging.md). Hosted actions have only been tested with simulated provider responses.
+
 Open **Accounts** in the command palette for optional [GitHub discovery and repository links](docs/github-integration.md), [creation and public forks](docs/github-publication.md). [App registration and live validation](docs/github-app-setup.md) remain release requirements. Local Git works offline.
 
 In History (**F3**), press **I** for [line origins](docs/blame.md) and [file history](docs/historical-analysis.md), or **G** for a [manual bisect](docs/bisect.md). Reopen the same worktree and press **F3**, **G** to recover a saved investigation.
