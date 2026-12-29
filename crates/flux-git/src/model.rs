@@ -71,6 +71,7 @@ pub struct Reference {
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Operation {
+    Sequencer,
     Merge,
     Rebase,
     CherryPick,
