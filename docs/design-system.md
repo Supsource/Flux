@@ -103,3 +103,7 @@ GitHub account dialogs use the shared overlay, focus controls, scroll panel and 
 ## Pull request integration
 
 Hosted review uses shared overlays, buttons, inputs and virtualized line styling. Keep stale anchors and uncertain operations visible in text. Compare [unified](screenshots/pr-inline.png) and [split](screenshots/pr-split.png) projections in both themes.
+
+## Conversation views
+
+Keep repository and account visible during review. Use textual state badges, indented replies and an explicit accepted-answer label. Preview provider text without embedded resources. Compare [dark](screenshots/collab-issue.png), [light](screenshots/collab-talk.png) and [narrow search](screenshots/collab-narrow.png) fixtures.
