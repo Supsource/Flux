@@ -165,7 +165,7 @@ impl Repository {
             }
         }
         use gix::state::InProgress as State;
-        let operation = repo.state().map(|v| match v {
+        let mut operation = repo.state().map(|v| match v {
             State::Rebase | State::RebaseInteractive => Operation::Rebase,
             State::CherryPick | State::CherryPickSequence => Operation::CherryPick,
             State::Revert | State::RevertSequence => Operation::Revert,
@@ -174,6 +174,9 @@ impl Repository {
             State::ApplyMailbox => Operation::ApplyMailbox,
             State::ApplyMailboxRebase => Operation::ApplyOrRebase,
         });
+        if operation.is_none() && self.location.git_dir.join("sequencer").try_exists()? {
+            operation = Some(Operation::Sequencer);
+        }
         Ok(Metadata {
             head,
             remotes,
