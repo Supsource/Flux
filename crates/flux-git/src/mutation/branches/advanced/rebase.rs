@@ -383,7 +383,7 @@ impl Checkpoint {
     }
 }
 impl Catalog {
-    fn session_key(&self) -> String {
+    pub(in crate::mutation) fn session_key(&self) -> String {
         use sha2::{Digest, Sha256};
         let mut h = Sha256::new();
         for path in [
