@@ -27,6 +27,7 @@ pub enum Action {
     Stashes,
     Ledger,
     Reflog,
+    Rewrite,
     Pick,
     Revert,
     Soft,
@@ -257,7 +258,7 @@ impl Shell {
         }
         let h = &mut self.history;
         match a {
-            Stashes | Reflog | Ledger | Pick | Revert | Soft | Mixed | Queue => {
+            Stashes | Reflog | Ledger | Rewrite | Pick | Revert | Soft | Mixed | Queue => {
                 self.advanced_action(a, w, cx)
             }
             SaveStash | ApplyStash | PopStash | DropStash | InspectStash | Recover | ReloadLog
@@ -770,6 +771,7 @@ impl Shell {
                     )
                 }
             }
+            "r" => self.timeline(Action::Rewrite, w, cx),
             "space" => {
                 h.inspector = Inspector::Actions;
                 cx.notify()
