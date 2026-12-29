@@ -599,6 +599,36 @@ impl Shell {
             return pane.child("Rechecking…");
         }
 
+        let pane = pane.when(
+            status.summary.conflicts > 0 || snap.metadata.operation.is_some(),
+            |pane| {
+                pane.child(
+                    row()
+                        .px(SM)
+                        .h(BAR)
+                        .bg(t.panel)
+                        .child(Icon::Warning.draw(t.warning))
+                        .child(format!(
+                            "{} · {} unresolved",
+                            snap.metadata
+                                .operation
+                                .map_or("Index".into(), |v| format!("{v:?}")),
+                            status.summary.conflicts
+                        ))
+                        .child(spacer())
+                        .child(
+                            action(
+                                t,
+                                "resolve",
+                                cx.listener(|s, _, w, cx| {
+                                    s.timeline(crate::history::Action::Conflicts, w, cx)
+                                }),
+                            )
+                            .child("Resolve conflicts…"),
+                        ),
+                )
+            },
+        );
         pane.child(self.write_bar(t, status, cx))
             .child(divider(t))
             .child(self.changes_view(t, status, cx))
