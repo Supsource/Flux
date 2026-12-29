@@ -19,3 +19,7 @@ Use synthetic data first. Exercise denied and cancelled device flows, rotation, 
 ## GitHub platform
 
 [Hosted operations](../github-publication.md) validate owner, repository number and name at the relevant boundary. URLs derive from validated names. Ignore arbitrary links in API fields. Treat numeric associations, user data, local submission markers and even hashed destination names as sensitive metadata.
+
+## Pull request integration
+
+Render provider prose as bounded plain text. Never open embedded URLs or log reviews. Verify immutable identity, both tips and the provider patch before inline submission. Treat [drafts and receipts](../code-review.md) as sensitive.
