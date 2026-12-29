@@ -13,3 +13,7 @@ Read [authentication threats](authentication.md) and [operator recovery](../remo
 | Interrupted operation | Bounded supervised subprocesses, redacted error categories, typed partial and uncertain outcomes, active workspace refresh and explicit remote verification. | Profile-local write-ahead records survive restart. Moving a repository or changing profiles can break the association. See [verification](../remote-operations.md#persistent-verification). Verify the exact branch before repeating a write after any ambiguous failure. |
 
 No commit, username, credential, raw URL or provider response belongs in a diagnostic. Inspect transfer failures using controlled fixtures. Never weaken verification, swap credentials automatically or remove an existing Git lock to recover.
+
+## GitHub platform
+
+The GitHub picker revalidates the selected URL and numeric repository before credential delivery. Provider verification cannot lock a name across a later Git exchange. Saved hosting links are historical and must never bypass transport checks or pending publication reconciliation.
