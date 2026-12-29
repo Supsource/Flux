@@ -149,6 +149,9 @@ impl Shell {
                         .when(r.graph.as_ref().is_some_and(|g| g.clipped), |el| {
                             el.child("…")
                         })
+                        .when(h.bisect_focus.as_ref() == Some(&r.id), |d| {
+                            d.child(meta(t, "Bisect").text_color(t.warning))
+                        })
                         .when_some(refs, |el, v| {
                             el.child(
                                 meta(
@@ -239,6 +242,12 @@ impl Shell {
                 },
             ))
             .child(div().min_w_0().flex_1().child(h.search.clone()))
+            .child(control(t, "Inspect", cx, |s, w, cx| {
+                s.timeline(super::Action::Investigate, w, cx)
+            }))
+            .child(control(t, "Bisect", cx, |s, w, cx| {
+                s.timeline(super::Action::Bisect, w, cx)
+            }))
             .child(control(t, "Find", cx, |s, w, cx| s.find_history(w, cx)))
             .child(control(t, "Reset", cx, |s, w, cx| {
                 s.history.search.update(cx, |v, cx| v.clear(w, cx));
@@ -257,7 +266,9 @@ impl Shell {
         }
         let mut foot = row().px(SM).flex_none().h(ROW).child(meta(
             t,
-            if h.offset == 0 {
+            if h.walk.as_ref().is_some_and(|v| v.cursor.more()) {
+                format!("{} loaded · partial", h.rows.len())
+            } else if h.offset == 0 {
                 format!("{} loaded", h.rows.len())
             } else {
                 format!("Showing {}–{}", h.offset + 1, h.offset + h.rows.len())
@@ -400,6 +411,13 @@ impl Shell {
                     filters.push(format!("{k} · {}", display(v)))
                 }
             }
+            if let Some(f) = &q.content {
+                filters.push(match f {
+                    Content::Occurrences(v) => format!("Count changed · {}", display(v)),
+                    Content::ChangedLines(v) => format!("Changed line · {}", display(v)),
+                    Content::Lines(a, b) => format!("Line history · {a}–{b}"),
+                })
+            }
             if let Some(m) = q.merges {
                 filters.push(if m { "Merges" } else { "Non-merges" }.into())
             }
@@ -475,6 +493,8 @@ impl Shell {
                     }));
                 }
                 for (label, a) in [
+                    ("Blame and history  I", super::Action::Investigate),
+                    ("Bisect  G", super::Action::Bisect),
                     ("Interactive rebase…  R", super::Action::Rewrite),
                     ("Queue / remove commit", super::Action::Queue),
                     ("Cherry-pick…", super::Action::Pick),
@@ -809,6 +829,18 @@ impl Shell {
                             display(&f.path.to_string_lossy())
                         ))),
                     )
+                    .when_some(path.to_str().map(String::from), |el, name| {
+                        el.child(
+                            action(
+                                t,
+                                ("origin", i),
+                                cx.listener(move |s, _, w, cx| {
+                                    s.investigate(false, Some(name.clone()), w, cx)
+                                }),
+                            )
+                            .child("Blame"),
+                        )
+                    })
                     .when(path.to_str().is_some(), |el| {
                         el.child(
                             action(
