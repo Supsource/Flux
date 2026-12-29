@@ -6,7 +6,12 @@ pub struct Outcome {
     pub protected: String,
     pub late_cancel: bool,
 }
-fn make_commit(x: &Sandbox, p: &Preview, step: &Step, parents: &[&str]) -> Result<String> {
+pub(super) fn make_commit(
+    x: &Sandbox,
+    p: &Preview,
+    step: &Step,
+    parents: &[&str],
+) -> Result<String> {
     let mut args = vec!["commit-tree", &step.tree];
     for id in parents {
         args.extend(["-p", id]);
@@ -66,6 +71,12 @@ fn make_commit(x: &Sandbox, p: &Preview, step: &Step, parents: &[&str]) -> Resul
 }
 fn materialize(x: &Sandbox, p: &Preview) -> Result<String> {
     match &p.request {
+        Request::Rebase(_) => p
+            .mapping()
+            .iter()
+            .rev()
+            .find_map(|(_, id)| id.clone())
+            .ok_or(Issue::History),
         Request::Pick(_) | Request::Revert(_) => {
             let mut parent = p.old.clone();
             for step in &p.steps {
@@ -143,6 +154,9 @@ impl Catalog {
         Ok(())
     }
     pub fn execute(&self, p: &Preview, c: &Cancel) -> Result<Outcome> {
+        if p.pause().is_some() {
+            return Err(Issue::Conflict);
+        }
         let _lease = Lease::take(&self.snap.location)?;
         let b = Backend::new(&self.snap, c)?;
         let x = Sandbox::new(&b, false)?;
@@ -153,6 +167,9 @@ impl Catalog {
             return Err(Failure::Recovery.into());
         }
         let new = materialize(&x, p)?;
+        if matches!(p.request, Request::Rebase(_)) && new == p.old {
+            return Err(Failure::Empty.into());
+        }
         remote::pull::trees(&b, &[&p.before, &p.after, &p.index])?;
         self.fresh(&b)?;
         let mut lock = Lock::acquire(b.loc)?;
@@ -213,7 +230,11 @@ impl Catalog {
         let req = &p.request;
         let moving = matches!(
             req,
-            Request::Pick(_) | Request::Revert(_) | Request::Soft(_) | Request::Mixed(_)
+            Request::Rebase(_)
+                | Request::Pick(_)
+                | Request::Revert(_)
+                | Request::Soft(_)
+                | Request::Mixed(_)
         );
         let op = if moving {
             format!("update HEAD {new} {}", p.old)
