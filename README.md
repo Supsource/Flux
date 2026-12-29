@@ -44,3 +44,7 @@ Developers can run the isolated component gallery with `cargo run -p flux --feat
 Flux uses Rust 2024 and GPUI 0.3.0. The [Git engine](docs/git-engine.md) uses Gitoxide 0.91.0. See the [benchmarks](docs/benchmarks.md). See the [architecture](docs/architecture.md), [roadmap](docs/roadmap.md) and [contribution guide](CONTRIBUTING.md).
 
 [MIT license](LICENSE)
+
+## GitHub collaboration preview
+
+Use Cmd/Ctrl+Shift+P → Accounts and open a GitHub repository overview for [issues](docs/issues.md), [discussions](docs/discussions.md) and local activity. Save drafts explicitly. Opening a detail caches private plaintext on this device. See [retention and recovery](docs/collaboration.md). [Notifications](docs/notifications.md) open in the browser. These workflows have fixture coverage. Production authorization remains unverified. Local Git requires no account.
