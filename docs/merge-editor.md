@@ -9,3 +9,7 @@ The history worker generation guards asynchronous loads. The editor keeps up to 
 Whole-string edits and line shaping are bounded but synchronous. The result lacks full source highlighting, a line gutter and soft wrapping. Narrow windows can require scrolling and clip actions. No synchronized source scrolling or frame-time guarantee.
 
 [Dark](screenshots/conflict-editor-dark.png) · [Light](screenshots/conflict-editor-light.png) · [Draft warning](screenshots/conflict-guard.png) · [Binary](screenshots/conflict-binary.png) · [Deletion](screenshots/conflict-delete.png) · [Both added](screenshots/conflict-add.png) · [Continuation](screenshots/conflict-continue.png) · [External change](screenshots/conflict-stale.png)
+
+## Interactive rebase
+
+Check saved draft before replacing an existing checkpoint. Restore in editor only loads matching text. Stale text can be copied for review. Save local draft is explicit and unencrypted. The private planner shares region choices and document editing. See [planner](interactive-rebase.md) and [session safety](rebase-sessions.md).
