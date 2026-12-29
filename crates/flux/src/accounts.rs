@@ -1,4 +1,5 @@
 //! Account settings, explicit selection and GitHub repository picker.
+mod pulls;
 use crate::{
     library,
     shell::{Overlay, Shell},
@@ -13,6 +14,7 @@ use std::time::Duration;
 pub(crate) enum Page {
     #[default]
     List,
+    Pulls,
     SignIn(Option<u64>),
     Disconnect(u64),
     Browse(u64, u16),
@@ -24,6 +26,7 @@ pub(crate) enum Page {
 
 pub(crate) struct Panel {
     data: Accounts,
+    pulls: Option<pulls::Board>,
     plan: Option<Publication>,
     name: Entity<Input>,
     page: Page,
@@ -46,6 +49,7 @@ impl Panel {
             .detach();
         Self {
             data: Accounts::default(),
+            pulls: None,
             plan: None,
             name: cx.new(|cx| Input::new(Field::Single, "New repository name", cx)),
             page: Page::List,
@@ -68,6 +72,7 @@ impl Panel {
         self.generation += 1;
         self.code = None;
         self.repos.clear();
+        self.pulls = None;
         self.plan = None;
         self.info = Default::default();
         self.local = None;
@@ -247,6 +252,9 @@ impl Shell {
 
     pub(crate) fn account_dialog(&self, t: Theme, cx: &mut Context<Self>) -> Stateful<Div> {
         let a = &self.accounts;
+        if let Some(board) = &a.pulls {
+            return self.pull_dialog(board, t, cx);
+        }
         let page = |key: &'static str, label: &'static str, next: Page| {
             action(
                 t,
@@ -271,6 +279,7 @@ impl Shell {
             body = body.child("Working…");
         } else {
             match a.page {
+                Page::Pulls => {}
                 Page::List => {
                     if a.data.users.is_empty() {
                         body=body.child("No accounts connected").child(note("Connect to browse GitHub repositories. Local work, public URLs and SSH work independently.".into()));
@@ -608,6 +617,21 @@ impl Shell {
                         let url = r.web();
                         let clone = r.url();
                         let number = r.id;
+                        let project = flux_auth::pulls::Project {
+                            account: id,
+                            repository: number,
+                            name: r.full_name.clone(),
+                        };
+                        body = body.child(
+                            action(
+                                t,
+                                "pulls",
+                                cx.listener(move |s, _, w, cx| {
+                                    s.open_pulls(project.clone(), w, cx)
+                                }),
+                            )
+                            .child("Pull requests →"),
+                        );
                         body = body
                             .child(
                                 div()
