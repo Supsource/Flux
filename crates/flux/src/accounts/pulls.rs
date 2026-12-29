@@ -14,6 +14,7 @@ pub(super) struct Board {
     base: Entity<Input>,
     head: Entity<Input>,
     title: Entity<Input>,
+    description: Entity<Input>,
     creating: bool,
     confirm: Option<Query>,
     file: Option<usize>,
@@ -24,7 +25,7 @@ pub(super) struct Board {
     reply: Option<u64>,
     viewed: HashSet<String>,
 }
-fn field(cx: &mut Context<Shell>, kind: Field, label: &'static str) -> Entity<Input> {
+pub(super) fn field(cx: &mut Context<Shell>, kind: Field, label: &'static str) -> Entity<Input> {
     let input = cx.new(|cx| Input::new(kind, label, cx));
     cx.subscribe(&input, |_, _, _: &Edited, cx| cx.notify())
         .detach();
@@ -42,6 +43,7 @@ impl Board {
             base: field(cx, Field::Single, "Base branch"),
             head: field(cx, Field::Single, "Published head branch"),
             title: field(cx, Field::Single, "Pull request title"),
+            description: field(cx, Field::Multi, "Description · Markdown"),
             creating: false,
             confirm: None,
             file: None,
@@ -125,6 +127,27 @@ fn fetch(
     .child(label.into())
 }
 impl Shell {
+    pub(super) fn issue_pull(
+        &mut self,
+        p: Project,
+        number: u64,
+        head: String,
+        w: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.account_page(Page::Pulls, w, cx);
+        let mut b = Board::new(p, cx);
+        b.creating = true;
+        b.head.update(cx, |v, cx| v.set_value(&head, w, cx));
+        b.title.update(cx, |v, cx| {
+            v.set_value(&format!("Work on issue #{number}"), w, cx)
+        });
+        b.description.update(cx, |v, cx| {
+            v.set_value(&format!("Related to #{number}"), w, cx)
+        });
+        self.accounts.pulls = Some(b);
+        cx.notify()
+    }
     pub(super) fn open_pulls(&mut self, p: Project, w: &mut Window, cx: &mut Context<Self>) {
         self.account_page(Page::Pulls, w, cx);
         self.accounts.pulls = Some(Board::new(p, cx));
@@ -212,7 +235,7 @@ impl Shell {
         });
         cx.spawn(async move|weak,cx|{
  let result=task.await;
- let _=weak.update(cx,|s,cx|{
+ let _=weak.update_in(cx,|s,w,cx|{
  let a=&mut s.accounts;if a.generation!=generation{return}
  let Some(b)=a.pulls.as_mut()else{return};
  a.job=None;cx.notify();
@@ -228,7 +251,7 @@ impl Shell {
  }
  b.page=1;
  }
- Content::List(_)=>{if let Query::List(filter,page)=q{b.filter=filter;b.page=page}b.creating=false;b.reset_editor(cx);b.viewed.clear()}
+ Content::List(_)=>{if let Query::List(filter,page)=q{b.filter=filter;b.page=page}b.creating=false;b.description.update(cx,|v,cx|v.clear(w,cx));b.title.update(cx,|v,cx|v.clear(w,cx));b.head.update(cx,|v,cx|v.clear(w,cx));b.reset_editor(cx);b.viewed.clear()}
  Content::Detail(p,..)=>{
  if b.details().is_none_or(|old|old.revision()!=p.revision()){b.reset_editor(cx);b.viewed.clear()}
  if let Query::Detail(_,_,_,page)=q{b.page=page}
@@ -298,25 +321,40 @@ impl Shell {
                     .child(fetch(t, "confirm-op", label, cx, q.clone())),
             )
         } else if b.creating {
-            body=body.child(header(t,"New pull request")).child("Use two published branches in this repository. Publish a local branch separately in F4.").child(b.base.clone()).child(b.head.clone()).child(b.title.clone())
- .child(row().gap(SM).child(list).child(fetch(t,"prepare","Compare branches",cx,Query::Prepare(b.base.read(cx).value().into(),b.head.read(cx).value().into(),b.title.read(cx).value().into()))))
+            let query = Query::Prepare(
+                b.base.read(cx).value().into(),
+                b.head.read(cx).value().into(),
+                b.title.read(cx).value().into(),
+                b.description.read(cx).value().into(),
+            );
+            body=body.child(header(t,"New pull request"))
+                .child("Use two published branches in this repository. Publish a local branch separately in F4.")
+                .child(b.base.clone()).child(b.head.clone()).child(b.title.clone()).child(b.description.clone())
+                .child(note(t,"A reference like Related to #4 leaves the issue open. Closing keywords can close issues after merge."))
+                .child(row().gap(SM).child(list).child(fetch(t,"prepare","Compare branches",cx,query)))
         } else {
             match b.response.as_ref().map(|v| &v.content) {
                 None => body = body.child(list),
                 Some(Content::Prepared(plan)) => {
                     body = body
                         .child(header(t, "Review new pull request"))
-                        .child(plan.title.clone())
+                        .child(clean(&plan.title, 256))
+                        .child(clean(&plan.description, 32000))
                         .child(format!("{}   {}", plan.head, plan.from))
                         .child(format!("Into {}   {}", plan.base, plan.to))
                         .child("Open immediately. No local push or checkout.")
-                        .child(row().child(list).child(fetch(
-                            t,
-                            "new-pr",
-                            "Create pull request",
-                            cx,
-                            Query::Create(plan.clone()),
-                        )))
+                        .child(
+                            row()
+                                .child(list)
+                                .child(link(t, "edit-pr", "Edit", cx, |b| b.creating = true))
+                                .child(fetch(
+                                    t,
+                                    "new-pr",
+                                    "Create pull request",
+                                    cx,
+                                    Query::Create(plan.clone()),
+                                )),
+                        )
                 }
                 Some(Content::Confirmed(n)) => {
                     body = body.child(list).child(fetch(
