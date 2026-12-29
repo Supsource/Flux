@@ -17,3 +17,7 @@ Layout scans the current lane array per parent and row. Work grows with concurre
 ![Incremental page in detached history](screenshots/history-large.png)
 
 Use `cargo test -p flux-git --test history`, `cargo test -p flux-git octopus` and the [history benchmark](benchmarks.md#phase-9). Check page-by-page output against a single pass and inspect both themes at the first page boundary.
+
+## [Advanced local operations](advanced-operations.md)
+
+Replay selections store immutable IDs in click order. Lanes and decoration order do not determine operation order. Recovery anchors are available through an explicit tip walk.
