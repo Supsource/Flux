@@ -65,6 +65,23 @@ fn main() {
 
         use flux_git::history::*;
         println!("commits {n}");
+        if std::env::var_os("FLUX_PROFILE").is_some() {
+            for flag in ["--date-order", "--topo-order", "--topo-order"] {
+                if flag == "--topo-order" && f.root.join(".git/objects/info/commit-graph").exists()
+                {
+                    println!("indexed")
+                }
+                time(flag, || {
+                    f.git(&["rev-list", flag, "--max-count=128", "load"])
+                });
+                if flag == "--topo-order" && !f.root.join(".git/objects/info/commit-graph").exists()
+                {
+                    time("fixture index", || {
+                        f.git(&["commit-graph", "write", "--reachable"])
+                    });
+                }
+            }
+        }
         let a = time("catalog", || {
             Arc::new(
                 Catalog::inspect(
