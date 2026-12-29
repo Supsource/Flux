@@ -504,7 +504,7 @@ impl Shell {
                             .child("Browse GitHub accounts…"),
                         );
                     }
-                    if let Some((_, url, login)) = &self.lib.selected_account {
+                    if let Some((_, url, login, _)) = &self.lib.selected_account {
                         el = el.child(div().truncate().child(format!("@{login}  ·  {url}")))
                     } else {
                         el = el.child(field(3, "HTTPS, SSH or local path · omit credentials"))
