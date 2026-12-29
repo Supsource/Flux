@@ -73,3 +73,7 @@ The History operations desk hosts the planner. flux_git::advanced owns typed rep
 ## Historical investigation
 
 The history Catalog owns [analysis](historical-analysis.md) and [bisect](bisect.md). The desktop investigation view schedules cancellable reads and routes decisions through the branch writer gate. It drops late results by worktree and generation.
+
+## GitHub platform
+
+The five-crate boundary remains unchanged. [GitHub repository operations](github-integration.md) share flux-auth identity validation, typed HTTP requests and vault access. Only numeric hosting links enter flux-core. Provider metadata never authorizes a Git mutation.
