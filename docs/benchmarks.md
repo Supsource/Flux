@@ -241,3 +241,27 @@ At 1,000,001 commits, detail took 7.35 ms, root directory 12.60 ms, prefix looku
 A separate default-feature debug app used a temporary HOME and isolated repositories. The large native fixture had 12,000 commits, skewed branch lanes with three-parent commits, detached HEAD, remote-tracking and local refs. A ps sample with 256 rows loaded showed 94,512 KiB RSS. Another large-view sample showed 98,656 KiB. These are point samples. There was no GPU frame timing or measured desktop peak.
 
 Native sessions used targeted keystrokes, temporary in-process GPUI event dispatch and command calls. The temporary driver was removed. Checked both themes, narrow and wide windows, inspector resize, selection, search, scope changes, page boundary, a second merge parent, inline and split diffs, tree preview, tag create/delete, branch creation at an older commit, comparison, tab changes and external ref refresh. On quit with a paused walk the observed Git child exited. A separate uninstrumented launch exercised F3, /, message search and Enter into a read-only diff. Further uninstrumented runs covered a fixture with 701 branch refs, PNG preview, binary metadata, a 12,000-line addition and a rename shown as add/delete. The palette opened history and jumped to a short ID. After moving keyboard focus onto the persistent pane, Escape returned from the image comparison and F3 returned from a binary comparison to Working Changes. Native coverage of hostile objects, very wide graphs, multiple independent roots in one view and other platforms remains outstanding.
+
+## Phase 10A
+
+Apple Silicon macOS, Apple Git 2.39.5, optimized disposable fixtures. Run `FLUX_PROFILE=1 FLUX_MILLION=1 cargo bench -p flux-git --bench history`. Profiling explicitly writes a commit-graph only inside the temporary fixture. Normal application inspection does not maintain or write it.
+
+For 1,000,001 commits, Git rev-list with a 128-commit limit took 3.564 s in date order and 3.723 s in topological order. After a 6.565 s fixture commit-graph build the topological probe took 14.82 ms. Catalog inspection took 38.18 ms and cursor startup 8.85 ms. Flux's indexed first 128 rows took 7.84, 9.33, 25.71 and 383.28 ms at 1,001, 10,001, 100,001 and 1,000,001 commits. Layout at the largest size took 18.29 µs. The raw probe omits formatting, the long-lived pipe and page parsing. These results implicate Git traversal initialization and ordering before rendering. The residual first-page cost is not fully isolated. Existing Git indexes help substantially. No new database or implicit repository maintenance was added. Replacing Git's unique abbreviations with fixed prefixes measured 485 ms in a separate loaded run and was reverted.
+
+The 10,000-branch catalog including snapshot took 718.38 ms, against 709.79 ms in an earlier sample. Ref enumeration alone took 346.89 ms and the snapshot took 161.25 ms. Line staging was 68.59 ms and 5,000-path unstaging was 61.57 ms. Line staging remains slower than both Phase 9 samples. These isolated timings cannot establish a systematic regression. Registry, account, inspection, diff, mutations, branches and local remote benches were also exercised.
+
+Run `cargo bench -p flux-git --bench advanced`. This sample excludes catalog setup. The stash fixture includes 20 untracked files. Replay uses an ordinary commit adding those files. Execution includes revalidation and recovery publication.
+
+| Operation | Prepare ms | Execute ms |
+| --- | ---: | ---: |
+| Save | 599 | 844 |
+| Apply with index | 421 | 610 |
+| Drop | 181 | 300 |
+| Cherry-pick | 296 | 484 |
+| Revert | 302 | 476 |
+| Mixed | 175 | 308 |
+| Soft | 178 | 284 |
+
+100 small HEAD reflog reads took 2.18 ms combined. Concurrent builds and tests increased save preparation to 1.79 s in a separate sample. Per-file hash subprocesses, tree enumeration and repeated checks warrant profiling before widening the limits. These are worker timings, not frame times.
+
+The native debug run used an isolated macOS profile and disposable repository. A temporary GPUI event driver exercised sizing, themes, stash comparisons, apply, save and a confirmed revert. The final driver-free build reopened the same profile, opened Stashes with Shift+F3 and inspected recovery and verification via the keyboard palette. Both launches shut down normally. No frame-rate, crash-injection, live-provider, Windows or Linux results are implied.
