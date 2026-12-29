@@ -1,5 +1,6 @@
 //! Synchronous, worker-only account operations. No implicit credential lookup.
 mod api;
+pub mod pulls;
 #[cfg(test)]
 mod tests;
 mod vault;
@@ -23,6 +24,8 @@ pub const VERIFY: &str = "https://github.com/login/device";
 pub type Result<T> = std::result::Result<T, Error>;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Error {
+    Changed,
+    Pending,
     Name,
     Submitted,
     Rejected,
@@ -47,6 +50,10 @@ pub enum Error {
 impl Error {
     pub fn message(self) -> &'static str {
         match self {
+            Self::Changed => "Revision or state changed. Refresh and review again.",
+            Self::Pending => {
+                "Submission recorded. Inspect GitHub before proceeding. Identical submissions are blocked."
+            }
             Self::Name => {
                 "Use 1–100 letters, numbers, dots, underscores or hyphens without a .git suffix."
             }
