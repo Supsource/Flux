@@ -25,3 +25,7 @@ Choose Verify current state for a fresh read of HEAD, target equality, index tre
 ## Conflict workflows
 
 Pending conflict refs protect the original tip or stash. Single-file preimages share the ordinary recovery slot and can be inaccessible during conflict or after index changes. See [resolution](conflict-resolution.md), [editor](merge-editor.md) and [operation limits](interrupted-operations.md).
+
+## Interactive rebase
+
+Rebase entries protect the previous branch tip. A planner checkpoint protects a saved plan and text separately. Use a new branch at the old tip to recover history. See [planner](interactive-rebase.md) and [session safety](rebase-sessions.md).
