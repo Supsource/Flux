@@ -55,6 +55,8 @@ impl Pending {
 #[derive(Default, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Organization {
+    #[serde(default)]
+    pub issues: std::collections::BTreeMap<String, IssueLink>,
     pub favorites: std::collections::BTreeSet<String>,
     pub recent: Vec<String>,
     pub grouped: bool,
@@ -64,6 +66,14 @@ pub struct Organization {
     previous: Option<(String, String, String)>,
     #[serde(skip)]
     pub previous_head: Option<(String, String)>,
+}
+#[derive(Serialize, Deserialize, Clone)]
+pub struct IssueLink {
+    pub account: u64,
+    pub repository: u64,
+    pub number: u64,
+    pub node: String,
+    pub original: String,
 }
 impl Organization {
     pub fn remember_head(&mut self, dir: &Path, name: String, tip: String) {
@@ -82,6 +92,11 @@ impl Organization {
         self.recent.truncate(12)
     }
     pub fn rename(&mut self, old: &str, new: Option<String>) {
+        if let Some(link) = self.issues.remove(old)
+            && let Some(name) = &new
+        {
+            self.issues.insert(name.clone(), link);
+        }
         if self.favorites.remove(old)
             && let Some(n) = &new
         {
@@ -206,4 +221,25 @@ fn restart_and_rename() -> io::Result<()> {
     assert_eq!(o.previous_head.unwrap().1, "abc");
     assert!(o.favorites.contains(&o.recent[0]));
     Ok(())
+}
+
+#[test]
+fn issue_links_follow_reviewed_renames() {
+    let mut org = Organization::default();
+    org.issues.insert(
+        "refs/heads/example".into(),
+        IssueLink {
+            account: 1,
+            repository: 2,
+            number: 17,
+            node: "I_17".into(),
+            original: "a".repeat(40),
+        },
+    );
+    org.rename("refs/heads/example", Some("refs/heads/new".into()));
+    let mut restored: Organization =
+        serde_json::from_slice(&serde_json::to_vec(&org).unwrap()).unwrap();
+    assert_eq!(restored.issues["refs/heads/new"].number, 17);
+    restored.rename("refs/heads/new", None);
+    assert!(restored.issues.is_empty());
 }
