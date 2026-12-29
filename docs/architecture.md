@@ -77,3 +77,7 @@ The history Catalog owns [analysis](historical-analysis.md) and [bisect](bisect.
 ## GitHub platform
 
 The five-crate boundary remains unchanged. [GitHub repository operations](github-integration.md) share flux-auth identity validation, typed HTTP requests and vault access. Only numeric hosting links enter flux-core. Provider metadata never authorizes a Git mutation.
+
+## Pull request integration
+
+The [review subsystem](pull-requests.md) lives in flux-auth/src/pulls. GPUI state remains in flux/src/accounts/pulls.rs. Provider patches retain independent coordinates and reuse native diff styling without exposing staging controls.
