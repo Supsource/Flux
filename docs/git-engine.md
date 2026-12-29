@@ -83,3 +83,7 @@ Catalog::walk streams topological Git output with pinned tips, a bounded channel
 ## [Advanced local operations](advanced-operations.md)
 
 Use `flux_git::advanced` and the snapshot-scoped catalog. Gitoxide parses commit headers and reflog entries. Supervised Git computes trees and coordinates index and ref updates. No general revision or shell interface is exposed.
+
+## Conflict workflows
+
+Workspace groups unmerged index entries. Gitoxide reads stage blobs. Supervised Git handles merge-file, exact index plumbing and operation transitions. See [resolution](conflict-resolution.md), [editor](merge-editor.md) and [operation limits](interrupted-operations.md).
