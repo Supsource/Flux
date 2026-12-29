@@ -47,3 +47,7 @@ See [registration and permissions](github-app-setup.md) before enabling optional
 ## Pull request integration
 
 See [review grants](github-app-setup.md) before enabling pull operations. An account must be explicitly selected and validated for network work.
+
+## Collaboration access
+
+A connected GitHub App user token is revalidated for online collaboration. No installation token, classic PAT or browser cookie fallback. Local activity requires saved account metadata. Browser identity is independent. See [setup](github-app-setup.md).
