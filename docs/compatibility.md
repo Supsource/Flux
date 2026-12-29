@@ -66,3 +66,7 @@ The history catalog requires Git 2.39+ and UTF-8 refs. The SHA-256 fixture check
 ## [Advanced local operations](advanced-operations.md)
 
 Apple Silicon macOS with Apple Git 2.39.5 was exercised using disposable worktrees. Advanced writes require a supported SHA-1 local branch and regular files. No new Windows or Linux evidence. Hard reset and general conflict workflows remain unavailable.
+
+## Interactive rebase
+
+Private replay supports bounded linear SHA-1 histories on the current Git baseline. Native validation for this increment was on Apple Silicon macOS only. External sequencer execution and content splitting are unavailable. See [planner](interactive-rebase.md) and [session safety](rebase-sessions.md).
