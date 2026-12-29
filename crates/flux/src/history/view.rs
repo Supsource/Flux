@@ -1,7 +1,7 @@
 use super::*;
 use crate::branches::Action as BranchAction;
 
-fn control(
+pub(super) fn control(
     t: Theme,
     label: &'static str,
     cx: &Context<Shell>,
@@ -22,7 +22,7 @@ fn control(
 fn identity(s: &str) -> String {
     display(s.rsplit_once('>').map(|(n, _)| &s[..=n.len()]).unwrap_or(s))
 }
-fn meta(t: Theme, s: impl Into<SharedString>) -> Div {
+pub(super) fn meta(t: Theme, s: impl Into<SharedString>) -> Div {
     div()
         .typeface(Type::Meta)
         .text_color(t.subtle)
@@ -85,6 +85,9 @@ fn graph_cell(t: Theme, r: Arc<Row>, width: Pixels) -> impl IntoElement {
 impl Shell {
     pub fn history_view(&self, t: Theme, cx: &mut Context<Self>) -> Div {
         let h = &self.history;
+        if let Some(d) = &h.desk {
+            return self.desk_view(d, t, cx);
+        }
         let q = &h.query;
         let weak = cx.weak_entity();
         let graph = !self.lib.data.review.history_list;
@@ -459,6 +462,23 @@ impl Shell {
                     );
             }
             Inspector::Actions => {
+                for (label, a) in [
+                    ("Queue / remove commit", super::Action::Queue),
+                    ("Cherry-pick…", super::Action::Pick),
+                    ("Revert…", super::Action::Revert),
+                    ("Soft reset…", super::Action::Soft),
+                    ("Mixed reset…", super::Action::Mixed),
+                ] {
+                    panel =
+                        panel.child(control(t, label, cx, move |s, w, cx| s.timeline(a, w, cx)));
+                }
+                panel = panel.child(meta(
+                    t,
+                    format!(
+                        "{} queued · pick and revert in queue order",
+                        self.history.queue.len()
+                    ),
+                ));
                 for (label, a) in [
                     ("Create branch here", BranchAction::Create),
                     ("Review detached checkout", BranchAction::Detach),
