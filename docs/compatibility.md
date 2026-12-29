@@ -74,3 +74,7 @@ Private replay supports bounded linear SHA-1 histories on the current Git baseli
 ## Historical investigation
 
 [Bisect](bisect.md) requires complete ancestry and supported SHA-1 checkout semantics. [Blame](blame.md) requires bounded regular text. Tested locally on Apple Silicon macOS with Git 2.39.5. Windows and Linux remain unverified for this increment.
+
+## GitHub platform
+
+The [GitHub platform](github-integration.md) was exercised on Apple Silicon macOS with synthetic provider replies and an isolated native Keychain entry. No live authorization or API writes were tested. Windows and Linux remain unverified here. Windows authenticated Git transport remains disabled.
