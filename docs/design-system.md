@@ -91,3 +91,7 @@ Document-mode Input supports multiline selection, tabs and bounded undo. Use sem
 ## Interactive rebase
 
 Use compact positional rows, action labels, move controls and a separate review action. Keep confirmation reachable above long mappings. Use the shared document input for resolution and message text. See [planner](interactive-rebase.md) and [session safety](rebase-sessions.md).
+
+## Historical investigation
+
+[Line origins](blame.md) use virtualized rows, a distinct attribution gutter and text labels for local edits. Use the shared keyboard focus and confirmation controls for investigation actions.
