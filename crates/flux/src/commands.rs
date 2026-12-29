@@ -554,7 +554,7 @@ pub const COMMANDS: &[Entry] = &[
     #[cfg(not(feature = "gallery"))]
     Entry {
         command: Command::Accounts,
-        name: "Accounts · GitHub and pull requests",
+        name: "Accounts · GitHub, issues, discussions and pull requests",
         icon: Icon::Account,
         hint: "",
     },
