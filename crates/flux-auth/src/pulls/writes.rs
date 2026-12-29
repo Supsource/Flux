@@ -41,6 +41,8 @@ pub struct NewPull {
     pub base: String,
     pub head: String,
     pub title: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub description: String,
     pub from: String,
     pub to: String,
 }
@@ -148,7 +150,7 @@ impl Session<'_> {
         Ok(())
     }
     // Reserve before sending. A lost response is never treated as a failed write.
-    fn submit(
+    pub(crate) fn submit(
         &self,
         path: String,
         verb: Verb,
@@ -164,7 +166,7 @@ impl Session<'_> {
         let mut file = tempfile::NamedTempFile::new_in(marker.parent().ok_or(Error::Metadata)?)
             .map_err(metadata)?;
         let scope = serde_json::to_value(key).map_err(metadata)?;
-        let receipt = json!({"version":1,"kind":category,"time":now()?,"account":self.project.account,"repository":self.project.repository,"pull":scope["number"],"head":scope.get("head").filter(|v|v.as_str().is_some_and(oid)).unwrap_or(&scope["from"])});
+        let receipt = json!({"version":1,"kind":category,"time":now()?,"account":self.project.account,"repository":self.project.repository,"resource":scope["kind"],"number":scope["number"],"pull":if scope.get("kind").is_none(){scope["number"].clone()}else{Value::Null},"head":scope.get("head").filter(|v|v.as_str().is_some_and(oid)).unwrap_or(&scope["from"])});
         writeln!(file, "{receipt}").map_err(metadata)?;
         file.as_file().sync_all().map_err(metadata)?;
         check(self.c)?;
@@ -190,10 +192,18 @@ impl Session<'_> {
         }
         Ok(value)
     }
-    pub(super) fn prepare(&self, base: String, head: String, title: String) -> Result<NewPull> {
+    pub(super) fn prepare(
+        &self,
+        base: String,
+        head: String,
+        title: String,
+        description: String,
+    ) -> Result<NewPull> {
         if !branch(&base)
             || !branch(&head)
             || base == head
+            || description.len() > 32000
+            || description.contains('\0')
             || title.trim().is_empty()
             || title.len() > 256
             || title.chars().any(char::is_control)
@@ -221,24 +231,37 @@ impl Session<'_> {
             base,
             head,
             title,
+            description,
             from,
             to,
         })
     }
     pub(super) fn create(&self, plan: NewPull) -> Result<u64> {
-        if self.prepare(plan.base.clone(), plan.head.clone(), plan.title.clone())? != plan {
+        if self.prepare(
+            plan.base.clone(),
+            plan.head.clone(),
+            plan.title.clone(),
+            plan.description.clone(),
+        )? != plan
+        {
             return Err(Error::Changed);
         }
-        let response = self.submit(
-            "pulls".into(),
-            Verb::Post,
-            json!({"base":plan.base,"head":plan.head,"title":plan.title}),
-            "create",
-            &plan,
-        )?;
+        // Preserve existing reservation fingerprints for title-only requests.
+        let mut payload = json!({"base":plan.base,"head":plan.head,"title":plan.title});
+        if !plan.description.is_empty() {
+            payload["body"] = json!(plan.description);
+        }
+        let response = self.submit("pulls".into(), Verb::Post, payload, "create", &plan)?;
         let n = response["number"].as_u64().ok_or(Error::Pending)?;
         let pull = self.detail(n, None).map_err(|_| Error::Pending)?;
         if response["id"] != pull.id
+            || pull.title != plan.title
+            || pull
+                .body
+                .as_deref()
+                .unwrap_or_default()
+                .replace("\r\n", "\n")
+                != plan.description.replace("\r\n", "\n")
             || pull.head.sha != plan.from
             || pull.base.sha != plan.to
             || pull.head.branch != plan.head
