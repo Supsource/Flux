@@ -56,3 +56,7 @@ Rewrites require an attached eligible local branch. A copied destination ID is f
 ## Pull request integration
 
 Pull review never switches branches. Use the existing branch workflow independently for locally available heads. Automatic checkout of pull refs is unsupported.
+
+## Development links
+
+The optional issues map in branch organization defaults to empty for existing profiles. Its full-ref keys track Flux rename and delete operations. Treat [associations](issues.md) as historical local metadata. The branch manager shows the issue number, numeric repository and original commit prefix when a matching hosting association is present. A unique association in the loaded catalog can suggest a published head for review.
