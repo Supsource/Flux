@@ -297,3 +297,7 @@ Apple Silicon macOS, Git 2.39.5, optimized synthetic fixtures. Run `cargo bench 
 The first two repeats are cache lookups. The large file bypasses retention. Boundary validation took 52.21 ms, start 45.32, resume and rank 23.83, skip 65.13, checkout 254.95 and restoration 163.50.
 
 With FLUX_PROFILE=1 on 100,001 commits the raw topological probe took 310.34 ms before fixture indexing and 10.83 ms after. Building the fixture index took 364.74 ms. Indexed Flux catalog inspection took 23.57 ms, first page 25.55 ms and layout 18.29 µs. The prior indexed first page measured 25.71 ms. No clear traversal improvement or regression in this sample. No implicit indexing. The million-commit case was not repeated. A native debug process sample reported 112,480 KiB RSS. GPU tracing required full Xcode and was unavailable.
+
+## GitHub platform
+
+The Phase 12A accounts benchmark measured 38.12 µs to load 100 accounts, 15 ns per resolution, 4.12 ms per switch and save, 5.87 ms to validate 333 synthetic pages of 30 and 0.497 ms to filter 9,990 records. Parsing increased from 1.90 ms for the old minimal payload with the addition of owner, identity, state validation and duplicate checks. The browser requests one page at a time. Measurements exclude network, vault and GPU latency.
