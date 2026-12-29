@@ -52,3 +52,7 @@ Recovery, stash-base and previous-reflog targets open existing local branch crea
 ## Interactive rebase
 
 Rewrites require an attached eligible local branch. A copied destination ID is fixed even when a branch label later moves. No other branch is automatically updated. See [planner](interactive-rebase.md) and [session safety](rebase-sessions.md).
+
+## Pull request integration
+
+Pull review never switches branches. Use the existing branch workflow independently for locally available heads. Automatic checkout of pull refs is unsupported.
