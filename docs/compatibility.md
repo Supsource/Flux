@@ -78,3 +78,7 @@ Private replay supports bounded linear SHA-1 histories on the current Git baseli
 ## GitHub platform
 
 The [GitHub platform](github-integration.md) was exercised on Apple Silicon macOS with synthetic provider replies and an isolated native Keychain entry. No live authorization or API writes were tested. Windows and Linux remain unverified here. Windows authenticated Git transport remains disabled.
+
+## Pull request integration
+
+Phase 12B was tested using synthetic GitHub replies on Apple Silicon macOS. No hosted review or merge was sent. Windows, Linux, live installation grants and queue enforcement remain unverified.
