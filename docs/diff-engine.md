@@ -72,3 +72,7 @@ History supplies FileComparison through the same virtualized viewer. Raw tree co
 ## Conflict workflows
 
 The editor shares syntax analysis. Three-way candidates use supervised merge-file and exact matching against the current document instead of pairwise hunk offsets. See [resolution](conflict-resolution.md), [editor](merge-editor.md) and [operation limits](interrupted-operations.md).
+
+## Historical investigation
+
+[Blame](blame.md) shares the syntax highlighter. Attribution uses Git porcelain independently of the visual edit script. [Line queries](historical-analysis.md) return commits without changing diff endpoints.
