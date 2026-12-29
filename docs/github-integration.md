@@ -28,3 +28,7 @@ These [accounts](screenshots/github-accounts.png), [filtered browser](screenshot
 ## Pull request integration
 
 From a verified overview open [Pull requests](pull-requests.md). The account and repository numbers are pinned across every network operation. An in-memory page is discarded when leaving the board.
+
+## Collaboration
+
+[Issues](issues.md) use REST and [Discussions](discussions.md) use GraphQL. Each request sequence starts from an explicit Project. No Git command runs for browsing. The browser handles [notifications](notifications.md).
