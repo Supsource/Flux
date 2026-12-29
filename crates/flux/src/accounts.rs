@@ -1,4 +1,5 @@
 //! Account settings, explicit selection and GitHub repository picker.
+mod collaboration;
 mod pulls;
 use crate::{
     library,
@@ -15,6 +16,7 @@ pub(crate) enum Page {
     #[default]
     List,
     Pulls,
+    Collaboration,
     SignIn(Option<u64>),
     Disconnect(u64),
     Browse(u64, u16),
@@ -27,6 +29,7 @@ pub(crate) enum Page {
 pub(crate) struct Panel {
     data: Accounts,
     pulls: Option<pulls::Board>,
+    collab: Option<collaboration::Board>,
     plan: Option<Publication>,
     name: Entity<Input>,
     page: Page,
@@ -50,6 +53,7 @@ impl Panel {
         Self {
             data: Accounts::default(),
             pulls: None,
+            collab: None,
             plan: None,
             name: cx.new(|cx| Input::new(Field::Single, "New repository name", cx)),
             page: Page::List,
@@ -73,6 +77,7 @@ impl Panel {
         self.code = None;
         self.repos.clear();
         self.pulls = None;
+        self.collab = None;
         self.plan = None;
         self.info = Default::default();
         self.local = None;
@@ -252,6 +257,9 @@ impl Shell {
 
     pub(crate) fn account_dialog(&self, t: Theme, cx: &mut Context<Self>) -> Stateful<Div> {
         let a = &self.accounts;
+        if let Some(board) = &a.collab {
+            return self.collab_dialog(board, t, cx);
+        }
         if let Some(board) = &a.pulls {
             return self.pull_dialog(board, t, cx);
         }
@@ -279,8 +287,14 @@ impl Shell {
             body = body.child("Working…");
         } else {
             match a.page {
-                Page::Pulls => {}
+                Page::Pulls | Page::Collaboration => {}
                 Page::List => {
+                    body = body.child(
+                        action(t, "notifications", |_, _, cx| {
+                            cx.open_url("https://github.com/notifications")
+                        })
+                        .child("Open GitHub Notifications in browser ↗"),
+                    );
                     if a.data.users.is_empty() {
                         body=body.child("No accounts connected").child(note("Connect to browse GitHub repositories. Local work, public URLs and SSH work independently.".into()));
                     }
@@ -444,6 +458,27 @@ impl Shell {
                                     let saved = e.hosted.get(r).copied();
                                     if let Some((account, number)) = saved {
                                         let remove = name.clone();
+                                        if account == id {
+                                            body = body.child(
+                                                action(
+                                                    t,
+                                                    ("local-activity", i),
+                                                    cx.listener(move |s, _, w, cx| {
+                                                        s.open_collab(
+                                                            flux_auth::pulls::Project {
+                                                                account,
+                                                                repository: number,
+                                                                name: String::new(),
+                                                            },
+                                                            flux_auth::collaboration::Task::Local,
+                                                            w,
+                                                            cx,
+                                                        )
+                                                    }),
+                                                )
+                                                .child("Local activity and drafts"),
+                                            )
+                                        }
                                         body = body.child(
                                             row()
                                                 .gap(SM)
@@ -622,6 +657,7 @@ impl Shell {
                             repository: number,
                             name: r.full_name.clone(),
                         };
+                        body = body.child(self.collab_links(t, project.clone(), cx));
                         body = body.child(
                             action(
                                 t,
