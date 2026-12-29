@@ -21,3 +21,7 @@ The GitHub picker revalidates the selected URL and numeric repository before cre
 ## Pull request integration
 
 [Hosted merge](../pull-request-merging.md) has a separate submission marker and expected head. Never infer Git push authorization from a pull role or synthesize a local rollback.
+
+## Hosting writes
+
+GraphQL errors can accompany partial success. Revalidate the target and inspect GitHub after an uncertain response. Receipts suppress identical requests across launches. Provider revision checks leave a race before sending. See [recovery limits](../collaboration.md).
