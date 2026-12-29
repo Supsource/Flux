@@ -157,3 +157,7 @@ Run `cargo test -p flux-auth` and `cargo bench -p flux-auth --bench accounts`. O
 ## Pull request integration
 
 Run `cargo test -p flux-auth pulls::`, `cargo test -p flux review_focus_and_cancellation` and `cargo bench -p flux-auth --bench reviews`. Use synthetic data. Live writes require explicit authorization and disposable resources. See [review limits](code-review.md).
+
+## Collaboration checks
+
+Run `cargo test -p flux-auth -p flux collaboration` without gallery features. Open Accounts via Cmd/Ctrl+Shift+P. With panel focus use / to filter a list, R to refresh detail and Escape to return from an input. Use isolated profiles and synthetic data. Check [setup](github-app-setup.md) before separately authorized live tests. [Screenshots](screenshots/collab-accounts.png) show the normal disconnected panel. Other collab captures use a temporary native fixture harness.
