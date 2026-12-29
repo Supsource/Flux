@@ -661,7 +661,7 @@ fn special(t: Theme, d: &Document, zoom: usize) -> Div {
         Body::Images(_) => "Image comparison",
         Body::Binary => "Binary file",
         Body::UnsupportedEncoding => "Unsupported encoding · expected UTF-8",
-        Body::Conflict => "Unmerged · resolve conflicts outside Flux",
+        Body::Conflict => "Unmerged · open Resolve conflicts to inspect stages",
         Body::Submodule => "Submodule",
         Body::Limited(diff::Limit::Image) => "Invalid image or image limit exceeded",
         Body::Limited(diff::Limit::Bytes) => "Preview exceeds 4 MiB",
