@@ -271,3 +271,15 @@ The native debug run used an isolated macOS profile and disposable repository. A
 Run `cargo bench -p flux-git --bench conflict`. One optimized disposable single-file run with Apple Git 2.39.5 measured 23.19 ms for snapshot plus inspection, 9.90 ms for stage reads and comparison, 7.58 ms total for 1,000 independent Both replacements on 14,310 bytes including string copies and 140.57 ms for staging and verification. This measures the region operation, excluding GPUI input, rendering and display latency. Two debug app resident memory samples were 109,920 and 98,144 KiB. Neither measures peak usage.
 
 The accompanying suites measured 651 ms for the 10k branch catalog, 312 ms for the first 128 history rows on 100,001 commits, 51.38 ms for line staging and 78.37 ms for 5,000-file unstage (previous sample 61.57 ms). Repeat the slower unstage case on an idle machine before attributing a regression. Build activity varied across these samples.
+
+## Private rebase benchmark
+
+Run `cargo bench -p flux-git --bench rebase`. One optimized Apple Silicon macOS run with Git 2.39.5 reversed independent file additions and reworded the first output. Times in milliseconds include supervised Git calls. Publication repeats the calculation.
+
+| Commits | Discovery | Preview | Checkpoint save + load | Publication |
+| ---: | ---: | ---: | ---: | ---: |
+| 2 | 0.83 | 407 | 34.68 | 582 |
+| 8 | 2.05 | 800 | 11.03 | 980 |
+| 16 | 3.94 | 1320 | 12.79 | 1524 |
+
+The conflict benchmark repeated 1,000 replacements on 14,310 bytes in 7.58 ms. The 5,000-file unstage sample was 64.48 ms versus 78.37 ms in the previous run. These single runs do not establish a regression trend. The native debug process sampled 96,240 KiB RSS near a private stop. No peak, GPU or input-to-frame measurements. Keep the 64 KiB and 1,024-line limits pending larger document shaping and undo measurements.
