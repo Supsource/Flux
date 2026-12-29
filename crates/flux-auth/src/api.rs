@@ -66,7 +66,7 @@ impl Http for Github {
  if let Some((verb,body))=call.payload{
  use pulls::Verb;
  let url=format!("https://api.github.com/{}",call.path);
- let builder=match verb{Verb::Post=>{expected=if call.path.ends_with("/reviews"){200}else{201};agent.post(url)},Verb::Patch=>agent.patch(url),Verb::Put=>agent.put(url)};
+ let builder=match verb{Verb::Post=>{expected=if call.path.ends_with("/reviews"){200}else{201};agent.post(url)},Verb::Patch=>agent.patch(url),Verb::Put=>agent.put(url),Verb::Graph=>agent.post(url)};
  builder.header("Authorization",bearer(t)?).header("X-GitHub-Api-Version","2026-03-10").header("Accept","application/vnd.github+json").header("Content-Type","application/json").send(body.to_string().as_bytes())
  }else{get(&call.path,t)?.call()}
  }
