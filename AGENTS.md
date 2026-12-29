@@ -109,3 +109,9 @@ Read docs/interactive-rebase.md, docs/commit-editing.md and docs/rebase-sessions
 Read docs/historical-analysis.md, docs/blame.md and docs/bisect.md. Reuse the shared engine, immutable IDs and actual Git ancestry. Keep inspection read-only and bounded on cancellable workers. Label partial searches, heuristic renames and copies, and distinguish attribution from verified authorship. Compare against standard Git in isolated fixtures and document unsupported cases.
 
 Use typed decisions. Recheck the candidate, session and worktree before classification. Never infer a test result or execute repository scripts. Protect the original ref before checkout. Preserve active recovery records across interruptions and isolate linked worktrees. Test dirty state, cancellation, ambiguous outcomes and exact restoration.
+
+## GitHub platform
+
+Read docs/github-integration.md, docs/github-app-setup.md and docs/github-publication.md. Keep provider logic in flux-auth and reuse its typed client. Bind jobs to explicit account and immutable repository IDs. Validate destinations before sending credentials. Keep permissions minimal and distinguish reported user roles from effective grants. Never follow untrusted API links, log private metadata or authorize operations from stale cached information.
+
+Keep local startup offline. Bound requests and cached rows, cancel stale jobs and avoid UI-thread I/O. Require explicit review for each hosted mutation. Preserve submission records, inspect uncertain outcomes before retry and maintain independent Git transport reconciliation. Use deterministic fixtures and isolated profiles. Report native vault tests, simulated API tests and authorized live provider evidence separately.
