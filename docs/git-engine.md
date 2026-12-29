@@ -91,3 +91,7 @@ Workspace groups unmerged index entries. Gitoxide reads stage blobs. Supervised 
 ## Interactive rebase
 
 Catalog::rebase reads pinned commits with Gitoxide. Supervised Git computes the merge base, private index transitions, textual merges, hashes and proposed commits. No sequence editor runs. See [planner](interactive-rebase.md) and [session safety](rebase-sessions.md).
+
+## Historical investigation
+
+The object layer supplies pinned historical data. Supervised Git supplies blame porcelain, rename similarity, line ranges, pickaxe and reachability ranking. Keep [bisect decisions](bisect.md) separate from read-only queries.
