@@ -43,3 +43,7 @@ Historical selection, comparison and tree browsing do not require checkout. The 
 ## [Advanced local operations](advanced-operations.md)
 
 Advanced writes establish a pending Git anchor before checkout or ref movement. Cancellation becomes advisory across this boundary. See [retention and interruption handling](recovery.md). This does not change earlier single-file restore storage.
+
+## Conflict workflows
+
+Document::publish uses the writer lease and index lock. Treat partial SaveAndStage as a possible disk change even if staging failed. See [resolution](conflict-resolution.md), [editor](merge-editor.md) and [operation limits](interrupted-operations.md).
