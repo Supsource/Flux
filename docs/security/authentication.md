@@ -23,3 +23,7 @@ Use synthetic data first. Exercise denied and cancelled device flows, rotation, 
 ## Pull request integration
 
 Render provider prose as bounded plain text. Never open embedded URLs or log reviews. Verify immutable identity, both tips and the provider patch before inline submission. Treat [drafts and receipts](../code-review.md) as sensitive.
+
+## Private conversations
+
+Account and repository numbers isolate archives. Disk readers and backups can expose content after revocation. Clear local data before disconnecting. Never copy credentials into browser links or fetch embedded resources. See [threats and limitations](../collaboration.md).
