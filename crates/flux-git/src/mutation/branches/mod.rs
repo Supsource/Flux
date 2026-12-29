@@ -21,6 +21,7 @@ pub enum Issue {
     StashStack,
     Uncertain,
     Conflict,
+    Nonlinear,
 }
 impl Issue {
     pub fn message(self) -> &'static str {
@@ -49,6 +50,9 @@ impl Issue {
             Self::StashStack => "Pop and drop require a single stash. Apply keeps all entries.",
             Self::PopIncomplete => {
                 "Applied. Stash removal unverified. Inspect before any further action."
+            }
+            Self::Nonlinear => {
+                "Select up to 16 linear commits ending at HEAD. Exclude roots and merge commits."
             }
             Self::Conflict => {
                 "Operation cannot proceed safely. Review conflicts or unsupported state."
