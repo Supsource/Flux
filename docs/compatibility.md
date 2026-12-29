@@ -82,3 +82,7 @@ The [GitHub platform](github-integration.md) was exercised on Apple Silicon macO
 ## Pull request integration
 
 Phase 12B was tested using synthetic GitHub replies on Apple Silicon macOS. No hosted review or merge was sent. Windows, Linux, live installation grants and queue enforcement remain unverified.
+
+## GitHub collaboration
+
+GitHub.com only. REST issues and GraphQL discussions were exercised against fixtures on macOS arm64. Live GitHub access, enterprise deployments, Windows and Linux remain unverified. [Notification compatibility](notifications.md).
