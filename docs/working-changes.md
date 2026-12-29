@@ -54,3 +54,7 @@ Use the [staging controls](staging.md) for files, hunks, lines and supported res
 ## [Commit history](history.md)
 
 The clock beside a file in the viewer searches HEAD for its literal path. A new untracked path can have no results. History remains read-only even if a historical name matches a dirty local file. F3 returns to Working Changes.
+
+## [Advanced local operations](advanced-operations.md)
+
+Use the Stashes button to start review. Local operations share the existing writer exclusion. Refresh after publication. Layer comparisons use the read-only historical viewer.
