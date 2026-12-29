@@ -65,3 +65,7 @@ F4 or Settings → Repository remotes opens [remote configuration and transfers]
 ## GitHub platform
 
 [Hosted associations](github-integration.md) persist per registry entry and remote name as a pair of account and repository numbers. Older entries default to no pairs. Changing an account preference never rewrites a Git URL. Verify moved destinations again.
+
+## Hosted activity
+
+Saved numeric links expose Local activity without fetching remote data. Removing a repository from the library does not purge [collaboration data](collaboration.md).
