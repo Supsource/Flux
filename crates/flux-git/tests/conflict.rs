@@ -289,3 +289,32 @@ fn cancellation_and_manual_blocks() {
     f.write("a", contents);
     assert!(!w.open(Path::new("a"), c).unwrap().editable());
 }
+#[test]
+fn private_drafts_detect_stale_bytes_and_revisions() {
+    let f = conflict();
+    let c = &Cancel::default();
+    let path = Path::new("a");
+    let dir = f.temp.path().join("drafts");
+    let d = workspace(&f).open(path, c).unwrap();
+    d.write_draft(&dir, 0, Some("first".into())).unwrap();
+    assert!(d.write_draft(&dir, 0, Some("lost".into())).is_err());
+    let (v, ok) = workspace(&f)
+        .open(path, c)
+        .unwrap()
+        .read_draft(&dir)
+        .unwrap()
+        .unwrap();
+    assert!(ok);
+    assert_eq!(v.text, "first");
+    f.write("a", "external\n");
+    let newer = workspace(&f).open(path, c).unwrap();
+    assert!(!newer.read_draft(&dir).unwrap().unwrap().1);
+    assert!(
+        newer
+            .write_draft(&dir, v.revision(), Some("overwrite".into()))
+            .is_err()
+    );
+    newer.write_draft(&dir, v.revision(), None).unwrap();
+    assert!(d.read_draft(&dir).unwrap().is_none());
+    assert_eq!(fs::read(f.root.join(path)).unwrap(), b"external\n");
+}
