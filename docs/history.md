@@ -34,7 +34,7 @@ Select a changed file for a read-only [diff](diff-engine.md). The default base i
 
 **Browse tree** reads one directory at a time. Tree root returns to the top. A blob opens as a comparison with empty content. Existing viewer options copy paths and supported text. Symlinks display their stored bytes and gitlinks remain submodule entries. Flux never follows them into local files. Each directory is limited to 20,000 entries and the inspector exposes its first 256. There is no recursive preload.
 
-The clock icon in Working Changes, a historical file list or a historical directory starts path history. Working Changes starts from HEAD. Historical paths retain the current scope. Git applies path history simplification. A deleted file can be found by its old path. Flux disables rename following because similarity is heuristic and merge paths can have different origins. Search each known spelling separately. File history accepts UTF-8 paths. Raw Git path parsing preserves native paths elsewhere.
+The clock icon in Working Changes, a historical file list or a historical directory starts path history. Working Changes starts from HEAD. Historical paths retain the current scope. Git applies path history simplification. A deleted file can be found by its old path. Exact path disables rename following because similarity is heuristic and merge paths can have different origins. Search each known spelling separately. File history accepts UTF-8 paths. Raw Git path parsing preserves native paths elsewhere.
 
 ## Engine and lifetime
 
@@ -65,3 +65,7 @@ A reviewed single conflicting cherry-pick or revert can enter the editor. The so
 ## Interactive rebase
 
 Select the oldest included row and press R or use the Space menu. A saved checkpoint takes precedence. Review the full mapping before publication. See [planner](interactive-rebase.md) and [session safety](rebase-sessions.md).
+
+## Historical investigation
+
+Press **I** for [blame](blame.md) and optional rename following. Use [content queries](historical-analysis.md) in search. **G** opens [manual bisect](bisect.md).
