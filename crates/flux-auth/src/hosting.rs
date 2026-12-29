@@ -20,6 +20,7 @@ pub struct Parent {
 }
 #[derive(Deserialize, Default)]
 pub struct Repo {
+    pub allow_merge_commit: Option<bool>,
     pub id: u64,
     pub full_name: String,
     pub private: bool,
