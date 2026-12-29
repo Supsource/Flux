@@ -47,3 +47,7 @@ Advanced writes establish a pending Git anchor before checkout or ref movement. 
 ## Conflict workflows
 
 Document::publish uses the writer lease and index lock. Treat partial SaveAndStage as a possible disk change even if staging failed. See [resolution](conflict-resolution.md), [editor](merge-editor.md) and [operation limits](interrupted-operations.md).
+
+## Interactive rebase
+
+A rebase pause has no public changes. Only an unpaused Preview can execute under the common lease with a protected old tip, real index lock and prepared HEAD transaction. See [planner](interactive-rebase.md) and [session safety](rebase-sessions.md).
