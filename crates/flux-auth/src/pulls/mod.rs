@@ -140,7 +140,7 @@ pub enum Query {
     Save(Revision, Draft),
     Delete(Revision),
     Send(Revision, Intent, String, Option<Anchor>),
-    Prepare(String, String, String),
+    Prepare(String, String, String, String),
     Create(NewPull),
 }
 pub enum Content {
@@ -189,22 +189,27 @@ pub(super) enum Verb {
     Post,
     Patch,
     Put,
+    Graph,
 }
-struct Session<'a> {
-    service: &'a Service,
-    token: &'a str,
-    project: &'a Project,
-    c: &'a Cancel,
+pub(crate) struct Session<'a> {
+    pub(crate) service: &'a Service,
+    pub(crate) token: &'a str,
+    pub(crate) project: &'a Project,
+    pub(crate) c: &'a Cancel,
 }
 impl Session<'_> {
-    fn call<T: serde::de::DeserializeOwned>(
+    pub(crate) fn call<T: serde::de::DeserializeOwned>(
         &self,
         path: String,
         payload: Option<(Verb, Value)>,
         info: &mut PageInfo,
     ) -> Result<T> {
         check(self.c)?;
-        let path = format!("repos/{}/{}", self.project.name, path);
+        let path = if matches!(payload, Some((Verb::Graph, _))) {
+            "graphql".to_owned()
+        } else {
+            format!("repos/{}/{}", self.project.name, path)
+        };
         let bytes = self.service.http.send(Request::Pull(
             self.token,
             Call {
@@ -215,7 +220,7 @@ impl Session<'_> {
         ))?;
         decode(&bytes)
     }
-    fn get<T: serde::de::DeserializeOwned>(&self, path: String) -> Result<T> {
+    pub(crate) fn get<T: serde::de::DeserializeOwned>(&self, path: String) -> Result<T> {
         self.call(path, None, &mut PageInfo::default())
     }
     fn detail(&self, n: u64, expected: Option<&Revision>) -> Result<Pull> {
@@ -358,8 +363,8 @@ impl Service {
                 session.send(&repo, &r, intent, body, anchor)?;
                 Content::Confirmed(r.number)
             }
-            Query::Prepare(base, head, title) => {
-                Content::Prepared(session.prepare(base, head, title)?)
+            Query::Prepare(base, head, title, body) => {
+                Content::Prepared(session.prepare(base, head, title, body)?)
             }
             Query::Create(plan) => Content::Confirmed(session.create(plan)?),
         };
