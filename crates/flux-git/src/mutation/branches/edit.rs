@@ -149,7 +149,7 @@ impl Catalog {
         b.cancel.check()?;
         child.publish().map_err(|_| Issue::Uncertain)
     }
-    fn checkout(&self, b: &Backend, name: Option<&str>, tip: &str) -> Result<()> {
+    pub(super) fn checkout(&self, b: &Backend, name: Option<&str>, tip: &str) -> Result<()> {
         let old = self.head().ok_or(Issue::Missing)?;
         remote::pull::clean(&self.snap, b)?;
         remote::pull::trees(b, &[&old.tip, tip])?;
