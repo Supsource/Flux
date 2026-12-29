@@ -69,3 +69,7 @@ Select the oldest included row and press R or use the Space menu. A saved checkp
 ## Historical investigation
 
 Press **I** for [blame](blame.md) and optional rename following. Use [content queries](historical-analysis.md) in search. **G** opens [manual bisect](bisect.md).
+
+## Pull request integration
+
+The hosted Commits tab displays provider IDs and messages. Use a known local SHA separately in History. No missing object is fetched implicitly.
