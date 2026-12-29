@@ -53,7 +53,7 @@ fn main() {
                 "[{}]",
                 (0..30)
                     .map(|j| format!(
-                        r#"{{"full_name":"demo/project{}","private":false}}"#,
+                        r#"{{"id":1{0},"owner":{{"id":2,"login":"demo","type":"User"}},"archived":false,"fork":false,"disabled":false,"full_name":"demo/project{0}","private":false}}"#,
                         30 * i + j
                     ))
                     .collect::<Vec<_>>()
