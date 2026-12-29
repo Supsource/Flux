@@ -24,3 +24,7 @@ After cancellation, loss of connectivity or a missed response, inspect the accou
 Creation, local configuration, push and tracking have independent outcomes. If configuration fails, preserve the hosted repository and review the local remote list. If push fails or is uncertain, verify the remote tip before another attempt. If tracking fails after a successful push, repair tracking separately. Flux never deletes hosted objects as rollback.
 
 Simulated native examples show [visibility selection](screenshots/github-visibility.png), [creation review](screenshots/github-review.png) and [fork review](screenshots/github-fork.png).
+
+## Pull request integration
+
+Publish the head branch separately before [creating a pull request](pull-requests.md). Creation compares two existing GitHub branches and never pushes local commits.
