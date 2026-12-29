@@ -21,3 +21,7 @@ Use `cargo test -p flux-git --test history`, `cargo test -p flux-git octopus` an
 ## [Advanced local operations](advanced-operations.md)
 
 Replay selections store immutable IDs in click order. Lanes and decoration order do not determine operation order. Recovery anchors are available through an explicit tip walk.
+
+## Interactive rebase
+
+The planner uses original and proposed positions and immutable mappings. Synthetic preview commits are excluded from the live graph until publication. See [planner](interactive-rebase.md) and [session safety](rebase-sessions.md).
