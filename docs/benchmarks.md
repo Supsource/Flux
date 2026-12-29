@@ -307,3 +307,11 @@ The Phase 12A accounts benchmark measured 38.12 µs to load 100 accounts, 15 ns 
 Run `cargo bench -p flux-auth --bench reviews`. Apple Silicon release means on synthetic data were 37.42 µs for 20 summaries, 6.30 µs for 20 revision keys, 74.24 µs for ten 20-commit pages, 94.88 µs for ten 20-comment pages and 313.87 µs for 1,000 files across 50 pages. Preparing a 2,000-line patch and split alignment took 310.46 µs. Selecting 30 prepared lines took 43 ns. These exclude HTTP, storage and GPU work. The existing accounts benchmark parsed 333 pages in 6.25 ms versus 5.87 ms previously. Single runs do not establish a regression.
 
 Debug macOS whole-process RSS in the simulated native harness ranged from 86,640 to 95,680 KiB across four screen launches. This is neither peak memory nor an isolated allocation measurement. GPU frame timing was not measured.
+
+## Collaboration preview
+
+Run `cargo bench -p flux-auth --bench collaboration`. On Apple Silicon the mean over 10,000 iterations decoding 20 cached synthetic topics, filtering and generating suggestions was 30.644 µs per page. No HTTP or rendering is included. The account benchmark parsed 333 pages in 6.11 ms. Twenty review summaries took 38.20 µs versus 37.42 µs previously. One run cannot establish a regression. Whole-process debug RSS samples from native simulated screens ranged from 82,224 to 96,624 KiB. No peak or frame-time measurement.
+
+A follow-up run with the additional issue fields measured 31.967 µs per cached page, 6.15 ms for 333 repository pages and 45.16 µs for 20 review summaries. The latter increased from 38.20 µs. Workspace validation overlapped this run, so repeat in isolation before attributing a regression.
+
+Repeating the two auth benches after the workspace suites finished yielded 28.986 µs per collaboration page and 18.425 µs per 20 review summaries. The variation warrants repeated sampling on an idle machine before drawing regression conclusions.
