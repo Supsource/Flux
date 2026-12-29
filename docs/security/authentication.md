@@ -15,3 +15,7 @@ Protect access and refresh grants, temporary device secrets, clipboard codes, us
 ## Release gates
 
 Use synthetic data first. Exercise denied and cancelled device flows, rotation, malformed responses, hostile destinations, group rejection, cleanup, missing storage and offline startup. Then use only an explicitly authorized disposable GitHub installation and repository for real sign-in, private clone, redirect rejection, revocation and scope checks. Inspect local configuration, logs and process diagnostics without printing credentials. Test the credential store and process isolation on each OS. Do not enable Windows account transport until a supervised, access-controlled equivalent is validated. Never use unrelated accounts or modify global helpers for testing.
+
+## GitHub platform
+
+[Hosted operations](../github-publication.md) validate owner, repository number and name at the relevant boundary. URLs derive from validated names. Ignore arbitrary links in API fields. Treat numeric associations, user data, local submission markers and even hashed destination names as sensitive metadata.
