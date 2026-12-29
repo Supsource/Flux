@@ -7,6 +7,7 @@ use std::{
 pub(super) struct Backend<'a> {
     pub loc: &'a Location,
     pub cancel: Cancel,
+    isolated: bool,
     git: crate::cli::Git,
     dir: tempfile::TempDir,
     pub index: PathBuf,
@@ -36,6 +37,7 @@ impl<'a> Backend<'a> {
         let b = Self {
             loc,
             cancel: c.clone(),
+            isolated: false,
             git,
             dir,
             index,
@@ -44,6 +46,10 @@ impl<'a> Backend<'a> {
             return Err(Failure::MissingGit);
         }
         Ok(b)
+    }
+    pub fn local_config(mut self) -> Self {
+        self.isolated = true;
+        self
     }
     pub fn cmd(&self, args: &[&str]) -> Command {
         let mut cmd = Command::new(&self.git.executable);
@@ -60,6 +66,12 @@ impl<'a> Backend<'a> {
             if let Some(v) = std::env::var_os(k) {
                 cmd.env(k, v);
             }
+        }
+        if self.isolated {
+            cmd.env("GIT_CONFIG_NOSYSTEM", "1").env(
+                "GIT_CONFIG_GLOBAL",
+                if cfg!(windows) { "NUL" } else { "/dev/null" },
+            );
         }
         cmd.env("GIT_DIR", &self.loc.git_dir)
             .env("GIT_WORK_TREE", &self.loc.root)
