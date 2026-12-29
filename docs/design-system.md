@@ -83,3 +83,7 @@ The timeline uses a uniform list, theme graph colors, hollow merge nodes and tex
 ## [Advanced local operations](advanced-operations.md)
 
 The operations view uses History controls, semantic warning text, virtual rows and scrollable inspectors. Confirmation names the effect before the final button. Keep keyboard and palette routes on the same preview path.
+
+## Conflict workflows
+
+Document-mode Input supports multiline selection, tabs and bounded undo. Use semantic Git colors plus source labels, numbered lines and textual warnings. See [resolution](conflict-resolution.md), [editor](merge-editor.md) and [operation limits](interrupted-operations.md).
