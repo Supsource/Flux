@@ -26,3 +26,7 @@ User credential helpers including Git Credential Manager, osxkeychain and arbitr
 ## GitHub platform
 
 During successful refresh, cancellation after rotation still permits identity validation and secure replacement. No subsequent transfer should start after cancellation. [Submission receipts](github-publication.md) contain no credential material.
+
+## Pull request integration
+
+[Review drafts](code-review.md) are private plaintext files in the profile. Receipts and drafts survive account removal. Their paths include the service namespace and numeric IDs. Remove drafts explicitly before disconnecting.
