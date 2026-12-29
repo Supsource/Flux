@@ -44,3 +44,7 @@ The final local QA run exercised a detached checkout with an unstaged file and t
 ## [Commit history](history.md)
 
 Actions in the inspector pass a full commit ID into the existing create and detach forms even when the branch catalog is loading asynchronously. Verify the source override before confirmation. The reference shown as the initial selection can differ from the override. Branch creation starts with switching and tracking disabled.
+
+## [Advanced local operations](advanced-operations.md)
+
+Recovery, stash-base and previous-reflog targets open existing local branch creation at a full commit ID. Branch creation, switch and subsequent application require separate decisions. Recovery refs stay outside the ordinary branch catalog.

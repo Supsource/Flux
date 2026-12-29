@@ -31,3 +31,7 @@ Branch edits close the composer and retain the worktree draft. Recheck the activ
 ## [Commit history](history.md)
 
 Commit detail reads an immutable object and can show separate author and committer identities. Signature headers are unverified. Selecting a commit never copies its message into a draft or starts an amend. Copy message is an explicit clipboard operation.
+
+## [Advanced local operations](advanced-operations.md)
+
+Replay uses commit-tree with explicit identities and ordered parents. It refuses unsupported signing or hooks and never consumes the worktree commit draft. Its recovery point is independent of single-commit Undo.

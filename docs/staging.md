@@ -21,3 +21,7 @@ Explicit text or EOL rules can normalize CRLF on whole-file staging even with au
 For a supported tracked text modification or deletion choose Unstaged and Restore. This replaces one working file with index content. Review the path before confirming. Use the recovery command in the palette before restoring another file. Recovery checks the current index, file bytes and permissions. Later edits can prevent it. See [safety and retention](repository-mutations.md). No directory, untracked, partial or bulk discard is available.
 
 [Files](screenshots/staging-files.png) · [Hunks](screenshots/staging-hunks.png) · [Selected lines](screenshots/staging-lines.png) · [Restore](screenshots/staging-restore.png) · [Lock refusal](screenshots/staging-lock.png)
+
+## [Advanced local operations](advanced-operations.md)
+
+Stash restores can rebuild a separate index tree. Apply without index leaves changes unstaged. Mixed reset refuses staged changes. Refresh the selection and review the new index before staging again.

@@ -61,4 +61,8 @@ The [branch subset](branches.md) requires Git 2.39+, SHA-1 commit identities and
 
 ## [Commit history](history.md)
 
-The history catalog inherits Git 2.39+, SHA-1 and UTF-8 ref limits. Bare and shallow fixtures have engine coverage. Missing parents, unsupported object storage and incomplete clones can restrict inspection. No implicit fetching, signature verification or remote tag operations. Native testing covered Apple Silicon macOS only. Windows and Linux CI, production GitHub authorization, live SSH, token rotation and authenticated Windows transport remain outstanding.
+The history catalog requires Git 2.39+ and UTF-8 refs. The SHA-256 fixture checks catalog inspection, traversal, jump, root detail and changed paths. SHA-256 tags, reflogs, comparisons and advanced writes are outside the verified subset. Bare and shallow fixtures have engine coverage. Missing parents, unsupported object storage and incomplete clones can restrict inspection. No implicit fetching, signature verification or remote tag operations. Native testing covered Apple Silicon macOS only. Windows and Linux CI, production GitHub authorization, live SSH, token rotation and authenticated Windows transport remain outstanding.
+
+## [Advanced local operations](advanced-operations.md)
+
+Apple Silicon macOS with Apple Git 2.39.5 was exercised using disposable worktrees. Advanced writes require a supported SHA-1 local branch and regular files. No new Windows or Linux evidence. Hard reset and general conflict workflows remain unavailable.

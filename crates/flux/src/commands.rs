@@ -54,6 +54,118 @@ pub const THEMES: [(Appearance, Icon); 3] = [
 pub const COMMANDS: &[Entry] = &[
     #[cfg(not(feature = "gallery"))]
     Entry {
+        command: Command::Timeline(crate::history::Action::VerifyRecord),
+        name: "Verify recovery point against current state",
+        icon: Icon::History,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Timeline(crate::history::Action::ReloadLog),
+        name: "Refresh log entries",
+        icon: Icon::History,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Timeline(crate::history::Action::Recover),
+        name: "Create recovery branch at selected object",
+        icon: Icon::History,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Timeline(crate::history::Action::InspectStash),
+        name: "Inspect tracked stash diff",
+        icon: Icon::History,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Timeline(crate::history::Action::DropStash),
+        name: "Review dropping stash",
+        icon: Icon::History,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Timeline(crate::history::Action::PopStash),
+        name: "Preview pop stash with index",
+        icon: Icon::History,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Timeline(crate::history::Action::ApplyStash),
+        name: "Preview apply stash",
+        icon: Icon::History,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Timeline(crate::history::Action::SaveStash),
+        name: "Preview new stash",
+        icon: Icon::History,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Timeline(crate::history::Action::Queue),
+        name: "Queue or remove selected commit",
+        icon: Icon::History,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Timeline(crate::history::Action::Mixed),
+        name: "Preview mixed reset",
+        icon: Icon::History,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Timeline(crate::history::Action::Soft),
+        name: "Preview soft reset",
+        icon: Icon::History,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Timeline(crate::history::Action::Revert),
+        name: "Preview revert",
+        icon: Icon::History,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Timeline(crate::history::Action::Pick),
+        name: "Preview cherry-pick",
+        icon: Icon::History,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Timeline(crate::history::Action::Reflog),
+        name: "Explore local reflog",
+        icon: Icon::History,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Timeline(crate::history::Action::Ledger),
+        name: "Operation history and recovery",
+        icon: Icon::History,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Timeline(crate::history::Action::Stashes),
+        name: "Stashes · save, inspect or apply",
+        icon: Icon::History,
+        hint: "Shift F3",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
         command: Command::Timeline(crate::history::Action::Search),
         name: "Search history",
         icon: Icon::History,

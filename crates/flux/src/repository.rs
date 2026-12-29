@@ -562,6 +562,18 @@ impl Shell {
                             "History"
                         }),
                     )
+                    .when(!self.review.comparing(), |e| {
+                        e.child(
+                            action(
+                                t,
+                                "ops",
+                                cx.listener(|s, _, w, cx| {
+                                    s.timeline(crate::history::Action::Stashes, w, cx)
+                                }),
+                            )
+                            .child("Stashes"),
+                        )
+                    })
                     .child(self.sync_button(t, cx))
                     .child(refresh)
                     .child(close),

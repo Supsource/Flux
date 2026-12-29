@@ -198,6 +198,9 @@ impl Catalog {
         ))
     }
     pub fn tag(&self, name: &str, edit: TagEdit, c: &Cancel) -> Result<()> {
+        if self.entries().iter().any(|e| e.tip.len() != 40) {
+            return Err(Failure::Unsupported.into());
+        }
         let _lease = Lease::take(&self.snap.location)?;
         let b = Backend::new(&self.snap, c)?;
         self.fresh(&b)?;

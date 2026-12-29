@@ -82,7 +82,7 @@ impl Catalog {
         if let Some(e) = self.get(key) {
             return Ok(e.tip.clone());
         }
-        if !(4..=40).contains(&key.len()) || !key.bytes().all(|v| v.is_ascii_hexdigit()) {
+        if !(4..=64).contains(&key.len()) || !key.bytes().all(|v| v.is_ascii_hexdigit()) {
             return Err(Issue::Missing);
         }
         let b = Backend::inspect(&self.snap, c)?;

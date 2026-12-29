@@ -39,3 +39,7 @@ Recovery checks ownership, private permissions, link count, checksum, tracked en
 ## [Commit history](history.md)
 
 Historical selection, comparison and tree browsing do not require checkout. The only new mutation is [local tag management](tags.md). Reuse the prepared ref transaction and expected raw object ID. Never infer permission to delete a remote tag or replace an existing tag.
+
+## [Advanced local operations](advanced-operations.md)
+
+Advanced writes establish a pending Git anchor before checkout or ref movement. Cancellation becomes advisory across this boundary. See [retention and interruption handling](recovery.md). This does not change earlier single-file restore storage.

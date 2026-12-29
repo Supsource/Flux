@@ -292,7 +292,10 @@ impl Shell {
         }
         #[cfg(not(feature = "gallery"))]
         if self.overlay.is_none()
-            && (if key == "f3" {
+            && (if key == "f3" && e.keystroke.modifiers.shift {
+                self.timeline(crate::history::Action::Stashes, w, cx);
+                true
+            } else if key == "f3" {
                 self.toggle_history(w, cx);
                 true
             } else if self.history.active && !self.review.comparing() {

@@ -79,3 +79,7 @@ Use [Catalog](branches.md) for local and remote-tracking refs. Gitoxide supplies
 ## [Commit history](history.md)
 
 Catalog::walk streams topological Git output with pinned tips, a bounded channel and per-page timeout. Gitoxide reads raw commit and tag objects with size checks. Traversal uses Git's parent view and the inspector reads original parent headers. Keep those sources distinct at shallow boundaries. Run cargo test -p flux-git --test history for differential and integrity cases.
+
+## [Advanced local operations](advanced-operations.md)
+
+Use `flux_git::advanced` and the snapshot-scoped catalog. Gitoxide parses commit headers and reflog entries. Supervised Git computes trees and coordinates index and ref updates. No general revision or shell interface is exposed.

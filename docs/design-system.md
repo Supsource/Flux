@@ -79,3 +79,7 @@ Use a searchable virtual list for choosing references. Pair identity and text st
 ## [Commit history](history.md)
 
 The timeline uses a uniform list, theme graph colors, hollow merge nodes and textual decorations. The compact layout drops author and date columns before sacrificing subject space. Keep the inspector independently scrollable and the footer reachable. Compare [dark](screenshots/history-dark.png), [light](screenshots/history-light.png) and [page boundary](screenshots/history-large.png) captures.
+
+## [Advanced local operations](advanced-operations.md)
+
+The operations view uses History controls, semantic warning text, virtual rows and scrollable inspectors. Confirmation names the effect before the final button. Keep keyboard and palette routes on the same preview path.
