@@ -1,3 +1,4 @@
+mod analysis;
 mod rewrite;
 use super::Action;
 use super::{
@@ -7,6 +8,7 @@ use super::{
 use flux_git::advanced::{Layer, Movement, Preview, Request};
 
 pub(super) struct Desk {
+    lab: Option<analysis::Lab>,
     summary: Option<(String, Preview, bool)>,
     rewrite: Option<rewrite::Planner>,
     page: Action,
@@ -27,6 +29,7 @@ impl Desk {
     }
     fn new(page: Action, cx: &mut Context<Shell>) -> Self {
         Self {
+            lab: None,
             summary: None,
             rewrite: None,
             page,
@@ -356,6 +359,9 @@ impl Shell {
     pub(super) fn desk_key(&mut self, key: &str, w: &mut Window, cx: &mut Context<Self>) -> bool {
         let h = &mut self.history;
         let Some(d) = &mut h.desk else { return false };
+        if d.lab.is_some() {
+            return self.lab_key(key, w, cx);
+        }
         if d.rewrite.is_some() && d.preview.is_none() {
             return self.rewrite_key(key, w, cx);
         }
@@ -390,6 +396,9 @@ impl Shell {
     }
     pub(super) fn desk_view(&self, d: &Desk, t: Theme, cx: &mut Context<Self>) -> Div {
         let h = &self.history;
+        if let Some(lab) = &d.lab {
+            return self.lab_view(lab, t, cx);
+        }
         let mut bar = row().px(SM).h(BAR);
         for (label, page) in [
             ("Stashes", Action::Stashes),
