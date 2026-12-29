@@ -22,3 +22,7 @@ Before use, Flux checks supplied lifetimes with a 60-second margin, [refreshes e
 The SSH command uses BatchMode, strict host checking and [OpenSSH -F none](https://man.openbsd.org/ssh). Standard SSH URLs and user@host:path can use a running agent, default key paths and known hosts. Verify a new fingerprint outside Flux against a trusted source. Stop on changed keys. Check installed ssh, agent socket, loaded identities, hostname and permissions if authentication fails. Custom aliases, IdentityFile, ProxyCommand and Match exec are excluded to avoid executing user or repository-controlled programs. No keys are imported or created. Diagnostic matching is best effort for English messages. A split or localized message can yield the generic clone failure.
 
 User credential helpers including Git Credential Manager, osxkeychain and arbitrary shell commands are excluded. They can spawn other programs, prompt or return an unintended account. Flux does not modify their configuration. Use the explicit picker, trusted SSH or clone externally and open locally. See [security assumptions](security/authentication.md).
+
+## GitHub platform
+
+During successful refresh, cancellation after rotation still permits identity validation and secure replacement. No subsequent transfer should start after cancellation. [Submission receipts](github-publication.md) contain no credential material.
