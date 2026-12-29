@@ -23,6 +23,9 @@ pub const VERIFY: &str = "https://github.com/login/device";
 pub type Result<T> = std::result::Result<T, Error>;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Error {
+    Name,
+    Submitted,
+    Rejected,
     Configuration,
     Missing,
     Locked,
@@ -31,6 +34,7 @@ pub enum Error {
     Network,
     Timeout,
     Rate,
+    Retry(u64),
     Invalid,
     Denied,
     Expired,
@@ -43,6 +47,15 @@ pub enum Error {
 impl Error {
     pub fn message(self) -> &'static str {
         match self {
+            Self::Name => {
+                "Use 1–100 letters, numbers, dots, underscores or hyphens without a .git suffix."
+            }
+            Self::Submitted => {
+                "Submission recorded. Inspect GitHub before continuing. Flux will not resubmit this name."
+            }
+            Self::Rejected => {
+                "GitHub rejected this name or operation. Check the destination and permissions."
+            }
             Self::Configuration => {
                 "GitHub App unavailable. Configure FLUX_GITHUB_CLIENT_ID and enable device flow."
             }
@@ -54,7 +67,9 @@ impl Error {
             }
             Self::Network => "GitHub unavailable. Check network and TLS settings.",
             Self::Timeout => "GitHub timed out. Retry when connected.",
-            Self::Rate => "GitHub rate limit reached. Try again later.",
+            Self::Retry(_) | Self::Rate => {
+                "GitHub rate limit reached. Wait at least a minute or until quota resets. No automatic retry."
+            }
             Self::Invalid => "Invalid or revoked credential. Reconnect this account.",
             Self::Denied => {
                 "Access denied. Check GitHub App installation and repository permissions."
@@ -63,7 +78,7 @@ impl Error {
             Self::Cancelled => "Cancelled.",
             Self::Response => "Unexpected or oversized GitHub response. Retry later.",
             Self::Mismatch => {
-                "GitHub returned a different account. Sign in with the selected account."
+                "GitHub identity changed. Verify the account and repository before continuing."
             }
             Self::Destination => "Unsupported destination. Choose a GitHub.com HTTPS repository.",
             Self::Busy => "Another account operation is running. Retry shortly.",
@@ -108,28 +123,29 @@ struct User {
     login: String,
     name: Option<String>,
 }
-#[derive(Deserialize)]
-pub struct Repo {
-    pub full_name: String,
-    pub private: bool,
-}
-impl Repo {
-    pub fn url(&self) -> String {
-        format!("https://github.com/{}.git", self.full_name)
-    }
-    pub fn matches(&self, lowercase: &str) -> bool {
-        self.full_name.to_ascii_lowercase().contains(lowercase)
-    }
-}
+mod hosting;
+mod publication;
+pub use hosting::*;
+pub use publication::*;
 pub enum Action {
+    Publish(Publication),
     Load,
     Connect(Option<u64>),
     Validate(u64),
     Default(u64),
     Remove(u64),
     Browse(u64, u16),
+    Inspect(u64, String, Option<u64>),
+    Remote(u64, std::sync::Arc<flux_git::Snapshot>, String, Option<u64>),
+}
+#[derive(Default)]
+pub struct PageInfo {
+    pub next: bool,
+    pub remaining: Option<u64>,
+    pub reset: Option<u64>,
 }
 pub struct Reply {
+    pub page: PageInfo,
     pub accounts: Accounts,
     pub repos: Vec<Repo>,
 }
@@ -254,6 +270,7 @@ impl Service {
         self.configured()?;
         check(c)?;
         let mut replace = new.is_some();
+        let mut rotated = false;
         let mut grant = match new {
             Some(g) => g,
             None => {
@@ -277,10 +294,15 @@ impl Service {
             check(c)?;
             grant = api::refresh(&*self.http, &self.client, &grant.refresh_token)?;
             replace = true;
+            rotated = true;
         }
-        check(c)?;
+        if !rotated {
+            check(c)?;
+        }
         let user: User = decode(&self.http.send(Request::User(&grant.access_token))?)?;
-        check(c)?;
+        if !rotated {
+            check(c)?;
+        }
         let id = user.id;
         if !valid(id, &user.login) {
             return Err(Error::Response);
@@ -335,8 +357,10 @@ impl Service {
         check(c)?;
         let mut a = load(&self.path)?;
         let mut repos = Vec::new();
+        let mut info = PageInfo::default();
         match action {
             Action::Load => {}
+            Action::Publish(p) => repos.push(self.publish(&p, &mut a, c)?),
             Action::Default(id) => {
                 if !a.users.contains_key(&id) {
                     return Err(Error::Missing);
@@ -363,17 +387,42 @@ impl Service {
             Action::Validate(id) => {
                 self.verify(&mut a, Some(id), None, c)?;
             }
+            Action::Remote(id, snap, remote, expected) => {
+                let state =
+                    flux_git::remote::State::inspect(snap, c).map_err(|_| Error::Destination)?;
+                let url = state
+                    .remote(&remote)
+                    .and_then(|r| r.destination(false))
+                    .map_err(|_| Error::Destination)?;
+                let name = remote_name(url)?;
+                let grant = self.verify(&mut a, Some(id), None, c)?;
+                check(c)?;
+                repos.push(self.lookup(&grant.access_token, name, expected)?);
+            }
+            Action::Inspect(id, name, expected) => {
+                let grant = self.verify(&mut a, Some(id), None, c)?;
+                check(c)?;
+                repos.push(self.lookup(&grant.access_token, &name, expected)?);
+            }
             Action::Browse(id, page) => {
                 if page == 0 {
                     return Err(Error::Response);
                 }
                 let grant = self.verify(&mut a, Some(id), None, c)?;
                 check(c)?;
-                repos = page_data(&self.http.send(Request::Repos(&grant.access_token, page))?)?;
+                repos = page_data(&self.http.send(Request::Repos(
+                    &grant.access_token,
+                    page,
+                    &mut info,
+                ))?)?;
             }
         }
         check(c)?;
-        Ok(Reply { accounts: a, repos })
+        Ok(Reply {
+            accounts: a,
+            repos,
+            page: info,
+        })
     }
     pub fn credential(&self, id: u64, url: &str, c: &Cancel) -> Result<Credential> {
         let _guard = WRITER.try_lock().map_err(|_| Error::Busy)?;
@@ -384,14 +433,4 @@ impl Service {
         Credential::github(url, Zeroizing::new(std::mem::take(&mut grant.access_token)))
             .map_err(|_| Error::Invalid)
     }
-}
-pub fn page_data(raw: &[u8]) -> Result<Vec<Repo>> {
-    if raw.len() > 1024 * 1024 {
-        return Err(Error::Response);
-    }
-    let repos: Vec<Repo> = decode(raw)?;
-    if repos.len() > 30 || repos.iter().any(|r| github_path(&r.url()).is_none()) {
-        return Err(Error::Response);
-    }
-    Ok(repos)
 }
