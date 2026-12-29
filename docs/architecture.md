@@ -81,3 +81,7 @@ The five-crate boundary remains unchanged. [GitHub repository operations](github
 ## Pull request integration
 
 The [review subsystem](pull-requests.md) lives in flux-auth/src/pulls. GPUI state remains in flux/src/accounts/pulls.rs. Provider patches retain independent coordinates and reuse native diff styling without exposing staging controls.
+
+## Collaboration boundary
+
+The desktop delegates Tasks to flux-auth on a background worker. The shared GitHub session handles both REST and fixed GraphQL requests. flux-core stores local issue references. Local branch execution remains in flux-git. See [data flow](collaboration.md).
