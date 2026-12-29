@@ -17,3 +17,7 @@ External writers can still race the final check. After a timeout, partial checko
 ## [Commit history](history.md)
 
 Selecting a merge in the timeline reads ordered parents. Choosing Base compares the commit tree with that specific parent tree. It does not replay the merge, calculate a conflict resolution or start a merge plan.
+
+## [Advanced local operations](advanced-operations.md)
+
+Replay uses three-tree index merges in a temporary index. It does not start a repository merge or leave unresolved stages for the user. No merge mainline or conflict editor is offered.
