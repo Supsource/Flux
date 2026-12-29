@@ -19,3 +19,7 @@ Ordinary unmerged files use a separate workflow. In Shift+F4 choose Check saved 
 Under the application data directory, rebase-v1 holds one checkpoint per worktree and resolution-v1 one per worktree and path. Native path hashes separate linked worktrees. Each directory admits up to 32 files, with 3 MiB per rebase and 512 KiB per standalone draft. Records carry version, generation and timestamp. Standalone matching also checks HEAD, operation state, stage modes and IDs, disk mode and content. Invalid records block replacement. No automatic eviction. Back up drafts before manually handling orphaned or unreadable files.
 
 The desktop holds the profile lock. Workers check revisions under the common lease and persist a synchronized temporary file by rename. Unix uses private creation modes and syncs the directory after replacement. Other platforms rely on profile access controls. Data is unencrypted and unauthenticated. Do not share the profile. Treat previews as untrusted and inspect every resolution. Never store drafts in preferences, diagnostics, command arguments or the journal.
+
+## Historical investigation
+
+[Bisect](bisect.md) reuses worktree identity but stores separate checkpoints for accepted decisions. Saving rebase drafts remains explicit. A delayed editor save could race a newer revision.
