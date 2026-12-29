@@ -149,3 +149,7 @@ Run cargo test -p flux-git --test rebase, cargo test -p flux-git --test conflict
 ## Historical investigation
 
 Run `cargo test -p flux-git --test analysis`, `cargo test -p flux investigate_history` and `cargo bench -p flux-git --bench analysis`. In an isolated profile and disposable repository test **F3**, **I**, **W** and **F**. Check [bisect](bisect.md) through restart, marks and End. Compare branch, tip, status and disk bytes with the baseline. Never use a contributor checkout.
+
+## GitHub platform
+
+Run `cargo test -p flux-auth` and `cargo bench -p flux-auth --bench accounts`. On a disposable unlocked test profile, `cargo test -p flux-auth vault::native_roundtrip -- --ignored` exercises a unique OS vault entry. Follow [setup](github-app-setup.md) for authorized live testing. Never use a personal account or real grants for fixtures.
