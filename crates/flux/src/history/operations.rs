@@ -580,6 +580,15 @@ impl Shell {
                 move |s, w, cx| s.branch_at(crate::branches::Action::Create, key.clone(), w, cx),
             ));
             if d.page == Action::Stashes {
+                let key = r.id.clone();
+                detail = detail.child(control(
+                    t,
+                    "Apply with conflicts…",
+                    cx,
+                    move |s, _, cx| {
+                        s.manual_preview(flux_git::conflict::Manual::Stash, key.clone(), cx)
+                    },
+                ));
                 if let Some(stash) = d.stash.as_ref().filter(|x| x.id == r.id) {
                     let base = stash.base.clone();
                     detail = detail
