@@ -29,3 +29,7 @@ Pending conflict refs protect the original tip or stash. Single-file preimages s
 ## Interactive rebase
 
 Rebase entries protect the previous branch tip. A planner checkpoint protects a saved plan and text separately. Use a new branch at the old tip to recover history. See [planner](interactive-rebase.md) and [session safety](rebase-sessions.md).
+
+## Historical investigation
+
+The [bisect checkpoint](bisect.md) records pending checkout intent. Preserve the original-tip recovery ref and checkpoint if switching fails. Reinspect HEAD and files before further writes.
