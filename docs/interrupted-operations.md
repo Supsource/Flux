@@ -21,3 +21,7 @@ Worktree-specific refs below refs/flux/recovery retain an old tip or stash objec
 ## Interactive rebase
 
 A Flux planner pause can be reopened with R from History after saving a checkpoint. External Git rebases remain inspection only. Never run a Git continuation command for a private preview. See [planner](interactive-rebase.md) and [session safety](rebase-sessions.md).
+
+## Historical investigation
+
+Flux-owned [bisects](bisect.md) reopen via History **G**. Native Git bisects remain under external control, including no-checkout sessions.
