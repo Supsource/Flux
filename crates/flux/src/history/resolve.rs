@@ -899,13 +899,15 @@ fn reveal(e: &Editor, buf: &Buffer, w: &Window, cx: &mut Context<Shell>) {
         })
     }
 }
-fn source_line(doc: &Document, n: usize, i: usize, block: usize, t: Theme) -> Option<Div> {
-    let pane = doc.pane(n)?;
-    let range = pane.lines.get(i)?;
-    let text = std::str::from_utf8(doc.source(n)?.get(range.clone())?).ok()?;
+pub(super) fn highlight_line(
+    t: Theme,
+    text: &str,
+    range: &std::ops::Range<usize>,
+    spans: &[flux_git::diff::syntax::Span],
+) -> StyledText {
     let mut runs = vec![];
-    let start = pane.spans.partition_point(|s| s.range.end <= range.start);
-    for span in &pane.spans[start..] {
+    let start = spans.partition_point(|s| s.range.end <= range.start);
+    for span in &spans[start..] {
         if span.range.start >= range.end {
             break;
         }
@@ -927,6 +929,13 @@ fn source_line(doc: &Document, n: usize, i: usize, block: usize, t: Theme) -> Op
             },
         ))
     }
+    StyledText::new(text.to_owned()).with_highlights(runs)
+}
+
+fn source_line(doc: &Document, n: usize, i: usize, block: usize, t: Theme) -> Option<Div> {
+    let pane = doc.pane(n)?;
+    let range = pane.lines.get(i)?;
+    let text = std::str::from_utf8(doc.source(n)?.get(range.clone())?).ok()?;
     let selected = doc
         .regions()
         .get(block)
@@ -947,7 +956,7 @@ fn source_line(doc: &Document, n: usize, i: usize, block: usize, t: Theme) -> Op
                 div()
                     .typeface(Type::Key)
                     .whitespace_nowrap()
-                    .child(StyledText::new(text.to_owned()).with_highlights(runs)),
+                    .child(highlight_line(t, text, range, &pane.spans)),
             ),
     )
 }
