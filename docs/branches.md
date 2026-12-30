@@ -52,3 +52,11 @@ Recovery, stash-base and previous-reflog targets open existing local branch crea
 ## Interactive rebase
 
 Rewrites require an attached eligible local branch. A copied destination ID is fixed even when a branch label later moves. No other branch is automatically updated. See [planner](interactive-rebase.md) and [session safety](rebase-sessions.md).
+
+## Pull request integration
+
+Pull review never switches branches. Use the existing branch workflow independently for locally available heads. Automatic checkout of pull refs is unsupported.
+
+## Development links
+
+The optional issues map in branch organization defaults to empty for existing profiles. Its full-ref keys track Flux rename and delete operations. Treat [associations](issues.md) as historical local metadata. The branch manager shows the issue number, numeric repository and original commit prefix when a matching hosting association is present. A unique association in the loaded catalog can suggest a published head for review.

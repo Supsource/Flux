@@ -25,12 +25,12 @@ Open Settings → GitHub accounts or search **Accounts** in Cmd/Ctrl+Shift+P. Ch
 
 The first account becomes the default. Connect another to keep both. Set default changes future inheritance. **Reconnect** requires the same GitHub numeric user ID. Usernames can change. **Remove** deletes local credentials and metadata after confirmation. Revoke separately in [GitHub settings](https://github.com/settings/apps/authorizations). Repository links remain so a missing account cannot silently switch to another one. No Git author fields are changed.
 
-Use **Links** to toggle the current repository or a named remote for that user. Only GitHub HTTPS destinations qualify. Remote names are local preferences and prove no host identity. **Browse** is an explicit per-operation choice. Cmd/Ctrl+Shift+C → Browse GitHub accounts opens the same list. Filter the current page of 30 by owner or repository, move between pages and select a row. Confirm the destination parent, folder and optional advanced choices. The selected URL and identity stay paired. Successful registry insertion links that repository. Direct URL entry never tries stored accounts.
+Use **Links** to toggle the current repository or a named remote for that user. Only GitHub HTTPS destinations qualify. Remote names are local preferences and prove no host identity. **Browse** is an explicit per-operation choice. Cmd/Ctrl+Shift+C → Browse GitHub accounts opens the same list. Filter the current page of 30 by owner or repository, move between pages and select a row. Review the verified details and choose Clone. Confirm the destination parent, folder and optional advanced choices. The selected URL and identity stay paired. Successful registry insertion links that repository. Direct URL entry never tries stored accounts.
 
 ## Errors and limits
 
 - Missing credentials, revoked grants, a failed refresh or a different identity require reconnection. For unavailable storage, unlock the OS store and check access. No plaintext fallback exists.
-- If discovery is empty, check the page filter, installation selection and repository grants. A full last page can have an empty next page. Only the current page is retained. No API search beyond that page is implied.
+- If discovery is empty, check the page filter, installation selection and repository grants. Next uses the GitHub Link relation. Remote changes can shift rows between pages. Only the current page is retained. No API search beyond that page is implied.
 - Rate limits, connectivity failures and timeouts require a later manual retry. HTTP requests use fixed GitHub endpoints, certificate verification, no redirects, no proxy, 6 s connect and 15 s global budgets and a 1 MiB response limit. Each user-requested page or clone checks identity first. No launch-time validation or background sync runs.
 - Device polling respects the supplied interval and adds five seconds on slow-down. Cancellation is cooperative between blocking calls. See [credential handling](credentials.md) and the [threat model](security/authentication.md).
 
@@ -39,3 +39,19 @@ Use **Links** to toggle the current repository or a named remote for that user. 
 [Empty](screenshots/auth-empty.png) · [Consent](screenshots/auth-signin.png) · [Configuration error](screenshots/auth-error.png) · [Simulated code](screenshots/auth-device.png) · [Simulated switcher](screenshots/auth-accounts.png) · [Narrow window](screenshots/auth-narrow.png) · [Simulated links](screenshots/auth-links.png) · [Simulated discovery](screenshots/auth-browser.png)
 
 These native macOS captures used an isolated profile and temporary test driver. No live GitHub grant or private content appears.
+
+## GitHub platform
+
+See [registration and permissions](github-app-setup.md) before enabling optional creation. Browse opens a verified overview before clone. [Hosting links](github-integration.md) are separate from credential preferences.
+
+## Pull request integration
+
+See [review grants](github-app-setup.md) before enabling pull operations. An account must be explicitly selected and validated for network work.
+
+## Collaboration access
+
+A connected GitHub App user token is revalidated for online collaboration. No installation token, classic PAT or browser cookie fallback. Local activity requires saved account metadata. Browser identity is independent. See [setup](github-app-setup.md).
+
+## Optional delivery grants
+
+The same explicit GitHub App account drives [Actions and releases](github-app-setup.md). No automatic grant upgrades or installation-token fallback. Local draft access requires saved account metadata and no network.

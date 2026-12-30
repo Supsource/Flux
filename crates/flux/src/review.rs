@@ -739,3 +739,11 @@ impl Shell {
         cx.notify()
     }
 }
+
+pub(crate) fn line_style(t: Theme, added: Option<bool>) -> (Hsla, Hsla, &'static str) {
+    match added {
+        None => (t.background, t.muted, " "),
+        Some(false) => (t.git.removed_line, t.git.deleted, "−"),
+        Some(true) => (t.git.added_line, t.git.added, "+"),
+    }
+}

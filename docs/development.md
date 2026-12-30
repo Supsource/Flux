@@ -149,3 +149,25 @@ Run cargo test -p flux-git --test rebase, cargo test -p flux-git --test conflict
 ## Historical investigation
 
 Run `cargo test -p flux-git --test analysis`, `cargo test -p flux investigate_history` and `cargo bench -p flux-git --bench analysis`. In an isolated profile and disposable repository test **F3**, **I**, **W** and **F**. Check [bisect](bisect.md) through restart, marks and End. Compare branch, tip, status and disk bytes with the baseline. Never use a contributor checkout.
+
+## GitHub platform
+
+Run `cargo test -p flux-auth` and `cargo bench -p flux-auth --bench accounts`. On a disposable unlocked test profile, `cargo test -p flux-auth vault::native_roundtrip -- --ignored` exercises a unique OS vault entry. Follow [setup](github-app-setup.md) for authorized live testing. Never use a personal account or real grants for fixtures.
+
+## Pull request integration
+
+Run `cargo test -p flux-auth pulls::`, `cargo test -p flux review_focus_and_cancellation` and `cargo bench -p flux-auth --bench reviews`. Use synthetic data. Live writes require explicit authorization and disposable resources. See [review limits](code-review.md).
+
+## Collaboration checks
+
+Run `cargo test -p flux-auth -p flux collaboration` without gallery features. Open Accounts via Cmd/Ctrl+Shift+P. With panel focus use / to filter a list, R to refresh detail and Escape to return from an input. Use isolated profiles and synthetic data. Check [setup](github-app-setup.md) before separately authorized live tests. [Screenshots](screenshots/collab-accounts.png) show the normal disconnected panel. Other collab captures use a temporary native fixture harness.
+
+## Delivery validation
+
+Run `cargo test -p flux-auth -p flux delivery` and `cargo bench -p flux-auth --bench delivery`. Use Accounts → Browse for [setup](github-app-setup.md). Fixture captures use a temporary native harness and synthetic provider responses. No fixture launch switch ships. Always isolate profiles, downloads and draft data. Verify rerun and cancel requests only on explicitly authorized disposable resources.
+
+### Phase 12D evidence
+
+Default tests passed 207 and gallery/all-feature tests passed 193 on macOS arm64, each with the single intentional credential-store skip. Standalone Git passed 126 and authentication passed 43 with that skip. The isolated Keychain test passed separately. Formatting, both workspace checks, both strict Clippy runs, both locked builds, existing benchmark suites and the delivery benchmark completed.
+
+Native dark and light fixtures exercised a [33,600-line job](screenshots/delivery-logs.png), [keyboard search returning 4,800 lines](screenshots/delivery-search.png), [local draft](screenshots/delivery-draft.png), [failure review](screenshots/delivery-control.png), [uncertain state](screenshots/delivery-pending.png) and [asset list](screenshots/delivery-assets.png). The native harness seeded views, not real GitHub sessions. Automated provider tests cover write revalidation, file collisions and stale attempts. No end-to-end dispatch, hosted credentials, network transfers, actual publication, PR-to-history round trip or Windows/Linux runtime validation was performed.

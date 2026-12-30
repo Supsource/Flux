@@ -1,0 +1,7 @@
+# Repository settings
+
+Open Accounts → Browse → repository → Repository settings. Flux shows GitHub's reported visibility, default branch, description, optional homepage and topics, repository state and available role summary. Homepage is inert text. Repository rulesets shows the visible list, target, enforcement and source type. It does not compute effective rules, bypass rights, required checks or classic branch protections. Missing information is not evidence of unrestricted access.
+
+This implementation is read only. Use Open on GitHub for detailed administration, checking the browser account first. Flux does not request Administration write, change description, topics, homepage, visibility or default branch, edit protection, archive, delete or transfer repositories, manage access, change secrets or approve deployments. GitHub's [repository endpoints](https://docs.github.com/en/rest/repos/repos) and [rulesets](https://docs.github.com/en/rest/repos/rules) can hide information based on installation and user access. A user's administrator role does not grant the app an administration scope.
+
+The existing GitHub App registration has no verified administration grant in this environment. A future write implementation needs explicit approval, field-level review, fresh values, concurrency handling and read-back. Topic replacement in particular can discard changes by another writer. No broad permission escalation is performed here.

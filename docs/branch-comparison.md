@@ -17,3 +17,7 @@ Git diff-tree supplies NUL-separated native paths, modes and blob IDs. External 
 ## [Commit history](history.md)
 
 Pin a base in Actions and choose the other commit. Direct and relative modes reuse Catalog::compare. Comparison keeps branch relationship and commit pages separate from FileComparison, which is also used by historical parent changes and single-object previews. This avoids inventing ancestry counts for file inspection.
+
+## Pull request integration
+
+Hosted creation uses a provider comparison of two resolved GitHub tips. [Review patches](code-review.md) retain GitHub coordinates, independent of the local comparison mode.

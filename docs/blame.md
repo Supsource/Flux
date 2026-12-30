@@ -7,3 +7,7 @@ Use arrows to select a row, **/** to focus search, Escape to leave the field and
 Catalog::blame obtains immutable regular file data through the object layer. Working mode checks the snapshot and file around the read and pipes bytes to [Git blame](https://git-scm.com/docs/git-blame) with --contents -. The supervised line-porcelain parser checks source bytes and records original numbers, paths, summaries, author times, boundaries and optional previous origins. Options select -w for whitespace, -M for movement and -C for cross-file copies. These heuristic settings can change attribution and raise cost. Shallow history may truncate attribution.
 
 Limits are 1 MiB, UTF-8 text, 20,000 lines and 8,192 bytes per line, plus supervised output limits. Binary files, unsupported quoted paths, executable conversions and missing objects can prevent analysis. No index-only view or automatic fetch. BlameCache retains up to three small immutable results per investigation, scoped by catalog, ID, path and options. Working, shallow and files above 4,096 lines or 192 KiB bypass retention.
+
+## Pull request integration
+
+A pull comment refers to a provider patch position. It is not evidence of authorship. Local blame requires a separately available file and commit.

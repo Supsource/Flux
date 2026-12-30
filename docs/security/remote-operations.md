@@ -13,3 +13,19 @@ Read [authentication threats](authentication.md) and [operator recovery](../remo
 | Interrupted operation | Bounded supervised subprocesses, redacted error categories, typed partial and uncertain outcomes, active workspace refresh and explicit remote verification. | Profile-local write-ahead records survive restart. Moving a repository or changing profiles can break the association. See [verification](../remote-operations.md#persistent-verification). Verify the exact branch before repeating a write after any ambiguous failure. |
 
 No commit, username, credential, raw URL or provider response belongs in a diagnostic. Inspect transfer failures using controlled fixtures. Never weaken verification, swap credentials automatically or remove an existing Git lock to recover.
+
+## GitHub platform
+
+The GitHub picker revalidates the selected URL and numeric repository before credential delivery. Provider verification cannot lock a name across a later Git exchange. Saved hosting links are historical and must never bypass transport checks or pending publication reconciliation.
+
+## Pull request integration
+
+[Hosted merge](../pull-request-merging.md) has a separate submission marker and expected head. Never infer Git push authorization from a pull role or synthesize a local rollback.
+
+## Hosting writes
+
+GraphQL errors can accompany partial success. Revalidate the target and inspect GitHub after an uncertain response. Receipts suppress identical requests across launches. Provider revision checks leave a race before sending. See [recovery limits](../collaboration.md).
+
+## Remote execution and releases
+
+A rerun can execute untrusted remote scripts, incur charges or trigger deployments. Never infer safety from the workflow name. Recheck the attempt, permissions and repository state before sending. Treat uncertain writes as pending. Keep [release publication](../releases.md) separate from Git pushes and never replace tags or existing assets.

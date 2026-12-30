@@ -171,13 +171,14 @@ impl Paint<'_> {
             return div();
         };
         let src = &self.text.sources[side];
-        let (bg, fg, sign) = if data.kind == diff::Kind::Context {
-            (t.background, t.muted, " ")
-        } else if side == 0 {
-            (t.git.removed_line, t.git.deleted, "−")
-        } else {
-            (t.git.added_line, t.git.added, "+")
-        };
+        let (bg, fg, sign) = super::line_style(
+            t,
+            if data.kind == diff::Kind::Context {
+                None
+            } else {
+                Some(side != 0)
+            },
+        );
         let mut cell = row()
             .flex_none()
             .w(width)

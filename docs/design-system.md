@@ -95,3 +95,19 @@ Use compact positional rows, action labels, move controls and a separate review 
 ## Historical investigation
 
 [Line origins](blame.md) use virtualized rows, a distinct attribution gutter and text labels for local edits. Use the shared keyboard focus and confirmation controls for investigation actions.
+
+## GitHub platform
+
+GitHub account dialogs use the shared overlay, focus controls, scroll panel and semantic colors. Show the selected account, textual visibility and stale state. Use distinct review and execution controls for publication. See [native examples](github-integration.md).
+
+## Pull request integration
+
+Hosted review uses shared overlays, buttons, inputs and virtualized line styling. Keep stale anchors and uncertain operations visible in text. Compare [unified](screenshots/pr-inline.png) and [split](screenshots/pr-split.png) projections in both themes.
+
+## Conversation views
+
+Keep repository and account visible during review. Use textual state badges, indented replies and an explicit accepted-answer label. Preview provider text without embedded resources. Compare [dark](screenshots/collab-issue.png), [light](screenshots/collab-talk.png) and [narrow search](screenshots/collab-narrow.png) fixtures.
+
+## Delivery screens
+
+Show repository and account context at all times. Keep textual status alongside semantic color. Use virtualized monospaced log rows and separate hosted confirmation views. Compare [dark runs](screenshots/delivery-runs.png), [light releases](screenshots/delivery-releases.png) and [confirmation](screenshots/delivery-control.png).

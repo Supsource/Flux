@@ -76,3 +76,7 @@ The editor shares syntax analysis. Three-way candidates use supervised merge-fil
 ## Historical investigation
 
 [Blame](blame.md) shares the syntax highlighter. Attribution uses Git porcelain independently of the visual edit script. [Line queries](historical-analysis.md) return commits without changing diff endpoints.
+
+## Pull request integration
+
+The [hosted viewer](code-review.md) shares GPUI row semantics with local diffs. Its unified-patch parser verifies hunk and file counts. It cannot reconstruct omitted source or safely substitute a local edit script.

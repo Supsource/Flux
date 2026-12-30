@@ -2,6 +2,12 @@
 
 Flux is an open-source native Git desktop client in early development. The goal is a fast, local-first alternative to GitHub Desktop for macOS, Windows and Linux.
 
+From a verified GitHub repository overview open [Actions](docs/github-actions.md), [Releases](docs/releases.md) or [Repository settings](docs/repository-settings.md). Inspect attempts, search bounded [job logs](docs/workflow-logs.md), review reruns and prepare releases. Local release drafts are plaintext. GitHub integration remains a preview with simulated provider coverage. Local Git works independently.
+
+Choose **Pull requests** in a GitHub repository overview for [discovery and creation](docs/pull-requests.md), [code review](docs/code-review.md) and [guarded merge](docs/pull-request-merging.md). Hosted actions have only been tested with simulated provider responses.
+
+Open **Accounts** in the command palette for optional [GitHub discovery and repository links](docs/github-integration.md), [creation and public forks](docs/github-publication.md). [App registration and live validation](docs/github-app-setup.md) remain release requirements. Local Git works offline.
+
 In History (**F3**), press **I** for [line origins](docs/blame.md) and [file history](docs/historical-analysis.md), or **G** for a [manual bisect](docs/bisect.md). Reopen the same worktree and press **F3**, **G** to recover a saved investigation.
 
 In History, select the oldest included commit and press **R** for [interactive rebase](docs/interactive-rebase.md). Reorder, reword, combine or drop commits in a private preview. [Save a checkpoint](docs/rebase-sessions.md) before leaving.
@@ -40,3 +46,7 @@ Developers can run the isolated component gallery with `cargo run -p flux --feat
 Flux uses Rust 2024 and GPUI 0.3.0. The [Git engine](docs/git-engine.md) uses Gitoxide 0.91.0. See the [benchmarks](docs/benchmarks.md). See the [architecture](docs/architecture.md), [roadmap](docs/roadmap.md) and [contribution guide](CONTRIBUTING.md).
 
 [MIT license](LICENSE)
+
+## GitHub collaboration preview
+
+Use Cmd/Ctrl+Shift+P → Accounts and open a GitHub repository overview for [issues](docs/issues.md), [discussions](docs/discussions.md) and local activity. Save drafts explicitly. Opening a detail caches private plaintext on this device. See [retention and recovery](docs/collaboration.md). [Notifications](docs/notifications.md) open in the browser. These workflows have fixture coverage. Production authorization remains unverified. Local Git requires no account.

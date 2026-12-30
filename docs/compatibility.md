@@ -74,3 +74,19 @@ Private replay supports bounded linear SHA-1 histories on the current Git baseli
 ## Historical investigation
 
 [Bisect](bisect.md) requires complete ancestry and supported SHA-1 checkout semantics. [Blame](blame.md) requires bounded regular text. Tested locally on Apple Silicon macOS with Git 2.39.5. Windows and Linux remain unverified for this increment.
+
+## GitHub platform
+
+The [GitHub platform](github-integration.md) was exercised on Apple Silicon macOS with synthetic provider replies and an isolated native Keychain entry. No live authorization or API writes were tested. Windows and Linux remain unverified here. Windows authenticated Git transport remains disabled.
+
+## Pull request integration
+
+Phase 12B was tested using synthetic GitHub replies on Apple Silicon macOS. No hosted review or merge was sent. Windows, Linux, live installation grants and queue enforcement remain unverified.
+
+## GitHub collaboration
+
+GitHub.com only. REST issues and GraphQL discussions were exercised against fixtures on macOS arm64. Live GitHub access, enterprise deployments, Windows and Linux remain unverified. [Notification compatibility](notifications.md).
+
+## Delivery preview
+
+[Actions](github-actions.md) and [releases](releases.md) have macOS arm64 native fixture evidence. Live GitHub, enterprise servers, Windows and Linux were not validated. The existing url 2.5.9 workspace dependency is now used directly in flux-auth under MIT OR Apache-2.0.

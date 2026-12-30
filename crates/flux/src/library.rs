@@ -40,8 +40,8 @@ pub struct Library {
     pub queue: VecDeque<PathBuf>,
     pub message: Option<String>,
     pub(crate) fields: [Entity<Input>; 4],
-    pub(crate) selected_account: Option<(u64, String, String)>,
-    pub(crate) cloned: Option<(PathBuf, u64)>,
+    pub(crate) selected_account: Option<(u64, String, String, u64)>,
+    pub(crate) cloned: Option<(PathBuf, u64, u64)>,
     #[cfg(not(feature = "gallery"))]
     filter: Entity<Input>,
     #[cfg(not(feature = "gallery"))]
@@ -667,21 +667,21 @@ impl Shell {
             .selected_account
             .take()
             .filter(|_| matches!(req.operation, Operation::Clone(_)));
-        let associate = selected.as_ref().map(|v| v.0);
+        let associate = selected.as_ref().map(|v| (v.0, v.3));
         self.lib.message = None;
         let cancel = Cancel::default();
         self.lib.job = Some(cancel.clone());
         self.lib.stage = Stage::Checking;
         let (tx, rx) = std::sync::mpsc::channel();
         let task = cx.background_spawn(async move {
-            let credential = if let Some((id, url, _)) = selected {
+            let credential = if let Some((id, url, _, repo_id)) = selected {
                 if !matches!(&req.operation, Operation::Clone(o) if o.source==url) {
                     return Err("Source changed. Select the GitHub repository again.".to_string());
                 }
                 let store = flux_core::Storage::discover().map_err(|_| "Profile unavailable")?;
                 Some(
                     flux_auth::Service::new(store.accounts_path())
-                        .credential(id, &url, &cancel)
+                        .clone_credential(id, &url, repo_id, &cancel)
                         .map_err(|e| e.message())?,
                 )
             } else {
@@ -722,7 +722,7 @@ impl Shell {
                 s.lib.job = None;
                 match result {
                     Ok(path) => {
-                        s.lib.cloned = associate.map(|id| (path.clone(), id));
+                        s.lib.cloned = associate.map(|(id, r)| (path.clone(), id, r));
                         s.open_many(vec![path], cx)
                     }
                     Err(e) => {

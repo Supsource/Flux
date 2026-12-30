@@ -41,6 +41,7 @@ pub struct Panel {
     message: Entity<Input>,
     commit: Entity<Input>,
     historical: Option<String>,
+    issue: Option<(flux_core::branches::IssueLink, String, String)>,
     page: Action,
     filter: usize,
     switch: bool,
@@ -109,6 +110,7 @@ impl Panel {
             job: None,
             generation: 0,
             historical: None,
+            issue: None,
             after_load: None,
         }
     }
@@ -182,6 +184,42 @@ fn store(b: &Catalog) -> std::io::Result<Storage> {
     }
 }
 impl Shell {
+    pub(crate) fn issue_head(&self, account: u64, repository: u64, node: &str) -> Option<String> {
+        let (_, snap) = self.repo.current.as_ref()?;
+        let catalog = self.branches.catalog.as_ref().filter(|b| b.matches(snap))?;
+        let mut heads = self
+            .branches
+            .org
+            .issues
+            .iter()
+            .filter_map(|(reference, link)| {
+                if link.account != account || link.repository != repository || link.node != node {
+                    return None;
+                }
+                catalog
+                    .get(reference)?
+                    .reference
+                    .strip_prefix("refs/heads/")
+            });
+        let head = heads.next()?;
+        heads.next().is_none().then(|| head.to_owned())
+    }
+    pub(crate) fn issue_branch(
+        &mut self,
+        link: flux_core::branches::IssueLink,
+        title: String,
+        name: String,
+        w: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.branch_at(Create, link.original.clone(), w, cx);
+        if self.overlay == Some(Overlay::Branches) {
+            self.branches.issue = Some((link, title, name.clone()));
+            self.branches
+                .name
+                .update(cx, |v, cx| v.set_value(&name, w, cx));
+        }
+    }
     pub fn branch_at(&mut self, a: Action, id: String, w: &mut Window, cx: &mut Context<Self>) {
         self.branches(a, w, cx);
         if self.overlay != Some(Overlay::Branches) {
@@ -197,7 +235,8 @@ impl Shell {
         let p = &mut self.branches;
         p.track = false;
         p.commit.update(cx, |v, cx| v.set_value(&id, w, cx));
-        p.name.update(cx, |v, cx| v.clear(w, cx));
+        let suggestion = p.issue.as_ref().map_or("", |(_, _, n)| n.as_str());
+        p.name.update(cx, |v, cx| v.set_value(suggestion, w, cx));
     }
     pub fn branches(&mut self, a: Action, w: &mut Window, cx: &mut Context<Self>) {
         let Some((_, snap)) = &self.repo.current else {
@@ -222,6 +261,7 @@ impl Shell {
         p.commit.update(cx, |v, cx| v.clear(w, cx));
         p.filter = 0;
         p.historical = None;
+        p.issue = None;
         p.page = if a == Quick { Quick } else { Manage };
         p.error = None;
         p.base = None;
@@ -430,6 +470,9 @@ impl Shell {
         p.error = None;
         p.plan = None;
         p.comparison = None;
+        if a != Create {
+            p.issue = None;
+        }
         p.page = a;
         p.deletion = None;
         if a == Merge {
@@ -530,6 +573,17 @@ impl Shell {
             return;
         }
         let mut org = p.org.clone();
+        if let Some((source, Change::Edit(Edit::Create { name, .. }))) = &change {
+            let reference = format!("refs/heads/{name}");
+            org.issues.remove(&reference);
+            if let Some((link, _, _)) = &p.issue {
+                let mut link = link.clone();
+                link.original = b
+                    .get(source)
+                    .map_or_else(|| source.clone(), |e| e.tip.clone());
+                org.issues.insert(reference, link);
+            }
+        }
         let manual =
             matches!(&change,Some((_,Change::Merge(p,_))) if p.strategy()==Strategy::Conflicts);
         let write = change.is_some();

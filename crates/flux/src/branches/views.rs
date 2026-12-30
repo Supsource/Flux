@@ -216,6 +216,21 @@ impl Shell {
         let mut body = column().gap(SM);
         match p.page {
             Manage => {
+                if let Some(link) = p.org.issues.get(&e.reference)
+                    && self
+                        .lib
+                        .data
+                        .active
+                        .and_then(|id| self.lib.data.entries.get(&id))
+                        .is_some_and(|entry| {
+                            entry
+                                .hosted
+                                .values()
+                                .any(|v| *v == (link.account, link.repository))
+                        })
+                {
+                    body=body.child(meta(t,format!("Flux local association · issue #{} · repository ID {} · original commit {:.12}",link.number,link.repository,link.original)));
+                }
                 let fav = if p.org.favorites.contains(&e.reference) {
                     "Unfavorite"
                 } else {
@@ -289,6 +304,17 @@ impl Shell {
                     );
             }
             Create | Rename | Detach => {
+                if p.page == Create
+                    && let Some((link, title, _)) = &p.issue
+                {
+                    body = body
+                        .child(format!("Issue #{} · {}", link.number, title))
+                        .child(meta(
+                            t,
+                            display(&b.snapshot().location.root.to_string_lossy()),
+                        ))
+                        .child("Local association only. No publication or GitHub link.")
+                }
                 if p.page != Detach {
                     body = body
                         .child(meta(t, "Local branch name"))

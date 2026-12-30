@@ -109,3 +109,27 @@ Read docs/interactive-rebase.md, docs/commit-editing.md and docs/rebase-sessions
 Read docs/historical-analysis.md, docs/blame.md and docs/bisect.md. Reuse the shared engine, immutable IDs and actual Git ancestry. Keep inspection read-only and bounded on cancellable workers. Label partial searches, heuristic renames and copies, and distinguish attribution from verified authorship. Compare against standard Git in isolated fixtures and document unsupported cases.
 
 Use typed decisions. Recheck the candidate, session and worktree before classification. Never infer a test result or execute repository scripts. Protect the original ref before checkout. Preserve active recovery records across interruptions and isolate linked worktrees. Test dirty state, cancellation, ambiguous outcomes and exact restoration.
+
+## GitHub platform
+
+Read docs/github-integration.md, docs/github-app-setup.md and docs/github-publication.md. Keep provider logic in flux-auth and reuse its typed client. Bind jobs to explicit account and immutable repository IDs. Validate destinations before sending credentials. Keep permissions minimal and distinguish reported user roles from effective grants. Never follow untrusted API links, log private metadata or authorize operations from stale cached information.
+
+Keep local startup offline. Bound requests and cached rows, cancel stale jobs and avoid UI-thread I/O. Require explicit review for each hosted mutation. Preserve submission records, inspect uncertain outcomes before retry and maintain independent Git transport reconciliation. Use deterministic fixtures and isolated profiles. Report native vault tests, simulated API tests and authorized live provider evidence separately.
+
+## Pull requests and reviews
+
+Read docs/pull-requests.md, docs/code-review.md and docs/pull-request-merging.md. Use flux-auth's shared client and typed worker requests. Bind results to the verified account, repository number, pull ID and both revision tips. Treat provider content as untrusted. Never execute code, follow response URLs, log drafts or synthesize missing patch lines. Preserve original side, line, path and commit coordinates across native layouts. Keep incomplete patches read-only and stale drafts separate. Bound parsing, storage and rendering.
+
+Require explicit confirmation and durable reservation before writes. Verify provider state after submission and preserve uncertain receipts. Never retry blindly, substitute newer commits, bypass server policy or infer approval from viewed files. Merge with the exact expected head. Keep checkout, publication and local sync separately authorized. Test mock provider payloads, races, rejection, cancellation, missing context and both themes. Report live validation separately.
+
+## Issues, discussions and activity
+
+Read docs/collaboration.md, docs/issues.md, docs/discussions.md and docs/notifications.md. Reuse the shared session, conversation types and reservations. Keep explicit numeric account and repository IDs and recheck node identity and revisions. Use documented endpoints and verify credential compatibility and permission boundaries per operation. Never substitute credentials or invent provider state. Keep local Git usable offline. Label local activity separately from the GitHub inbox.
+
+Keep network and persistence on cancellable workers. Bound responses, pagination and cache sizes. Preserve private drafts across failures and disconnects. Treat all provider text as untrusted and never fetch linked content automatically. Keep private text out of logs, receipts, preferences and captures. Reconcile uncertain writes before any retry. Exercise isolated fixtures, both themes and stale jobs. Report simulated evidence separately from live authorization and provider validation.
+
+## Actions, releases and repository settings
+
+Read docs/github-actions.md, docs/workflow-logs.md, docs/releases.md and docs/repository-settings.md. Reuse flux_auth::Service::deliver and explicit account, repository, workflow, run, attempt, job, tag, release and asset identities. Verify current endpoint grants and provider state. Require separate review and durable reservations before each hosted write. Never conflate request acceptance with completion. Preserve ambiguous receipts, inspect the provider and never retry automatically.
+
+Keep local startup offline. Use bounded background work and cancel stale results. Treat workflow files, log content, provider URLs, filenames, archives and artifacts as untrusted. Never execute them, forward authorization across redirects, log signed URLs or persist private logs. Validate origins, sizes, file snapshots, digest and destination. Never extract automatically or overwrite an existing download, tag or asset. Keep local and hosted refs distinct. Preserve local drafts and never auto-publish. Keep administration read only until per-operation authorization, review and reconciliation exist. Exercise hostile fixtures, uncertainty, identity changes, cancellation, both themes and performance limits. Live testing requires explicit disposable resources. Report simulation separately.

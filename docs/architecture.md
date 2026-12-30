@@ -73,3 +73,19 @@ The History operations desk hosts the planner. flux_git::advanced owns typed rep
 ## Historical investigation
 
 The history Catalog owns [analysis](historical-analysis.md) and [bisect](bisect.md). The desktop investigation view schedules cancellable reads and routes decisions through the branch writer gate. It drops late results by worktree and generation.
+
+## GitHub platform
+
+The five-crate boundary remains unchanged. [GitHub repository operations](github-integration.md) share flux-auth identity validation, typed HTTP requests and vault access. Only numeric hosting links enter flux-core. Provider metadata never authorizes a Git mutation.
+
+## Pull request integration
+
+The [review subsystem](pull-requests.md) lives in flux-auth/src/pulls. GPUI state remains in flux/src/accounts/pulls.rs. Provider patches retain independent coordinates and reuse native diff styling without exposing staging controls.
+
+## Collaboration boundary
+
+The desktop delegates Tasks to flux-auth on a background worker. The shared GitHub session handles both REST and fixed GraphQL requests. flux-core stores local issue references. Local branch execution remains in flux-git. See [data flow](collaboration.md).
+
+## Hosted delivery
+
+[Actions](github-actions.md), [releases](releases.md) and [settings](repository-settings.md) use flux-auth/src/delivery. Typed tasks, rows and opaque write reviews keep network, persistence and transfer work outside GPUI. The desktop Accounts panel owns navigation and ephemeral input. No new crate or executor.

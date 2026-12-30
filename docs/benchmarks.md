@@ -297,3 +297,25 @@ Apple Silicon macOS, Git 2.39.5, optimized synthetic fixtures. Run `cargo bench 
 The first two repeats are cache lookups. The large file bypasses retention. Boundary validation took 52.21 ms, start 45.32, resume and rank 23.83, skip 65.13, checkout 254.95 and restoration 163.50.
 
 With FLUX_PROFILE=1 on 100,001 commits the raw topological probe took 310.34 ms before fixture indexing and 10.83 ms after. Building the fixture index took 364.74 ms. Indexed Flux catalog inspection took 23.57 ms, first page 25.55 ms and layout 18.29 µs. The prior indexed first page measured 25.71 ms. No clear traversal improvement or regression in this sample. No implicit indexing. The million-commit case was not repeated. A native debug process sample reported 112,480 KiB RSS. GPU tracing required full Xcode and was unavailable.
+
+## GitHub platform
+
+The Phase 12A accounts benchmark measured 38.12 µs to load 100 accounts, 15 ns per resolution, 4.12 ms per switch and save, 5.87 ms to validate 333 synthetic pages of 30 and 0.497 ms to filter 9,990 records. Parsing increased from 1.90 ms for the old minimal payload with the addition of owner, identity, state validation and duplicate checks. The browser requests one page at a time. Measurements exclude network, vault and GPU latency.
+
+## Pull request integration
+
+Run `cargo bench -p flux-auth --bench reviews`. Apple Silicon release means on synthetic data were 37.42 µs for 20 summaries, 6.30 µs for 20 revision keys, 74.24 µs for ten 20-commit pages, 94.88 µs for ten 20-comment pages and 313.87 µs for 1,000 files across 50 pages. Preparing a 2,000-line patch and split alignment took 310.46 µs. Selecting 30 prepared lines took 43 ns. These exclude HTTP, storage and GPU work. The existing accounts benchmark parsed 333 pages in 6.25 ms versus 5.87 ms previously. Single runs do not establish a regression.
+
+Debug macOS whole-process RSS in the simulated native harness ranged from 86,640 to 95,680 KiB across four screen launches. This is neither peak memory nor an isolated allocation measurement. GPU frame timing was not measured.
+
+## Collaboration preview
+
+Run `cargo bench -p flux-auth --bench collaboration`. On Apple Silicon the mean over 10,000 iterations decoding 20 cached synthetic topics, filtering and generating suggestions was 30.644 µs per page. No HTTP or rendering is included. The account benchmark parsed 333 pages in 6.11 ms. Twenty review summaries took 38.20 µs versus 37.42 µs previously. One run cannot establish a regression. Whole-process debug RSS samples from native simulated screens ranged from 82,224 to 96,624 KiB. No peak or frame-time measurement.
+
+A follow-up run with the additional issue fields measured 31.967 µs per cached page, 6.15 ms for 333 repository pages and 45.16 µs for 20 review summaries. The latter increased from 38.20 µs. Workspace validation overlapped this run, so repeat in isolation before attributing a regression.
+
+Repeating the two auth benches after the workspace suites finished yielded 28.986 µs per collaboration page and 18.425 µs per 20 review summaries. The variation warrants repeated sampling on an idle machine before drawing regression conclusions.
+
+## Actions and releases
+
+On Apple Silicon, `cargo bench -p flux-auth --bench delivery` measured 31.88 ms mean for sanitizing and matching 50,000 synthetic lines over 20 iterations and 25.45 µs mean for decoding a 28 kB note draft over 10,000 iterations. Reviewed synthetic 20-topic and 20-PR pages measured 31.73 and 45.52 µs respectively. These are CPU fixtures without network or rendering. One run does not resolve previous review benchmark variability. Whole-process debug RSS samples across native fixture launches were 73,712–94,768 KiB. These are snapshots, not peak usage. Frame times were not measured.

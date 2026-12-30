@@ -1,0 +1,15 @@
+# Job logs and binary transfers
+
+Choose a completed job and Open job log. Logs may contain private output, identifiers or unmasked secrets. Avoid sharing captures. They are displayed as untrusted text without external resource loading, executable links, workflow commands or terminal interpretation. Presentation strips common CSI and OSC sequences and filters controls. This is not secret detection. The optional line search runs on a worker. Find lines filters by case-insensitive substring, preserving original line numbers. Clear the field and search again to reset. GPUI virtualizes fixed-height rows. Long visual rows are clipped. Error and warning markers have semantic colors.
+
+One explicit [job log](https://docs.github.com/en/rest/actions/workflow-jobs#download-job-logs-for-a-workflow-run) at a time, up to 4 MiB and 50,000 lines with a 4,096-character processing bound per line. Truncation is marked. Binary NUL and ZIP signatures are rejected. There is no run archive extraction, live stream, persistent log cache, cross-repository search or automatic export. Only memory holds the current snapshot. Rendered strings are not guaranteed to be securely erased.
+
+## Request isolation
+
+The API client disables automatic redirects and proxies. Binary requests go first to api.github.com with the selected credential. A single 302 can be followed by a fresh anonymous client without cookies or forwarded authorization. Accept only HTTPS, default port, no user info or fragments, and the small host policy in delivery/transfer.rs. It includes GitHub release/object storage, specific Actions services and Azure blob subdomains. New hosts, additional redirects and expired links can fail. Temporary URLs are never saved or logged by Flux. Reopen the resource to request a fresh link. Standard API timeout is 15 seconds and the anonymous exchange has 30 seconds. Cancellation checks surround exchanges and precede local publication. Transfers do not expose byte progress or interrupt an in-flight blocking socket.
+
+## File safety
+
+[Artifacts](https://docs.github.com/en/rest/actions/artifacts) and [release assets](https://docs.github.com/en/rest/releases/assets) are capped at 32 MiB per transfer and buffered in memory. Select a folder explicitly. Flux rechecks metadata and validates size and any supplied SHA-256 digest. A missing digest yields a size-only result. Unsupported or mismatched digests fail closed. A synced temporary file is published without replacement as artifact-ID.zip or asset-ID.bin. The ID is numeric. Provider filenames are display data only. No archive parser, path traversal through entries, extraction, auto-open or execution. Keep the selected directory under your control. This is not a sandbox against a local attacker swapping parent directories. Treat every saved file as untrusted, including files with verified digests.
+
+[Native log fixture](screenshots/delivery-logs.png). Tests cover URL rejection, escape sequences, bounds, cancellation, digest failure and collisions. Actual provider storage hosts, HTTP redirects and retention failures still require a disposable installation.
