@@ -27,6 +27,8 @@ pub struct Repo {
     pub owner: Owner,
     pub visibility: Option<String>,
     pub description: Option<String>,
+    pub homepage: Option<String>,
+    pub topics: Option<Vec<String>>,
     pub language: Option<String>,
     pub default_branch: Option<String>,
     pub updated_at: Option<String>,
