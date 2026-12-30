@@ -29,3 +29,7 @@ The supported write subset targets ordinary SHA-1 repositories. Creation, move a
 The desktop reserves an exclusive profile record per common directory before execution. A known preflight failure or verified success retires the exact record. Post-dispatch errors, cancellation, interruption or failed verification can leave partial changes including a branch without a checkout. Reopen the manager, check both displayed paths, branch tip, Git membership and actual files, then acknowledge only after investigation. Acknowledgement checks the catalog again and clears the matching receipt only. It cannot repair files, prove absence of side effects or replay a request. Register an existing checkout if the library update was interrupted. Registry saves, issue associations and Git are separate transactions. Earlier remote publication and operation records retain their own reconciliation procedures.
 
 See [parallel development](parallel-development.md), [Git worktree documentation](https://git-scm.com/docs/git-worktree) and [benchmarks](benchmarks.md).
+
+## [Local stacks](stacked-branches.md)
+
+A member opens the worktree panel with branch context. Occupied branches can be inspected and previewed. Rewriting them is blocked even for clean checkouts.
