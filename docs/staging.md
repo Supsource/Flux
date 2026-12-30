@@ -25,3 +25,7 @@ For a supported tracked text modification or deletion choose Unstaged and Restor
 ## [Advanced local operations](advanced-operations.md)
 
 Stash restores can rebuild a separate index tree. Apply without index leaves changes unstaged. Mixed reset refuses staged changes. Refresh the selection and review the new index before staging again.
+
+## Linked worktrees
+
+Each linked checkout has its own index. Opening a sibling refreshes against that index and its working files. Worktree creation uses Git’s own new checkout index. A dirty or staged target cannot be removed through the manager. See [worktree lifecycle and limits](worktrees.md).
