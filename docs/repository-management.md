@@ -73,3 +73,7 @@ Saved numeric links expose Local activity without fetching remote data. Removing
 ## Linked worktrees
 
 The optional family hint on each entry is populated when opened or registered. The family-only sidebar filter and open-after-creation preference default off in old profiles. Register preserves the active tab. Use Git relocation from the manager to move a checkout. Editing a display name or removing a library entry never moves files. See [worktree lifecycle and limits](worktrees.md).
+
+## [Local stacks](stacked-branches.md)
+
+Stack identity follows the verified common directory across tabs. Library names and removal from the library never rename or delete a branch or its stack.
