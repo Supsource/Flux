@@ -225,7 +225,8 @@ impl Shell {
     }
     pub(crate) fn pending_write(&mut self, id: Id, cx: &mut Context<Self>) -> bool {
         #[cfg(not(feature = "gallery"))]
-        if self.trees.writing
+        if self.stacks.writing
+            || self.trees.writing
             || self.branches.writing
             || self.sync.running(id)
             || self
