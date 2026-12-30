@@ -181,3 +181,7 @@ Run `cargo test -p flux-git --test worktrees`, `cargo test -p flux worktree_swit
 Apple Silicon macOS, Apple Git 2.39.5. Formatting, workspace checks, strict all-target Clippy, tests, locked builds and diff whitespace checks passed. Default tests passed 220 with one ignored. All features passed 203 with one ignored because the gallery replaces the production workspace. Standalone Git tests passed 133. Standalone authentication tests passed 43 with one ignored. The ignored native vault roundtrip passed separately.
 
 Native debug validation used disposable repositories and profiles. It covered both themes, resizing, keyboard focus, creation, registration, switching, status scans, independent edits, branch navigation, committed comparison, a locked entry, blocked dirty removal, clean removal with branch retention, external relocation and repair, simulated pending intent on restart and normal shutdown. The issue and PR forms used synthetic inputs. Lock execution was exercised through the GPUI harness and Git tests. Ordinary relocation was tested in the engine. Zed and Terminal launches, live GitHub accounts, Windows and Linux were not verified. See [captures](parallel-development.md#native-examples).
+
+## [Local stacks](stacked-branches.md)
+
+Use cargo test -p flux-git --test stacks, cargo test -p flux stack_review and cargo bench -p flux-git --bench stacks. Use a disposable profile for graphical testing. Check exact heads, checkout bytes and recovery refs. Simulated journal interruption and real lock rejection do not establish crash durability.
