@@ -498,6 +498,41 @@ impl Shell {
                         );
                     }
                     if *section == Section::Overview {
+                        if rev.source == Some(p.repository)
+                            && rev.repository == p.repository
+                            && self
+                                .lib
+                                .data
+                                .active
+                                .and_then(|id| self.lib.data.entries.get(&id))
+                                .is_some_and(|e| {
+                                    e.hosted.values().any(|v| *v == (p.account, p.repository))
+                                })
+                            && let Some((_, snap)) = &self.repo.current
+                            && snap
+                                .metadata
+                                .references
+                                .iter()
+                                .any(|r| r.target.0 == rev.head)
+                        {
+                            let active = snap.clone();
+                            let origin =
+                                crate::worktrees::Origin::Pull(rev.number, rev.head.clone());
+                            body = body.child(
+                                action(
+                                    t,
+                                    "pr-worktree",
+                                    cx.listener(move |s, _, w, cx| {
+                                        if s.repo.current.as_ref().is_some_and(|(_, v)| {
+                                            std::sync::Arc::ptr_eq(v, &active)
+                                        }) {
+                                            s.worktrees(false, Some(origin.clone()), w, cx)
+                                        }
+                                    }),
+                                )
+                                .child("Review local head in detached worktree…"),
+                            );
+                        }
                         body=body.child(format!("Files {}   ·   Commits {}   ·   +{}   −{}",num(pull.changed_files),num(pull.commits),num(pull.additions),num(pull.deletions)))
  .child(note(t,format!("Base {}   ·   Merge state {}   ·   Review and check requirements may be incomplete",rev.base,clean(pull.mergeable_state.as_deref().unwrap_or("unknown"),40))))
  .child(clean(pull.body.as_deref().unwrap_or("No description"),8192))
