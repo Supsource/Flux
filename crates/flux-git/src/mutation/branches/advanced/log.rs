@@ -133,7 +133,10 @@ impl Catalog {
     }
 }
 pub(in crate::mutation) fn namespace(b: &Backend) -> String {
-    let hash = Sha256::digest(b.loc.git_dir.as_os_str().as_encoded_bytes());
+    recovery_namespace(&b.loc.git_dir)
+}
+pub(in crate::mutation) fn recovery_namespace(dir: &std::path::Path) -> String {
+    let hash = Sha256::digest(dir.as_os_str().as_encoded_bytes());
     let key: String = hash.iter().map(|v| format!("{v:02x}")).collect();
     format!("refs/flux/recovery/{key}/")
 }
