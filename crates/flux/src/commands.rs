@@ -32,6 +32,8 @@ pub enum Command {
     #[cfg(not(feature = "gallery"))]
     WorktreeStep(bool),
     #[cfg(not(feature = "gallery"))]
+    Stacks(bool),
+    #[cfg(not(feature = "gallery"))]
     Worktrees(bool),
     #[cfg(not(feature = "gallery"))]
     Branch(crate::branches::Action),
@@ -486,6 +488,20 @@ pub const COMMANDS: &[Entry] = &[
         name: "Previous worktree",
         icon: Icon::Branch,
         hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Stacks(false),
+        name: "Manage stacks…",
+        hint: "F1",
+        icon: Icon::Branch,
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Stacks(true),
+        name: "Quick stack navigation…",
+        hint: "⇧F1",
+        icon: Icon::Branch,
     },
     #[cfg(not(feature = "gallery"))]
     Entry {
