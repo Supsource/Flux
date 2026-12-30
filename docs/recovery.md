@@ -33,3 +33,7 @@ Rebase entries protect the previous branch tip. A planner checkpoint protects a 
 ## Historical investigation
 
 The [bisect checkpoint](bisect.md) records pending checkout intent. Preserve the original-tip recovery ref and checkpoint if switching fails. Reinspect HEAD and files before further writes.
+
+## Linked worktrees
+
+The separate worktree-v1 record is keyed by the common directory. Reopen Worktrees, inspect both paths and actual Git state, then explicitly acknowledge the result. [Example with a simulated interrupted record](screenshots/worktrees-recovery.png). Clearing a receipt neither retries nor rolls back Git. See [worktree lifecycle and limits](worktrees.md).
