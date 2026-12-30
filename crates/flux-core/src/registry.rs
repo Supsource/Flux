@@ -11,6 +11,8 @@ pub type Id = u64;
 #[derive(Clone, Serialize, Deserialize, Debug)]
 pub struct Entry {
     #[serde(default)]
+    pub family: Option<OsString>,
+    #[serde(default)]
     pub github: Option<u64>,
     #[serde(default)]
     pub hosted: BTreeMap<String, (u64, u64)>,
@@ -47,6 +49,10 @@ pub enum Sort {
 #[derive(Clone, Serialize, Deserialize, Default)]
 pub struct Registry {
     #[serde(default)]
+    pub family_only: bool,
+    #[serde(default)]
+    pub open_created_worktree: bool,
+    #[serde(default)]
     pub review: ReviewPreferences,
     last: Id,
     pub entries: BTreeMap<Id, Entry>,
@@ -82,6 +88,34 @@ impl ReviewPreferences {
     }
 }
 impl Registry {
+    /// Register without changing tab order, active checkout or existing recency.
+    pub fn register_worktree(&mut self, root: &Path, git: &Path, common: &Path) -> Option<Id> {
+        if self
+            .entries
+            .values()
+            .any(|e| e.root == root && e.identity != git)
+        {
+            return None;
+        }
+        let active = self.active;
+        let existing = self
+            .entries
+            .iter()
+            .find(|(_, e)| e.identity == git)
+            .map(|(&id, e)| (id, e.opened));
+        let open = existing.is_some_and(|(id, _)| self.tabs.contains(&id));
+        let id = self.record(root, git, None)?;
+        self.entries.get_mut(&id)?.family = Some(common.into());
+        if !open {
+            self.close(id)
+        }
+        self.active = active;
+        if let Some((_, time)) = existing {
+            self.entries.get_mut(&id)?.opened = time
+        }
+        Some(id)
+    }
+
     pub fn record(&mut self, root: &Path, git: &Path, relocate: Option<Id>) -> Option<Id> {
         let mut matches = self
             .entries
@@ -105,6 +139,7 @@ impl Registry {
             self.last
         };
         let e = self.entries.entry(id).or_insert_with(|| Entry {
+            family: None,
             github: None,
             hosted: Default::default(),
             remote_accounts: BTreeMap::new(),
@@ -116,6 +151,7 @@ impl Registry {
             added: now,
             opened: now,
         });
+        e.family = None;
         e.root = root.into();
         e.identity = git.into();
         self.activate(id);
@@ -382,4 +418,55 @@ fn account_links_upgrade_and_roundtrip() {
     assert_eq!(restored.entries[&id].hosted["upstream"], (13, 71));
     assert_eq!(restored.entries[&id].github, Some(13));
     assert_eq!(restored.entries[&id].remote_accounts["origin"], 42)
+}
+
+#[test]
+fn registering_siblings_preserves_tabs() {
+    let mut data = Registry::default();
+    let p = Path::new("main");
+    let id = data.record(p, &p.join(".git"), None).unwrap();
+    let git = p.join(".git/worktrees/second");
+    let sibling = data
+        .register_worktree(Path::new("second"), &git, p)
+        .unwrap();
+    assert_eq!(
+        data.register_worktree(Path::new("moved"), &git, p),
+        Some(sibling)
+    );
+    assert_eq!(data.register_worktree(p, &git, p), None);
+    assert_eq!(data.active, Some(id));
+    assert_eq!(data.tabs, [id]);
+}
+#[test]
+fn family_preferences_migrate_without_replacing_library() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let store = Storage::isolated(root.into());
+    let mut r = Registry::default();
+    let git = root.join(".git");
+    let id = r.record(root, &git, None).unwrap();
+    r.entries.get_mut(&id).unwrap().alias = "kept".into();
+    let mut legacy = serde_json::to_value(&r).unwrap();
+    for key in ["family_only", "open_created_worktree"] {
+        legacy.as_object_mut().unwrap().remove(key);
+    }
+    legacy["entries"][id.to_string()]
+        .as_object_mut()
+        .unwrap()
+        .remove("family");
+    fs::write(
+        root.join("repositories-v1.json"),
+        serde_json::to_vec(&legacy).unwrap(),
+    )
+    .unwrap();
+    let mut r = store.load_registry().unwrap();
+    assert!(!r.family_only && !r.open_created_worktree);
+    assert_eq!(r.register_worktree(root, &git, &git), Some(id));
+    r.family_only = true;
+    r.open_created_worktree = true;
+    store.save_registry(&r).unwrap();
+    let after = store.load_registry().unwrap();
+    assert!(after.family_only && after.open_created_worktree);
+    assert_eq!(after.entries[&id].alias, "kept");
+    assert_eq!(after.entries[&id].family.as_deref(), Some(git.as_os_str()));
 }
