@@ -26,3 +26,7 @@ Simulated [browser](screenshots/pr-browser.png), [overview](screenshots/pr-overv
 ## Issue entry point
 
 An [issue](issues.md) can suggest a head, title and neutral reference in the [editable description](screenshots/collab-pull.png). Both the title and description are verified after submission. Use Edit to return to the composer before creating. A suggested name carries no proof of publication. Verify both remote heads separately.
+
+## Actions lookup
+
+Checks → Find Actions runs queries the exact reviewed head SHA in the base repository. Fork and synthetic merge runs may not appear. No approval or mergeability is inferred.
