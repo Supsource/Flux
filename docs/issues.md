@@ -25,3 +25,7 @@ Native fixture captures include the [browser](screenshots/collab-issues.png), [8
 ## Linked worktrees
 
 When the active linked repository has a commit, Create worktree offers a proposed branch based on the issue and pins that commit. After verification the desktop records the local branch association with the issue identity. Association storage can fail separately from checkout creation. See [worktree lifecycle and limits](worktrees.md).
+
+## [Local stacks](stacked-branches.md)
+
+Stacks show an existing local issue number for a selected member only when the repository entry has the matching hosted account and repository IDs. No issue requests are made.
