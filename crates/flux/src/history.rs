@@ -336,6 +336,25 @@ impl Shell {
         }
         cx.notify()
     }
+    pub(crate) fn run_history(&mut self, sha: String, w: &mut Window, cx: &mut Context<Self>) {
+        if self.repo.current.is_none()
+            || self.lib.opening
+            || self.review.comparing()
+            || self.history.editor.is_some()
+            || self.history.desk.is_some()
+        {
+            return;
+        }
+        self.history.active = true;
+        w.focus(&self.history.focus, cx);
+        self.navigate(
+            Query {
+                scope: Scope::Tip(sha),
+                ..Default::default()
+            },
+            cx,
+        )
+    }
     pub fn file_history(&mut self, path: String, w: &mut Window, cx: &mut Context<Self>) {
         self.history.active = true;
         w.focus(&self.history.focus, cx);
