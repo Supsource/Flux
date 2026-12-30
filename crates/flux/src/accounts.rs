@@ -1,5 +1,6 @@
 //! Account settings, explicit selection and GitHub repository picker.
 mod collaboration;
+mod delivery;
 mod pulls;
 use crate::{
     library,
@@ -17,6 +18,7 @@ pub(crate) enum Page {
     List,
     Pulls,
     Collaboration,
+    Delivery,
     SignIn(Option<u64>),
     Disconnect(u64),
     Browse(u64, u16),
@@ -29,6 +31,7 @@ pub(crate) enum Page {
 pub(crate) struct Panel {
     data: Accounts,
     pulls: Option<pulls::Board>,
+    delivery: Option<delivery::Board>,
     collab: Option<collaboration::Board>,
     plan: Option<Publication>,
     name: Entity<Input>,
@@ -53,6 +56,7 @@ impl Panel {
         Self {
             data: Accounts::default(),
             pulls: None,
+            delivery: None,
             collab: None,
             plan: None,
             name: cx.new(|cx| Input::new(Field::Single, "New repository name", cx)),
@@ -77,6 +81,7 @@ impl Panel {
         self.code = None;
         self.repos.clear();
         self.pulls = None;
+        self.delivery = None;
         self.collab = None;
         self.plan = None;
         self.info = Default::default();
@@ -257,6 +262,9 @@ impl Shell {
 
     pub(crate) fn account_dialog(&self, t: Theme, cx: &mut Context<Self>) -> Stateful<Div> {
         let a = &self.accounts;
+        if let Some(board) = &a.delivery {
+            return self.delivery_dialog(board, t, cx);
+        }
         if let Some(board) = &a.collab {
             return self.collab_dialog(board, t, cx);
         }
@@ -287,7 +295,7 @@ impl Shell {
             body = body.child("Working…");
         } else {
             match a.page {
-                Page::Pulls | Page::Collaboration => {}
+                Page::Delivery | Page::Pulls | Page::Collaboration => {}
                 Page::List => {
                     body = body.child(
                         action(t, "notifications", |_, _, cx| {
@@ -459,6 +467,25 @@ impl Shell {
                                     if let Some((account, number)) = saved {
                                         let remove = name.clone();
                                         if account == id {
+                                            body = body.child(
+                                                action(
+                                                    t,
+                                                    ("local-release", i),
+                                                    cx.listener(move |s, _, w, cx| {
+                                                        s.open_delivery(
+                                                            flux_auth::pulls::Project {
+                                                                account,
+                                                                repository: number,
+                                                                name: String::new(),
+                                                            },
+                                                            flux_auth::delivery::Route::Local,
+                                                            w,
+                                                            cx,
+                                                        )
+                                                    }),
+                                                )
+                                                .child("Local release draft"),
+                                            );
                                             body = body.child(
                                                 action(
                                                     t,
@@ -657,7 +684,9 @@ impl Shell {
                             repository: number,
                             name: r.full_name.clone(),
                         };
-                        body = body.child(self.collab_links(t, project.clone(), cx));
+                        body = body
+                            .child(self.delivery_links(t, project.clone(), cx))
+                            .child(self.collab_links(t, project.clone(), cx));
                         body = body.child(
                             action(
                                 t,
