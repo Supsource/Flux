@@ -13,6 +13,8 @@ mod repository;
 mod review;
 mod shell;
 #[cfg(not(feature = "gallery"))]
+mod stacks;
+#[cfg(not(feature = "gallery"))]
 mod sync;
 #[cfg(not(feature = "gallery"))]
 mod worktrees;
@@ -35,6 +37,7 @@ actions!(
         OpenRepo,
         RefreshRepo,
         ManageBranches,
+        ManageStacks,
         ManageWorktrees,
         ToggleHistory,
         InspectHistory,
@@ -238,6 +241,7 @@ fn start(cx: &mut App) {
                 MenuItem::action("Reopen closed tab", ReopenAction),
                 MenuItem::action("Manage branches…", ManageBranches),
                 MenuItem::action("Manage worktrees…", ManageWorktrees),
+                MenuItem::action("Manage stacks…", ManageStacks),
                 MenuItem::action("Toggle commit history", ToggleHistory),
                 MenuItem::action("Inspect selected historical file", InspectHistory),
                 MenuItem::action("Bisect from history selection", OpenBisect),
