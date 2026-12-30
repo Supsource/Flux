@@ -159,19 +159,30 @@ impl Session<'_> {
         key: &impl Serialize,
     ) -> Result<Value> {
         let bytes = serde_json::to_vec(&(category, key, &path, &body)).map_err(metadata)?;
-        let marker = self.local("receipt", &digest(&bytes));
+        self.reserved(category, key, &bytes, || {
+            self.call(path, Some((verb, body)), &mut PageInfo::default())
+        })
+    }
+    pub(crate) fn reserved(
+        &self,
+        category: &str,
+        key: &impl Serialize,
+        bytes: &[u8],
+        send: impl FnOnce() -> Result<Value>,
+    ) -> Result<Value> {
+        let marker = self.local("receipt", &digest(bytes));
         if marker.try_exists().map_err(metadata)? {
             return Err(Error::Pending);
         }
         let mut file = tempfile::NamedTempFile::new_in(marker.parent().ok_or(Error::Metadata)?)
             .map_err(metadata)?;
         let scope = serde_json::to_value(key).map_err(metadata)?;
-        let receipt = json!({"version":1,"kind":category,"time":now()?,"account":self.project.account,"repository":self.project.repository,"resource":scope["kind"],"number":scope["number"],"pull":if scope.get("kind").is_none(){scope["number"].clone()}else{Value::Null},"head":scope.get("head").filter(|v|v.as_str().is_some_and(oid)).unwrap_or(&scope["from"])});
+        let receipt = json!({"version":1,"kind":category,"time":now()?,"account":self.project.account,"repository":self.project.repository,"resource":scope["kind"],"attempt":scope["attempt"],"number":scope["number"],"pull":if scope.get("kind").is_none(){scope["number"].clone()}else{Value::Null},"head":scope.get("head").filter(|v|v.as_str().is_some_and(oid)).unwrap_or(&scope["from"])});
         writeln!(file, "{receipt}").map_err(metadata)?;
         file.as_file().sync_all().map_err(metadata)?;
         check(self.c)?;
         let mut record = file.persist_noclobber(&marker).map_err(metadata)?;
-        let value: Value = match self.call(path, Some((verb, body)), &mut PageInfo::default()) {
+        let value: Value = match send() {
             Ok(v) => v,
             Err(
                 e @ (Error::Denied
