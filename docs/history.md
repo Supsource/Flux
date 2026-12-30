@@ -73,3 +73,7 @@ Press **I** for [blame](blame.md) and optional rename following. Use [content qu
 ## Pull request integration
 
 The hosted Commits tab displays provider IDs and messages. Use a known local SHA separately in History. No missing object is fetched implicitly.
+
+## Hosted run navigation
+
+A [run](github-actions.md) can open its full head SHA in history when the active repository has a matching saved hosting link. Missing objects are not fetched.
