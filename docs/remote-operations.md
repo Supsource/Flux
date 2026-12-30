@@ -77,3 +77,7 @@ Rebase changes local history only. Refresh remote state before considering publi
 ## Pull request integration
 
 Use F4 for reviewed branch publication before creating a pull request and for explicit synchronization after [merge](pull-request-merging.md). No pull action calls a local transfer.
+
+## Hosted delivery
+
+The Git transport does not handle Actions, releases or asset HTTP transfers. Hosted review receipts remain separate from publication verification.
