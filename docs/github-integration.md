@@ -32,3 +32,7 @@ From a verified overview open [Pull requests](pull-requests.md). The account and
 ## Collaboration
 
 [Issues](issues.md) use REST and [Discussions](discussions.md) use GraphQL. Each request sequence starts from an explicit Project. No Git command runs for browsing. The browser handles [notifications](notifications.md).
+
+## Delivery requests
+
+The account-scoped delivery service reuses the pull session, numeric identity lookup, writer exclusion, rate-limit handling and reservations. REST pagination requests at most 20 rows per page. Binary responses follow the narrower [transfer policy](workflow-logs.md).
