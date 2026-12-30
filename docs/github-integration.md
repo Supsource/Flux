@@ -36,3 +36,7 @@ From a verified overview open [Pull requests](pull-requests.md). The account and
 ## Delivery requests
 
 The account-scoped delivery service reuses the pull session, numeric identity lookup, writer exclusion, rate-limit handling and reservations. REST pagination requests at most 20 rows per page. Binary responses follow the narrower [transfer policy](workflow-logs.md).
+
+## Linked worktrees
+
+Issue creation of a local worktree and PR snapshot review require an active local entry linked to the provider account and numeric repository. Neither action sends a new provider request or copies credentials. Live verification remains outstanding. See [worktree lifecycle and limits](worktrees.md).
