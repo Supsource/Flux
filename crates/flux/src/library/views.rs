@@ -191,6 +191,58 @@ impl Shell {
                     cx.listener(|s, _, w, cx| s.show(Panel::Group, w, cx)),
                 )),
         );
+        if let Some(common) = r
+            .active
+            .and_then(|id| r.entries.get(&id))
+            .and_then(|e| e.family.as_ref())
+        {
+            let path = std::path::Path::new(common);
+            let name = if path.ends_with(".git") {
+                path.parent().unwrap_or(path)
+            } else {
+                path
+            };
+            side = side.child(
+                row()
+                    .gap(XS)
+                    .child(
+                        action(
+                            t,
+                            "family-only",
+                            cx.listener(|s, _, _, cx| {
+                                s.lib.data.family_only = !s.lib.data.family_only;
+                                s.persist(cx)
+                            }),
+                        )
+                        .px(SM)
+                        .flex_1()
+                        .justify_start()
+                        .child(Icon::Branch.draw(t.accent))
+                        .child(div().typeface(Type::Meta).truncate().child(format!(
+                            "{}  ·  {}",
+                            if r.family_only { "Family" } else { "Filter" },
+                            crate::repository::display(
+                                &name.file_name().unwrap_or_default().to_string_lossy()
+                            )
+                        )))
+                        .when(r.family_only, |e| e.bg(t.selected))
+                        .tooltip(tooltip(
+                            t,
+                            "Show only registered members of this repository family",
+                        )),
+                    )
+                    .child(
+                        action(
+                            t,
+                            "family-manager",
+                            cx.listener(|s, _, w, cx| s.worktrees(false, None, w, cx)),
+                        )
+                        .px(SM)
+                        .typeface(Type::Meta)
+                        .child("Worktrees"),
+                    ),
+            );
+        }
         if r.collapsed {
             return side;
         }
