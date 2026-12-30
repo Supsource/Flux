@@ -99,7 +99,7 @@ impl Pull {
         Ok(())
     }
 }
-fn oid(id: &str) -> bool {
+pub(crate) fn oid(id: &str) -> bool {
     id.len() == 40 && id.bytes().all(|b| b.is_ascii_hexdigit())
 }
 pub fn clean(s: &str, n: usize) -> String {
@@ -190,6 +190,9 @@ pub(super) enum Verb {
     Patch,
     Put,
     Graph,
+    Rerun,
+    CancelRun,
+    GenerateNotes,
 }
 pub(crate) struct Session<'a> {
     pub(crate) service: &'a Service,
