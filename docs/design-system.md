@@ -111,3 +111,7 @@ Keep repository and account visible during review. Use textual state badges, ind
 ## Delivery screens
 
 Show repository and account context at all times. Keep textual status alongside semantic color. Use virtualized monospaced log rows and separate hosted confirmation views. Compare [dark runs](screenshots/delivery-runs.png), [light releases](screenshots/delivery-releases.png) and [confirmation](screenshots/delivery-control.png).
+
+## Linked worktrees
+
+The native manager uses the shared dialog, inputs, semantic controls, scroll panels and virtual list. Distinguish keyboard selection from the active checkout badge. Keep administrative actions behind explicit review. Use [native captures](parallel-development.md#native-examples) for light, dark and narrow comparisons. See [worktree lifecycle and limits](worktrees.md).
