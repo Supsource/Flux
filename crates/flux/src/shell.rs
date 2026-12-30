@@ -8,6 +8,8 @@ pub(crate) enum Overlay {
     Palette,
     Library(library::Panel),
     #[cfg(not(feature = "gallery"))]
+    Worktrees,
+    #[cfg(not(feature = "gallery"))]
     Branches,
     #[cfg(not(feature = "gallery"))]
     Remotes,
@@ -24,6 +26,8 @@ pub(crate) enum Overlay {
 pub struct Shell {
     #[cfg(not(feature = "gallery"))]
     pub(crate) history: crate::history::Panel,
+    #[cfg(not(feature = "gallery"))]
+    pub(crate) trees: crate::worktrees::Panel,
     #[cfg(not(feature = "gallery"))]
     pub(crate) branches: crate::branches::Panel,
     #[cfg(not(feature = "gallery"))]
@@ -59,7 +63,7 @@ impl Shell {
                     return false;
                 }
                 #[cfg(not(feature = "gallery"))]
-                if s.review.writing() || s.sync.busy() || s.branches.writing {
+                if s.review.writing() || s.sync.busy() || s.trees.writing || s.branches.writing {
                     s.lib.message =
                         Some("Wait for the pending repository operation before closing.".into());
                     cx.notify();
@@ -135,6 +139,8 @@ impl Shell {
             #[cfg(not(feature = "gallery"))]
             history: crate::history::Panel::new(cx),
             #[cfg(not(feature = "gallery"))]
+            trees: crate::worktrees::Panel::new(cx),
+            #[cfg(not(feature = "gallery"))]
             branches: crate::branches::Panel::new(cx),
             #[cfg(not(feature = "gallery"))]
             sync: crate::sync::Panel::new(cx),
@@ -152,6 +158,14 @@ impl Shell {
         }
     }
     pub(crate) fn open(&mut self, overlay: Overlay, w: &mut Window, cx: &mut Context<Self>) {
+        #[cfg(not(feature = "gallery"))]
+        if self.trees.writing {
+            return;
+        }
+        #[cfg(not(feature = "gallery"))]
+        if self.overlay == Some(Overlay::Worktrees) {
+            self.trees.close(cx)
+        }
         #[cfg(not(feature = "gallery"))]
         if self.overlay == Some(Overlay::Branches) {
             self.branches.cancel()
@@ -200,6 +214,14 @@ impl Shell {
             self.sync.unreview(cx)
         }
         #[cfg(not(feature = "gallery"))]
+        if self.trees.writing {
+            return;
+        }
+        #[cfg(not(feature = "gallery"))]
+        if self.overlay == Some(Overlay::Worktrees) {
+            self.trees.close(cx)
+        }
+        #[cfg(not(feature = "gallery"))]
         if self.overlay == Some(Overlay::Branches) {
             self.branches.cancel()
         }
@@ -209,6 +231,22 @@ impl Shell {
         }
     }
     pub(crate) fn execute(&mut self, cmd: Command, w: &mut Window, cx: &mut Context<Self>) {
+        #[cfg(not(feature = "gallery"))]
+        if self.trees.writing {
+            return;
+        }
+        #[cfg(not(feature = "gallery"))]
+        if let Command::WorktreeStep(back) = cmd {
+            return self.worktrees(false, Some(worktrees::Origin::Step(back)), w, cx);
+        }
+        #[cfg(not(feature = "gallery"))]
+        if cmd == Command::WorktreeCreate {
+            return self.worktrees(false, Some(worktrees::Origin::Create), w, cx);
+        }
+        #[cfg(not(feature = "gallery"))]
+        if let Command::Worktrees(quick) = cmd {
+            return self.worktrees(quick, None, w, cx);
+        }
         #[cfg(not(feature = "gallery"))]
         if let Command::Branch(a) = cmd {
             return self.branches(a, w, cx);
@@ -277,6 +315,20 @@ impl Shell {
     fn key(&mut self, e: &KeyDownEvent, w: &mut Window, cx: &mut Context<Self>) {
         let key = e.keystroke.key.as_str();
         let shift = e.keystroke.modifiers.shift;
+        #[cfg(not(feature = "gallery"))]
+        if self.overlay.is_none() && key == "f11" {
+            self.worktrees(!shift, None, w, cx);
+            cx.stop_propagation();
+            return;
+        }
+        #[cfg(not(feature = "gallery"))]
+        if self.overlay == Some(Overlay::Worktrees) && key != "escape" {
+            if self.tree_key(key, shift, w, cx) {
+                cx.stop_propagation();
+                w.prevent_default()
+            }
+            return;
+        }
         #[cfg(not(feature = "gallery"))]
         if self.overlay.is_none() && key == "f2" {
             self.branches(
@@ -530,6 +582,10 @@ impl Shell {
     fn available<'a>(&'a self, q: &'a str) -> impl Iterator<Item = &'static Entry> + 'a {
         search(q, self.repo.active()).filter(|e| match e.command {
             #[cfg(not(feature = "gallery"))]
+            Command::WorktreeCreate | Command::WorktreeStep(_) | Command::Worktrees(_) => {
+                self.repo.current.is_some() && !self.trees.writing
+            }
+            #[cfg(not(feature = "gallery"))]
             Command::Branch(_) => self.repo.current.is_some() && !self.branches.writing,
             #[cfg(not(feature = "gallery"))]
             Command::Remote(a) => self.remote_available(a),
@@ -632,6 +688,11 @@ impl Shell {
             );
         let stop = |_: &MouseDownEvent, _: &mut Window, cx: &mut App| cx.stop_propagation();
         match overlay {
+            #[cfg(not(feature = "gallery"))]
+            Overlay::Worktrees => layer.bg(t.overlay).child(
+                self.tree_dialog(t, cx)
+                    .on_mouse_down(MouseButton::Left, stop),
+            ),
             #[cfg(not(feature = "gallery"))]
             Overlay::Branches => layer.bg(t.overlay).child(
                 self.branch_dialog(t, cx)
@@ -902,6 +963,10 @@ impl Render for Shell {
             .on_action(cx.listener(|_s, _: &ToggleHistory, _w, _cx| {
                 #[cfg(not(feature = "gallery"))]
                 _s.execute(Command::History, _w, _cx);
+            }))
+            .on_action(cx.listener(|_s, _: &ManageWorktrees, _w, _cx| {
+                #[cfg(not(feature = "gallery"))]
+                _s.execute(Command::Worktrees(false), _w, _cx)
             }))
             .on_action(cx.listener(|_s, _: &ManageBranches, _w, _cx| {
                 #[cfg(not(feature = "gallery"))]
