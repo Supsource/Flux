@@ -522,6 +522,10 @@ impl Shell {
                     }))
                 }
                 let id = sel.id.clone();
+                let pick = sel.id.clone();
+                panel = panel.child(control(t, "Find stack at this tip", cx, move |s, w, cx| {
+                    s.stacks(false, Some(pick.clone()), w, cx)
+                }));
                 let oid = sel.id.clone();
                 panel = panel.child(control(t, "New worktree here…", cx, move |s, w, cx| {
                     s.worktrees(
