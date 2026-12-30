@@ -86,3 +86,7 @@ Phase 12B was tested using synthetic GitHub replies on Apple Silicon macOS. No h
 ## GitHub collaboration
 
 GitHub.com only. REST issues and GraphQL discussions were exercised against fixtures on macOS arm64. Live GitHub access, enterprise deployments, Windows and Linux remain unverified. [Notification compatibility](notifications.md).
+
+## Delivery preview
+
+[Actions](github-actions.md) and [releases](releases.md) have macOS arm64 native fixture evidence. Live GitHub, enterprise servers, Windows and Linux were not validated. The existing url 2.5.9 workspace dependency is now used directly in flux-auth under MIT OR Apache-2.0.
