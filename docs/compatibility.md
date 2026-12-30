@@ -90,3 +90,7 @@ GitHub.com only. REST issues and GraphQL discussions were exercised against fixt
 ## Delivery preview
 
 [Actions](github-actions.md) and [releases](releases.md) have macOS arm64 native fixture evidence. Live GitHub, enterprise servers, Windows and Linux were not validated. The existing url 2.5.9 workspace dependency is now used directly in flux-auth under MIT OR Apache-2.0.
+
+## Linked worktrees
+
+Worktree tests and captures were run on Apple Silicon macOS with Git 2.39.5. Windows and Linux runtime behavior remains unverified. Writes target ordinary SHA-1 checkouts. Repair is limited to one provable external linked move. No automatic pruning, forced deletion, cross-volume copy or detached removal is offered. See [worktree lifecycle and limits](worktrees.md).
