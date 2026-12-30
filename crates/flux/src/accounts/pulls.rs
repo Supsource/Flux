@@ -478,6 +478,25 @@ impl Shell {
                         )
                     }
                     body = body.child(tabs).child(divider(t));
+                    if *section == Section::Checks {
+                        let project = p.clone();
+                        let sha = rev.head.clone();
+                        body = body.child(
+                            action(
+                                t,
+                                "pr-actions",
+                                cx.listener(move |s, _, w, cx| {
+                                    s.open_delivery(
+                                        project.clone(),
+                                        flux_auth::delivery::Route::Runs(None, Some(sha.clone())),
+                                        w,
+                                        cx,
+                                    )
+                                }),
+                            )
+                            .child("Find Actions runs for this head →"),
+                        );
+                    }
                     if *section == Section::Overview {
                         body=body.child(format!("Files {}   ·   Commits {}   ·   +{}   −{}",num(pull.changed_files),num(pull.commits),num(pull.additions),num(pull.deletions)))
  .child(note(t,format!("Base {}   ·   Merge state {}   ·   Review and check requirements may be incomplete",rev.base,clean(pull.mergeable_state.as_deref().unwrap_or("unknown"),40))))
