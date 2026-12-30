@@ -77,3 +77,7 @@ The hosted Commits tab displays provider IDs and messages. Use a known local SHA
 ## Hosted run navigation
 
 A [run](github-actions.md) can open its full head SHA in history when the active repository has a matching saved hosting link. Missing objects are not fetched.
+
+## Linked worktrees
+
+New worktree here pins the selected commit. Immutable commit previews can reuse a per-window CommitCache of 32 entries up to 64 KiB each. The key includes the canonical common Git directory and full object ID. Insertions verify the object hash and hits recheck the object header. Tag annotations and file comparisons are resolved independently. See [worktree lifecycle and limits](worktrees.md).
