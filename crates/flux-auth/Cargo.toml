@@ -15,6 +15,7 @@ serde_json.workspace = true
 tempfile.workspace = true
 zeroize.workspace = true
 sha2.workspace = true
+url.workspace = true
 ureq = { version = "=3.6.1", default-features = false, features = ["rustls"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
@@ -34,4 +35,8 @@ harness = false
 
 [[bench]]
 name = "collaboration"
+harness = false
+
+[[bench]]
+name = "delivery"
 harness = false
