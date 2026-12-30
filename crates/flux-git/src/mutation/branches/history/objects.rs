@@ -2,6 +2,53 @@ use super::*;
 use crate::{Change, Repository};
 use std::path::PathBuf;
 
+/// Read-only history previews. Mutable tags, reachability and selections are
+/// always derived from the requesting checkout's current catalog.
+#[derive(Default)]
+pub struct CommitCache(std::sync::Mutex<std::collections::VecDeque<CachedCommit>>);
+struct CachedCommit {
+    family: PathBuf,
+    id: gix::ObjectId,
+    bytes: Arc<Vec<u8>>,
+}
+impl CommitCache {
+    fn read(
+        &self,
+        g: &gix::Repository,
+        family: &std::path::Path,
+        id: &str,
+    ) -> Result<Arc<Vec<u8>>> {
+        let key = gix::ObjectId::from_hex(id.as_bytes()).map_err(|_| Issue::Missing)?;
+        let cached = self.0.lock().ok().and_then(|q| {
+            q.iter()
+                .find(|e| e.family == family && e.id == key)
+                .map(|e| e.bytes.clone())
+        });
+        if let Some(bytes) = cached {
+            let h = g.find_header(key).map_err(|_| Issue::Missing)?;
+            if h.kind() != gix::object::Kind::Commit || h.size() != bytes.len() as u64 {
+                return Err(Issue::Missing);
+            }
+            return Ok(bytes);
+        }
+        let bytes = Arc::new(object(g, id, gix::object::Kind::Commit)?);
+        if bytes.len() <= 65536
+            && gix::objs::compute_hash(key.kind(), gix::object::Kind::Commit, &bytes)
+                .is_ok_and(|oid| oid == key)
+            && let Ok(mut q) = self.0.lock()
+        {
+            if q.len() >= 32 {
+                q.pop_front();
+            }
+            q.push_back(CachedCommit {
+                family: family.into(),
+                id: key,
+                bytes: bytes.clone(),
+            });
+        }
+        Ok(bytes)
+    }
+}
 pub struct Detail {
     pub tree: String,
     pub parents: Vec<String>,
@@ -40,12 +87,21 @@ pub(super) fn object(g: &gix::Repository, id: &str, kind: gix::object::Kind) -> 
 }
 impl Catalog {
     pub fn detail(&self, id: &str, c: &Cancel) -> Result<Detail> {
+        self.read_detail(id, c, None)
+    }
+    pub fn cached_detail(&self, id: &str, c: &Cancel, cache: &CommitCache) -> Result<Detail> {
+        self.read_detail(id, c, Some(cache))
+    }
+    fn read_detail(&self, id: &str, c: &Cancel, cache: Option<&CommitCache>) -> Result<Detail> {
         let repo = Repository::open(&self.snap.location.root, c)?;
         if repo.location() != self.snap.location.as_ref() {
             return Err(Failure::Stale.into());
         }
         let g = repo.inner.to_thread_local();
-        let raw = object(&g, id, gix::object::Kind::Commit)?;
+        let raw = match cache {
+            Some(cache) => cache.read(&g, &self.snap.location.common_dir, id)?,
+            None => Arc::new(object(&g, id, gix::object::Kind::Commit)?),
+        };
         let data = String::from_utf8_lossy(&raw);
         let (header, msg) = data.split_once("\n\n").ok_or(Issue::History)?;
         let field = |k: &str| {
