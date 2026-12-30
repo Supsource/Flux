@@ -2,6 +2,8 @@
 
 Flux is an open-source native Git desktop client in early development. The goal is a fast, local-first alternative to GitHub Desktop for macOS, Windows and Linux.
 
+Use **F11** to switch [worktrees](docs/worktrees.md) or **Shift F11** to inspect a family, create a checkout, review a move, lock, repair or remove an eligible clean linked worktree. See [parallel development and native screenshots](docs/parallel-development.md). Worktree management requires Git 2.39 or later.
+
 From a verified GitHub repository overview open [Actions](docs/github-actions.md), [Releases](docs/releases.md) or [Repository settings](docs/repository-settings.md). Inspect attempts, search bounded [job logs](docs/workflow-logs.md), review reruns and prepare releases. Local release drafts are plaintext. GitHub integration remains a preview with simulated provider coverage. Local Git works independently.
 
 Choose **Pull requests** in a GitHub repository overview for [discovery and creation](docs/pull-requests.md), [code review](docs/code-review.md) and [guarded merge](docs/pull-request-merging.md). Hosted actions have only been tested with simulated provider responses.
