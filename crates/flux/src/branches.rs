@@ -240,6 +240,17 @@ impl Shell {
         let suggestion = p.issue.as_ref().map_or("", |(_, _, n)| n.as_str());
         p.name.update(cx, |v, cx| v.set_value(suggestion, w, cx));
     }
+    pub fn stack_comparison(
+        &mut self,
+        base: String,
+        reference: String,
+        tip: String,
+        w: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.compare_worktree(reference, tip, w, cx);
+        self.branches.base = Some(base);
+    }
     pub fn compare_worktree(
         &mut self,
         reference: String,
