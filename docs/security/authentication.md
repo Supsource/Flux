@@ -27,3 +27,7 @@ Render provider prose as bounded plain text. Never open embedded URLs or log rev
 ## Private conversations
 
 Account and repository numbers isolate archives. Disk readers and backups can expose content after revocation. Clear local data before disconnecting. Never copy credentials into browser links or fetch embedded resources. See [threats and limitations](../collaboration.md).
+
+## Delivery threats
+
+Never transmit vault material to redirect destinations. Review [storage policy](../workflow-logs.md). A private job log can contain unmasked secrets and a saved release draft contains plaintext. Revalidate the selected numeric identity and repository before any online review or submission.
