@@ -95,3 +95,7 @@ The desktop delegates Tasks to flux-auth on a background worker. The shared GitH
 The common directory identifies the repository family. The individual administrative directory identifies the checkout. The library stores the verified root and family hint separately. Older registry files default to unknown families and both new preferences off. Opening or registering supplies the hint incrementally, with no startup scan. Never use the hint to authorize Git commands.
 
 The foreground owns the selection and job generation. One cancellable job at a time can publish to a manager. A write holds the panel open. Reads are discarded when superseded. Active monitoring and the bounded parked queue remain in repository.rs. Only verified immutable commit bytes can cross checkout boundaries in the history preview cache. The existing common-directory lease serializes cooperating Git writers, including changes to checkout-local state. Git still owns its own locks. Administrative requests use a separate exclusive profile record, independent of remote verification and historical recovery. See [worktree lifecycle and limits](worktrees.md).
+
+## [Local stacks](stacked-branches.md)
+
+The desktop stack controller owns only view state and worker generations. flux_git::advanced::stacks owns profile books and Git decisions together because recovery crosses those boundaries. The UI passes a profile directory and an owned snapshot. No new crate, global cache or runtime.
