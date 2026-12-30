@@ -37,3 +37,11 @@ The [bisect checkpoint](bisect.md) records pending checkout intent. Preserve the
 ## Linked worktrees
 
 The separate worktree-v1 record is keyed by the common directory. Reopen Worktrees, inspect both paths and actual Git state, then explicitly acknowledge the result. [Example with a simulated interrupted record](screenshots/worktrees-recovery.png). Clearing a receipt neither retries nor rolls back Git. See [worktree lifecycle and limits](worktrees.md).
+
+## Local stack recovery
+
+A family book records original and proposed metadata, checkout, time, expected inputs and the old and proposed tips of each affected branch. A pending record precedes recovery ref creation. A separate create-only transaction under refs/flux/stacks/<revision>/<index> protects all originals before real object preparation. Names are local to a repository. A collision blocks the transaction. No existing anchor is replaced. The prepared branch transaction verifies the backups and all input refs with exact values. Postflight rereads those refs before saving completed metadata. Real objects and protection refs can remain after rejection. There is no transaction spanning Git, the profile filesystem and external worktree processes.
+
+After an uncertain outcome, refresh Stacks and inspect expected and observed tips. **Reconcile** never retries publication. All old tips retain prior metadata. All new tips with verified protection and unchanged supporting refs allow the proposed metadata to be saved. Mixed, missing or unexpected values need manual investigation. Preserve the profile and Git directory. Use git show-ref and git reflog locally to inspect the result. Unrelated Git commands outside this workflow are not blocked by the pending record.
+
+**Recovery** creates a new local branch from one exact verified original tip at a time. It never forces an existing branch back, rewrites worktree files or restores the old dependency file automatically. Protection does not cover uncommitted content or edits to local organization. A missing or changed anchor blocks this workflow. No direct multi-branch rollback or automatic expiry. The current cap is 32 receipts or 8 MiB for the combined family file. Full storage stops new previews. Preserve the records and anchors pending explicit archival tooling. Private refs can be included by external mirror commands.
