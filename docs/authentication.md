@@ -55,3 +55,7 @@ A connected GitHub App user token is revalidated for online collaboration. No in
 ## Optional delivery grants
 
 The same explicit GitHub App account drives [Actions and releases](github-app-setup.md). No automatic grant upgrades or installation-token fallback. Local draft access requires saved account metadata and no network.
+
+## Linked worktrees
+
+A family hint is never account authorization. New entries do not inherit stored account choices from a neighboring checkout. Recheck the explicit link before using an authenticated operation. See [worktree lifecycle and limits](worktrees.md).
