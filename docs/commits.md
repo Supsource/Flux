@@ -43,3 +43,7 @@ Use Review continuation for an active supported merge, pick or revert. Review al
 ## Interactive rebase
 
 Reword and message-only Edit use the planner document. They leave ordinary composer drafts alone. Folded groups retain the first surviving author. See [planner](interactive-rebase.md) and [session safety](rebase-sessions.md).
+
+## Linked worktrees
+
+Draft keys use the individual Git directory. A registered sibling can share a commit without sharing its subject or body draft. Close the target and resolve saved drafts before removal or relocation. See [worktree lifecycle and limits](worktrees.md).
