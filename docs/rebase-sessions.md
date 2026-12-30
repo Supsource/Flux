@@ -27,3 +27,7 @@ The desktop holds the profile lock. Workers check revisions under the common lea
 ## Linked worktrees
 
 Rebase checkpoints include checkout paths. Resolve saved sessions before relocation. Worktrees neither transfers checkpoints nor resumes or rewrites history automatically. See [worktree lifecycle and limits](worktrees.md).
+
+## [Local stacks](stacked-branches.md)
+
+Stack checkpoints use a separate family book and pin the originating checkout. They do not advance an interactive rebase or invoke Git sequencer commands.
