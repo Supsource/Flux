@@ -52,6 +52,9 @@ impl Shell {
                         el.child(spinner(t.accent, "branch-spin", cx.reduce_motion()))
                     })
                     .when(p.page == Quick, |el| el.child(go("Manage", Manage)))
+                    .child(compact(t, "Stacks", cx, |s, w, cx| {
+                        s.stacks(false, None, w, cx)
+                    }))
                     .when(!listing, |el| el.child(go("‹ Branches", Manage)))
                     .child(compact(t, "Close", cx, |s, w, cx| s.dismiss(w, cx))),
             );
