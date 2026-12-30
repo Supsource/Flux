@@ -107,3 +107,7 @@ Hosted review uses shared overlays, buttons, inputs and virtualized line styling
 ## Conversation views
 
 Keep repository and account visible during review. Use textual state badges, indented replies and an explicit accepted-answer label. Preview provider text without embedded resources. Compare [dark](screenshots/collab-issue.png), [light](screenshots/collab-talk.png) and [narrow search](screenshots/collab-narrow.png) fixtures.
+
+## Delivery screens
+
+Show repository and account context at all times. Keep textual status alongside semantic color. Use virtualized monospaced log rows and separate hosted confirmation views. Compare [dark runs](screenshots/delivery-runs.png), [light releases](screenshots/delivery-releases.png) and [confirmation](screenshots/delivery-control.png).
