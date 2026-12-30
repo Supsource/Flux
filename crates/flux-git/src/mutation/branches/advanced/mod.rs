@@ -15,3 +15,4 @@ mod publish;
 pub use publish::*;
 mod rebase;
 pub use rebase::*;
+pub mod stacks;
