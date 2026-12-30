@@ -23,10 +23,10 @@ FLUX_GITHUB_CLIENT_ID='<production client ID>' cargo build --release --locked -p
 | Push | Contents write, user write access and branch policy approval. Workflow file changes may need Workflows write, excluded here. |
 | Empty personal repository | Repository creation write for an explicitly enabled registration |
 | Personal fork of public source | Repository creation write and Contents read on the source |
-| Future pull requests and reviews | Pull requests read for inspection, write for changes and reviews, subject to endpoint checks |
-| Future Actions and releases | Actions read/write per operation. Releases generally need Contents read/write. Recheck each endpoint before enabling. |
+| Pull requests and reviews | Pull requests read for inspection, write for changes and reviews, subject to endpoint checks |
+| Actions and releases | Actions read/write per operation. Releases generally need Contents read/write. Recheck each endpoint before enabling. |
 
-The last two rows are planning guidance only. No collaboration grants are requested. GitHub lists GitHub App user tokens and narrower creation permissions for [personal creation](https://docs.github.com/en/rest/repos/repos#create-a-repository-for-the-authenticated-user) and [forks](https://docs.github.com/en/rest/repos/forks#create-a-fork). Avoid broad Administration write. Keep creation optional. A new destination may still require installation selection before verification or transport.
+GitHub lists GitHub App user tokens and narrower creation permissions for [personal creation](https://docs.github.com/en/rest/repos/repos#create-a-repository-for-the-authenticated-user) and [forks](https://docs.github.com/en/rest/repos/forks#create-a-fork). Avoid broad Administration write. Keep creation optional. A new destination may still require installation selection before verification or transport.
 
 ## Lifecycle and release gates
 
@@ -52,3 +52,21 @@ For pull requests alone do not request Administration, Actions write or general 
 ## Optional collaboration permissions
 
 Consult the [GitHub App permission table](https://docs.github.com/en/rest/authentication/permissions-required-for-github-apps). Retain Metadata read. Request Issues read for browsing issues and comments, Issues write for editing, posting and metadata changes. Request Discussions read for browsing and write for posting and answer changes. Effective access depends on installation selection, user rights and repository settings. Obtain updated approvals and reconnect. Test restricted and private repositories separately before release. No grant enables [native notifications](notifications.md) with this token type.
+
+## Actions and release permission audit
+
+Flux accepts GitHub App user access tokens on GitHub.com. The installation must cover the repository and the signed-in user must have the appropriate access. Check [GitHub App permissions by endpoint](https://docs.github.com/en/rest/authentication/permissions-required-for-github-apps) before enabling a capability.
+
+| Operation | Repository permission |
+|---|---|
+| Repository overview, visible rulesets | Metadata read, subject to visibility restrictions |
+| Workflows, runs, jobs, logs, artifacts | Actions read |
+| Rerun, rerun failed jobs, cancel | Actions write |
+| Check annotations | Checks read |
+| Deployment records | Deployments read |
+| Workflow file at head, releases and assets, tag lookup | Contents read |
+| Generate notes, create or update draft, publish, upload | Contents write subject to user role, tag and repository policy |
+
+GitHub also documents installation tokens and fine-grained PATs for many of these endpoints. Flux accepts neither. No classic PAT, OAuth fallback, installation key or browser cookie is used. No Workflows write, Administration write, secret access or deployment write is requested. Creation scenarios needing broader rights stay unsupported.
+
+Obtain administrator approval for any changed app grants, update installation access and reconnect. Verify both granted and denied operations on disposable public and private repositories. Live user consent, organization policy, raw workflow access, download hosts, run controls, asset and release mutations remain unverified. Do not test on a personal or production project.
