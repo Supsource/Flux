@@ -28,3 +28,7 @@ Simulated native examples show [visibility selection](screenshots/github-visibil
 ## Pull request integration
 
 Publish the head branch separately before [creating a pull request](pull-requests.md). Creation compares two existing GitHub branches and never pushes local commits.
+
+## Releases
+
+Repository creation, Git publication and [GitHub Releases](releases.md) are independent operations. A draft release does not authorize a branch or tag push.
