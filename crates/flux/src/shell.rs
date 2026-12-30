@@ -338,7 +338,9 @@ impl Shell {
         }
         #[cfg(not(feature = "gallery"))]
         if self.overlay == Some(Overlay::Accounts)
-            && (self.collab_key(key, w, cx) || self.pull_key(key, w, cx))
+            && (self.delivery_key(key, w, cx)
+                || self.collab_key(key, w, cx)
+                || self.pull_key(key, w, cx))
         {
             w.prevent_default();
             cx.stop_propagation();
