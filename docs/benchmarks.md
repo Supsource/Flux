@@ -315,3 +315,7 @@ Run `cargo bench -p flux-auth --bench collaboration`. On Apple Silicon the mean 
 A follow-up run with the additional issue fields measured 31.967 µs per cached page, 6.15 ms for 333 repository pages and 45.16 µs for 20 review summaries. The latter increased from 38.20 µs. Workspace validation overlapped this run, so repeat in isolation before attributing a regression.
 
 Repeating the two auth benches after the workspace suites finished yielded 28.986 µs per collaboration page and 18.425 µs per 20 review summaries. The variation warrants repeated sampling on an idle machine before drawing regression conclusions.
+
+## Actions and releases
+
+On Apple Silicon, `cargo bench -p flux-auth --bench delivery` measured 31.88 ms mean for sanitizing and matching 50,000 synthetic lines over 20 iterations and 25.45 µs mean for decoding a 28 kB note draft over 10,000 iterations. Reviewed synthetic 20-topic and 20-PR pages measured 31.73 and 45.52 µs respectively. These are CPU fixtures without network or rendering. One run does not resolve previous review benchmark variability. Whole-process debug RSS samples across native fixture launches were 73,712–94,768 KiB. These are snapshots, not peak usage. Frame times were not measured.
