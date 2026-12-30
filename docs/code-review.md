@@ -27,3 +27,7 @@ Native simulations show [files](screenshots/pr-files.png), [split view](screensh
 ## Conversation boundaries
 
 Issue and discussion comments share session and submission infrastructure with pull reviews. A discussion reply cannot serve as a line review. [Drafts](collaboration.md) are stored separately.
+
+## Workflow context
+
+Follow [Actions](github-actions.md) from Checks for an exact head. A check annotation is provider output, separate from a review comment.
