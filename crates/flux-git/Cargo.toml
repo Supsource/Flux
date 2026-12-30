@@ -76,3 +76,7 @@ harness = false
 [[bench]]
 name = "worktrees"
 harness = false
+
+[[bench]]
+name = "stacks"
+harness = false
