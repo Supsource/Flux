@@ -319,3 +319,22 @@ Repeating the two auth benches after the workspace suites finished yielded 28.98
 ## Actions and releases
 
 On Apple Silicon, `cargo bench -p flux-auth --bench delivery` measured 31.88 ms mean for sanitizing and matching 50,000 synthetic lines over 20 iterations and 25.45 µs mean for decoding a 28 kB note draft over 10,000 iterations. Reviewed synthetic 20-topic and 20-PR pages measured 31.73 and 45.52 µs respectively. These are CPU fixtures without network or rendering. One run does not resolve previous review benchmark variability. Whole-process debug RSS samples across native fixture launches were 73,712–94,768 KiB. These are snapshots, not peak usage. Frame times were not measured.
+
+## Phase 13A worktrees
+
+Run `cargo bench -p flux-git --bench worktrees`. A local Apple Silicon macOS release run used one small tracked file, warm filesystem caches and Git 2.39.5. Each list and single inspection value averages five runs. List includes Git discovery and subprocess time. Inspect reopens one entry using Gitoxide.
+
+| Members | List | Inspect one |
+| ---: | ---: | ---: |
+| 1 | 7.45 ms | 1.06 ms |
+| 11 | 10.72 ms | 1.08 ms |
+| 51 | 12.08 ms | 1.07 ms |
+| 101 | 16.65 ms | 1.02 ms |
+
+Single observations for review and apply, including repeated preflight and postflight, were 50.76 and 81.15 ms for add, 31.06 and 51.01 ms for move, 36.46 and 54.92 ms for removal. Commit detail averaged 232 µs uncached and 208 µs with the immutable payload cache over 100 requests to the same catalog. This narrow test does not establish general speedup. A concurrent compilation run raised the 101-member list to 32.05 ms.
+
+In separate native debug launches with a disposable profile, ps eight seconds after launch showed 95,360 KiB RSS with one empty repository, then 104,560 KiB with that entry and 96 small linked checkouts registered as tabs. Both samples showed 0.1% CPU. The second startup received the 96 checkout paths explicitly. These are individual samples with different fixture contents, not steady-state averages or per-worktree costs. The manager also displayed 101 entries at 1,000 × 689 and 840 × 590 logical window sizes. Inactive tabs do not create more monitors. Watcher overhead, native frame timing, GPU memory, large checkout cost and cross-platform performance were not isolated.
+
+A repeat after the final changes gave 7.35, 14.14, 13.31 and 21.25 ms for discovery at 1, 11, 51 and 101 members. Single-member inspection ranged from 0.99 to 1.13 ms. Add, move and removal took 56.19/84.40, 32.99/51.56 and 30.26/52.35 ms respectively for review/apply. The preview means were 235 and 211 µs. Variation between runs warrants caution.
+
+The existing suites also ran for accounts, delivery, reviews, collaboration, registry, inspection, mutations, diff, branches, remote, analysis, conflict, rebase, history and advanced operations. The inspection harness measured 10.33 ms warm median for five activations and 4.71 ms for clean native status on 5,000 files. Registry load and search averaged 26.51 and 3.55 ms for 10,000 entries. These samples do not establish a reproducible regression or rule one out.
