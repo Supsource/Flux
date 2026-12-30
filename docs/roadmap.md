@@ -28,4 +28,6 @@
 
 20. **13A [worktrees](worktrees.md) and [parallel development](parallel-development.md) (implemented subset)** — local families, explicit registration, switching, guarded lifecycle, limited repair and shared commit previews. Broader recovery, platform checks, editor support and hosted workflow validation remain open.
 
+21. **13B [local stacks](stacked-branches.md) (implemented subset)** — explicit chains, comparisons, guarded [restacking](restacking.md), recovery branches and checkpoints. Receipt archival, broader replay support and multi-platform evidence remain open. Hosted synchronization is future work.
+
 Later milestones are provisional. Each needs correctness tests and native platform checks before release.
