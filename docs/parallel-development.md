@@ -21,3 +21,7 @@ The desktop retains up to three inactive inspections and skips parking large cha
 [Family sidebar](screenshots/worktrees-side.png) · [Linked working changes](screenshots/worktrees-edit.png) · [Dark](screenshots/worktrees-restored.png) · [Light](screenshots/worktrees-light.png) · [Switcher](screenshots/worktrees-quick.png) · [Creation](screenshots/worktrees-new.png) · [Registration](screenshots/worktrees-registered.png) · [Status scan](screenshots/worktrees-scan.png) · [Branch navigation](screenshots/worktrees-frombranch.png) · [Comparison](screenshots/worktrees-compare.png) · [Lock](screenshots/worktrees-lock.png) · [Removal review](screenshots/worktrees-removal.png) · [Dirty checkout](screenshots/worktrees-blocked.png) · [Missing](screenshots/worktrees-missing.png) · [Repair](screenshots/worktrees-repair-review.png) · [101 members](screenshots/worktrees-many.png)
 
 The [issue form](screenshots/worktrees-issue-fixture.png) and [PR form](screenshots/worktrees-pull-fixture.png) were captured from a temporary native build that passed synthetic issue and pull identities to the worktree manager. The checkout was real. These images do not demonstrate live provider authorization. The [recovery view](screenshots/worktrees-recovery.png) used a simulated pending record.
+
+## [Local stacks](stacked-branches.md)
+
+Use separate checkouts to develop members. Before applying a restack, switch all affected checkouts away manually. Flux inspects inactive members on demand.
