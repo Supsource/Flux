@@ -29,3 +29,7 @@ The planner uses original and proposed positions and immutable mappings. Synthet
 ## Historical investigation
 
 Opening the [bisect](bisect.md) target focuses its immutable ID. The badge is a navigation cue. The engine ranks reachable commits independently of graph layout or visible pages.
+
+## [Local stacks](stacked-branches.md)
+
+The dependency chain lives in a separate overlay. Graph lanes and parent edges still follow commit objects even when a declared parent has moved.
