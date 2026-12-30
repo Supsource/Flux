@@ -115,3 +115,7 @@ Show repository and account context at all times. Keep textual status alongside 
 ## Linked worktrees
 
 The native manager uses the shared dialog, inputs, semantic controls, scroll panels and virtual list. Distinguish keyboard selection from the active checkout badge. Keep administrative actions behind explicit review. Use [native captures](parallel-development.md#native-examples) for light, dark and narrow comparisons. See [worktree lifecycle and limits](worktrees.md).
+
+## [Local stacks](stacked-branches.md)
+
+Stack rows show sequence number, declared parent, commit count, text health and occupancy. Preserve keyboard review, independent comparison modes, explicit write confirmation and both themes.
