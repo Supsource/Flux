@@ -14,6 +14,8 @@ mod review;
 mod shell;
 #[cfg(not(feature = "gallery"))]
 mod sync;
+#[cfg(not(feature = "gallery"))]
+mod worktrees;
 use flux_core::Appearance;
 use gpui::WindowAppearance;
 
@@ -33,6 +35,7 @@ actions!(
         OpenRepo,
         RefreshRepo,
         ManageBranches,
+        ManageWorktrees,
         ToggleHistory,
         InspectHistory,
         OpenBisect,
@@ -234,6 +237,7 @@ fn start(cx: &mut App) {
                 MenuItem::action("Previous tab", PreviousAction),
                 MenuItem::action("Reopen closed tab", ReopenAction),
                 MenuItem::action("Manage branches…", ManageBranches),
+                MenuItem::action("Manage worktrees…", ManageWorktrees),
                 MenuItem::action("Toggle commit history", ToggleHistory),
                 MenuItem::action("Inspect selected historical file", InspectHistory),
                 MenuItem::action("Bisect from history selection", OpenBisect),
