@@ -338,3 +338,18 @@ In separate native debug launches with a disposable profile, ps eight seconds af
 A repeat after the final changes gave 7.35, 14.14, 13.31 and 21.25 ms for discovery at 1, 11, 51 and 101 members. Single-member inspection ranged from 0.99 to 1.13 ms. Add, move and removal took 56.19/84.40, 32.99/51.56 and 30.26/52.35 ms respectively for review/apply. The preview means were 235 and 211 µs. Variation between runs warrants caution.
 
 The existing suites also ran for accounts, delivery, reviews, collaboration, registry, inspection, mutations, diff, branches, remote, analysis, conflict, rebase, history and advanced operations. The inspection harness measured 10.33 ms warm median for five activations and 4.71 ms for clean native status on 5,000 files. Registry load and search averaged 26.51 and 3.55 ms for 10,000 entries. These samples do not establish a reproducible regression or rule one out.
+
+## Phase 13B
+
+Run `cargo bench -p flux-git --bench stacks`. The release harness creates eight local branches with one new file and one commit each, advances the base independently, adopts the branches, then times the stack operations. Open starts with a repository snapshot in memory. Publication includes revalidation, original-tip protection, object creation, the prepared transaction, postflight and profile save. These are single wall-clock observations on Apple Silicon with Git 2.39.5 during development. Other validation was running. They are neither percentiles nor budgets.
+
+| Operation | Elapsed |
+| --- | ---: |
+| Open and inspect catalog | 24 ms |
+| Health of eight members | 399 ms |
+| Private replay | 1.86 s |
+| Local publication | 2.82 s |
+
+An earlier run before the last reachability and validation checks observed 0.75 s preview and 1.82 s publication. The runs were not controlled for load. Measure subprocess overhead and batch ancestry queries before increasing limits. Keep every publication check even if a preview is cached.
+
+A separate native debug smoke test loaded 64 stacks with 996 memberships from an isolated generated profile and real local refs. Most refs shared one tip. The last page of a 16-member stack was selected by keyboard. A single ps sample showed 94,128 KiB resident for the whole process. This does not measure incremental or peak stack memory, frame time or the cost of replaying 996 branches. No GPU timing or controlled cross-version regression study was performed.
