@@ -26,4 +26,6 @@
 
 19. **12D hosted delivery (implemented subset)** — [Actions](github-actions.md), [job logs](workflow-logs.md), [draft releases and assets](releases.md) and [read-only settings](repository-settings.md). Native dispatch, extended transfer support, live authorization and multi-platform evidence remain open.
 
+20. **13A [worktrees](worktrees.md) and [parallel development](parallel-development.md) (implemented subset)** — local families, explicit registration, switching, guarded lifecycle, limited repair and shared commit previews. Broader recovery, platform checks, editor support and hosted workflow validation remain open.
+
 Later milestones are provisional. Each needs correctness tests and native platform checks before release.
