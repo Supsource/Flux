@@ -64,3 +64,7 @@ The optional issues map in branch organization defaults to empty for existing pr
 ## Linked worktrees
 
 Shift F2 exposes Show worktree for occupied branches. New worktree from tip pins a local or remote-tracking tip without publication. An occupied branch cannot be reused for another attached checkout. The manager compares the selected reference only if its tip still matches. See [worktree lifecycle and limits](worktrees.md).
+
+## [Local stacks](stacked-branches.md)
+
+Use Stacks in the branches panel. Creating a branch at a member tip leaves adoption explicit. External rename or deletion requires reviewing membership again.
