@@ -81,3 +81,7 @@ A [run](github-actions.md) can open its full head SHA in history when the active
 ## Linked worktrees
 
 New worktree here pins the selected commit. Immutable commit previews can reuse a per-window CommitCache of 32 entries up to 64 KiB each. The key includes the canonical common Git directory and full object ID. Insertions verify the object hash and hits recheck the object header. Tag annotations and file comparisons are resolved independently. See [worktree lifecycle and limits](worktrees.md).
+
+## [Local stacks](stacked-branches.md)
+
+Find stack at this tip selects the first matching current member tip. Sharing a tip does not establish identity or membership.
