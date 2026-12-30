@@ -60,3 +60,7 @@ Pull review never switches branches. Use the existing branch workflow independen
 ## Development links
 
 The optional issues map in branch organization defaults to empty for existing profiles. Its full-ref keys track Flux rename and delete operations. Treat [associations](issues.md) as historical local metadata. The branch manager shows the issue number, numeric repository and original commit prefix when a matching hosting association is present. A unique association in the loaded catalog can suggest a published head for review.
+
+## Linked worktrees
+
+Shift F2 exposes Show worktree for occupied branches. New worktree from tip pins a local or remote-tracking tip without publication. An occupied branch cannot be reused for another attached checkout. The manager compares the selected reference only if its tip still matches. See [worktree lifecycle and limits](worktrees.md).
