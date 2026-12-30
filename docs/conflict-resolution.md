@@ -37,3 +37,7 @@ Private replay supports a single 100644 text conflict per step. Its stage set li
 ## Linked worktrees
 
 Resolve in the affected checkout. Independent stage entries and manual edits are not transferable by switching. A saved resolution checkpoint can block removal or movement across the profile because the original checkout cannot always be inferred from its filename. See [worktree lifecycle and limits](worktrees.md).
+
+## [Local stacks](stacked-branches.md)
+
+Stack previews share the single-file text merge resolver and native result editor. Continue recalculates the private tree. The live index stays untouched.
