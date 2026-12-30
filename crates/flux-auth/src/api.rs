@@ -2,6 +2,9 @@ use super::*;
 use std::time::{Duration, Instant};
 
 pub(super) enum Request<'a> {
+    Definition(&'a str, String),
+    Download(&'a str, String, usize),
+    Upload(&'a str, String, &'a [u8]),
     Pull(&'a str, pulls::Call<'a>),
     Submit(&'a str, &'a Publication),
     Device(&'a str),
@@ -60,23 +63,121 @@ impl Http for Github {
         };
         let mut page_info = None;
         let mut expected = 200;
-        let mut r = match request {
- Request::Pull(t,call)=>{
- page_info=Some(call.info);
- if let Some((verb,body))=call.payload{
- use pulls::Verb;
- let url=format!("https://api.github.com/{}",call.path);
- let builder=match verb{Verb::Post=>{expected=if call.path.ends_with("/reviews"){200}else{201};agent.post(url)},Verb::Patch=>agent.patch(url),Verb::Put=>agent.put(url),Verb::Graph=>agent.post(url)};
- builder.header("Authorization",bearer(t)?).header("X-GitHub-Api-Version","2026-03-10").header("Accept","application/vnd.github+json").header("Content-Type","application/json").send(body.to_string().as_bytes())
- }else{get(&call.path,t)?.call()}
- }
- Request::Submit(t,p)=>{
- let (path,body)=match &p.source{
- Source::Empty(_)=>{expected=201;("user/repos".to_owned(),serde_json::json!({"name":p.name,"private":p.private,"auto_init":false}))}
- Source::Fork{full_name,..}=>{expected=202;(format!("repos/{full_name}/forks"),serde_json::json!({"name":p.name}))}
- };
- agent.post(format!("https://api.github.com/{path}")).header("Authorization",bearer(t)?).header("X-GitHub-Api-Version","2026-03-10").header("Accept","application/vnd.github+json").header("Content-Type","application/json").send(body.to_string().as_bytes())
- }
+        let mut accepted = false;
+        let response = match request {
+            Request::Definition(token, path) => agent
+                .get(format!("https://api.github.com/{path}"))
+                .header("Accept", "application/vnd.github.raw+json")
+                .header("X-GitHub-Api-Version", "2026-03-10")
+                .header("Authorization", bearer(token)?)
+                .call(),
+            Request::Upload(token, path, bytes) => {
+                expected = 201;
+                agent
+                    .post(format!("https://uploads.github.com/{path}"))
+                    .header("Authorization", bearer(token)?)
+                    .header("X-GitHub-Api-Version", "2026-03-10")
+                    .header("Content-Type", "application/octet-stream")
+                    .send(bytes)
+            }
+            Request::Download(token, path, limit) => {
+                let mut response = agent
+                    .get(format!("https://api.github.com/{path}"))
+                    .header("Accept", "application/octet-stream")
+                    .header("X-GitHub-Api-Version", "2026-03-10")
+                    .header("Authorization", bearer(token)?)
+                    .call()
+                    .map_err(|_| Error::Network)?;
+                if response.status().as_u16() == 302 {
+                    let target = response
+                        .headers()
+                        .get("location")
+                        .and_then(|v| v.to_str().ok())
+                        .ok_or(Error::Transfer)?;
+                    let dest = delivery::destination(target)?;
+                    let anonymous = ureq::Agent::config_builder()
+                        .timeout_global(Some(Duration::from_secs(30)))
+                        .max_redirects(0)
+                        .http_status_as_error(false)
+                        .proxy(None)
+                        .build()
+                        .new_agent();
+                    response = anonymous
+                        .get(dest.as_str())
+                        .call()
+                        .map_err(|_| Error::Transfer)?;
+                }
+                status(response.status().as_u16(), false)?;
+                return response
+                    .body_mut()
+                    .with_config()
+                    .limit(limit as u64)
+                    .read_to_vec()
+                    .map(Zeroizing::new)
+                    .map_err(|_| Error::Transfer);
+            }
+            Request::Pull(t, call) => {
+                page_info = Some(call.info);
+                if let Some((verb, body)) = call.payload {
+                    use pulls::Verb;
+                    let url = format!("https://api.github.com/{}", call.path);
+                    let builder = match verb {
+                        Verb::Rerun | Verb::CancelRun => {
+                            expected = if matches!(verb, Verb::Rerun) {
+                                201
+                            } else {
+                                202
+                            };
+                            accepted = true;
+                            agent.post(url)
+                        }
+                        Verb::Post => {
+                            expected = if call.path.ends_with("/reviews") {
+                                200
+                            } else {
+                                201
+                            };
+                            agent.post(url)
+                        }
+                        Verb::Patch => agent.patch(url),
+                        Verb::Put => agent.put(url),
+                        Verb::Graph | Verb::GenerateNotes => agent.post(url),
+                    };
+                    builder
+                        .header("Authorization", bearer(t)?)
+                        .header("X-GitHub-Api-Version", "2026-03-10")
+                        .header("Accept", "application/vnd.github+json")
+                        .header("Content-Type", "application/json")
+                        .send(body.to_string().as_bytes())
+                } else {
+                    get(&call.path, t)?.call()
+                }
+            }
+            Request::Submit(t, p) => {
+                let (path, body) = match &p.source {
+                    Source::Empty(_) => {
+                        expected = 201;
+                        (
+                            "user/repos".to_owned(),
+                            serde_json::json!({"name":p.name,"private":p.private,"auto_init":false}),
+                        )
+                    }
+                    Source::Fork { full_name, .. } => {
+                        expected = 202;
+                        (
+                            format!("repos/{full_name}/forks"),
+                            serde_json::json!({"name":p.name}),
+                        )
+                    }
+                };
+                agent
+                    .post(format!("https://api.github.com/{path}"))
+                    .header("Authorization", bearer(t)?)
+                    .header("X-GitHub-Api-Version", "2026-03-10")
+                    .header("Accept", "application/vnd.github+json")
+                    .header("Content-Type", "application/json")
+                    .send(body.to_string().as_bytes())
+            }
 
             Request::Device(id) => {
                 post("https://github.com/login/device/code").send_form([("client_id", id)])
@@ -101,8 +202,8 @@ impl Http for Github {
                 )?
                 .call()
             }
-        }
-        .map_err(|e| {
+        };
+        let mut r = response.map_err(|e| {
             if matches!(e, ureq::Error::Timeout(_)) {
                 Error::Timeout
             } else {
@@ -150,6 +251,9 @@ impl Http for Github {
                 .is_some_and(|s| s == "0")
                 || r.headers().contains_key("retry-after"),
         )?;
+        if accepted {
+            return Ok(Zeroizing::new(b"{}".to_vec()));
+        }
         r.body_mut()
             .with_config()
             .limit(1024 * 1024)
