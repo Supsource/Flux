@@ -19,3 +19,7 @@ Definitive denial, rejection and rate limiting release the reservation. Cancella
 After interruption reload the pull explicitly. Inspect the provider's conversation, reviews, head, merge state and actual commit on GitHub. A merge by someone else cannot prove that your request succeeded. Do not retry based on a local timeout, missing item on one page or incomplete access. There is no automatic cross-profile reconciliation, unresolved receipt clearance or rollback. Preserve evidence if identity cannot be established.
 
 See simulated [merge review](screenshots/pr-merge.png) and [uncertain submission](screenshots/pr-pending.png).
+
+## Checks and runs
+
+A successful workflow is insufficient to prove merge permission. Refresh the pull and apply the existing head and server checks.
