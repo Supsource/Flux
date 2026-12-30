@@ -21,3 +21,7 @@ Publish separately through F4. Propose pull request opens the existing same-repo
 See [collaboration safety](collaboration.md) and [screenshots](screenshots/collab-issue.png). Provider behavior was tested with fixtures.
 
 Native fixture captures include the [browser](screenshots/collab-issues.png), [820-point window](screenshots/collab-narrow.png), [milestone editor](screenshots/collab-milestone.png) and [issue-context PR composer](screenshots/collab-pull.png). The smaller window used explicit initial dimensions. The assignee and local branch handoff screens still need fresh capture and interaction coverage.
+
+## Linked worktrees
+
+When the active linked repository has a commit, Create worktree offers a proposed branch based on the issue and pins that commit. After verification the desktop records the local branch association with the issue identity. Association storage can fail separately from checkout creation. See [worktree lifecycle and limits](worktrees.md).
