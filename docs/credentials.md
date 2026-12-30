@@ -34,3 +34,7 @@ During successful refresh, cancellation after rotation still permits identity va
 ## Local collaboration files
 
 Only the existing vault holds grants. Drafts, cached topics and receipts have a separate [plaintext retention policy](collaboration.md). Account removal does not erase these files.
+
+## Temporary links
+
+Signed job-log and asset locations are transient bearer capabilities. Never persist or log them. Only the API and fixed upload origin receive the GitHub credential. See [transfer isolation](workflow-logs.md).
