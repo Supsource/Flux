@@ -1,6 +1,7 @@
 //! Synchronous, worker-only account operations. No implicit credential lookup.
 mod api;
 pub mod collaboration;
+pub mod delivery;
 pub mod pulls;
 #[cfg(test)]
 mod tests;
@@ -25,6 +26,7 @@ pub const VERIFY: &str = "https://github.com/login/device";
 pub type Result<T> = std::result::Result<T, Error>;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Error {
+    Transfer,
     Graph,
     Changed,
     Pending,
@@ -52,6 +54,9 @@ pub enum Error {
 impl Error {
     pub fn message(self) -> &'static str {
         match self {
+            Self::Transfer => {
+                "Transfer blocked. Check the destination, size, digest and file availability. Existing files are never replaced."
+            }
             Self::Graph => {
                 "GitHub returned incomplete discussion data. Check Discussions access and repository settings."
             }
