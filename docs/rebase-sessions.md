@@ -23,3 +23,7 @@ The desktop holds the profile lock. Workers check revisions under the common lea
 ## Historical investigation
 
 [Bisect](bisect.md) reuses worktree identity but stores separate checkpoints for accepted decisions. Saving rebase drafts remains explicit. A delayed editor save could race a newer revision.
+
+## Linked worktrees
+
+Rebase checkpoints include checkout paths. Resolve saved sessions before relocation. Worktrees neither transfers checkpoints nor resumes or rewrites history automatically. See [worktree lifecycle and limits](worktrees.md).
