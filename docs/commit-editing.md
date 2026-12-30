@@ -16,3 +16,7 @@ Squash and Fixup require a prior output. They keep its author. Autosquash recogn
 The original author name, email and date are used for independent picks. The local committer creates replacements. Messages must be nonempty supported text up to 64 KiB. A final newline may be added. IDs can change even for unchanged patches. The preview shows proposed IDs. The verified completion view shows the old and new tip and each mapping. Folded commits share an ID and dropped commits have none. These mappings are view-local. The durable journal retains the prior tip and target.
 
 Rewriting a published branch can disrupt collaborators. Coordinate separately before publication. To recover, select the original tip in Recovery and create a new branch there. This preserves the current checkout. Restoring unrelated working files, undoing remote effects and automatic reset are outside this guarantee.
+
+## [Local stacks](stacked-branches.md)
+
+An ordinary amend can invalidate a recorded parent. Inspect the child and explicitly preview its suffix. The old parent object must still be available.
