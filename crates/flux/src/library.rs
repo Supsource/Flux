@@ -51,7 +51,7 @@ pub struct Library {
     license: usize,
     job: Option<Cancel>,
     stage: Stage,
-    store: Option<Arc<Storage>>,
+    pub(crate) store: Option<Arc<Storage>>,
     #[cfg(not(feature = "gallery"))]
     pub drafts: Option<Arc<flux_core::drafts::Drafts>>,
     #[cfg(not(feature = "gallery"))]
@@ -174,11 +174,20 @@ impl Library {
 impl Shell {
     #[cfg(not(feature = "gallery"))]
     fn update_filter(&mut self, cx: &App) {
-        self.lib.visible = Arc::new(self.lib.data.search(
-            self.lib.filter.read(cx).value(),
-            self.lib.data.sort,
-            false,
-        ));
+        let mut ids =
+            self.lib
+                .data
+                .search(self.lib.filter.read(cx).value(), self.lib.data.sort, false);
+        let r = &self.lib.data;
+        if r.family_only
+            && let Some(f) = r
+                .active
+                .and_then(|id| r.entries.get(&id))
+                .and_then(|e| e.family.as_ref())
+        {
+            ids.retain(|id| r.entries[id].family.as_ref() == Some(f));
+        }
+        self.lib.visible = Arc::new(ids);
     }
     #[cfg(not(feature = "gallery"))]
     pub(super) fn save_message(
@@ -216,7 +225,8 @@ impl Shell {
     }
     pub(crate) fn pending_write(&mut self, id: Id, cx: &mut Context<Self>) -> bool {
         #[cfg(not(feature = "gallery"))]
-        if self.branches.writing
+        if self.trees.writing
+            || self.branches.writing
             || self.sync.running(id)
             || self
                 .lib
@@ -343,7 +353,7 @@ impl Shell {
             self.persist(cx)
         }
     }
-    fn favorite(&mut self, id: Id, cx: &mut Context<Self>) {
+    pub(crate) fn favorite(&mut self, id: Id, cx: &mut Context<Self>) {
         if let Some(e) = self.lib.data.entries.get_mut(&id) {
             e.favorite = !e.favorite;
             self.persist(cx)
@@ -385,11 +395,7 @@ impl Shell {
     pub fn sidebar_enter(&mut self, w: &Window, cx: &mut Context<Self>) -> bool {
         #[cfg(not(feature = "gallery"))]
         if self.lib.filter.focus_handle(cx).is_focused(w) {
-            let r = &self.lib.data;
-            if let Some(&id) = r
-                .search(self.lib.filter.read(cx).value(), r.sort, false)
-                .first()
-            {
+            if let Some(&id) = self.lib.visible.first() {
                 self.select_repo(id, cx)
             }
             return true;
