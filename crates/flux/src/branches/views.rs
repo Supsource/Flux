@@ -236,7 +236,32 @@ impl Shell {
                 } else {
                     "Favorite"
                 };
+                if e.local() || e.remote() {
+                    let oid = e.tip.clone();
+                    body = body.child(compact(
+                        t,
+                        "New worktree from tip…",
+                        cx,
+                        move |s, w, cx| {
+                            s.worktrees(
+                                false,
+                                Some(crate::worktrees::Origin::At(oid.clone())),
+                                w,
+                                cx,
+                            )
+                        },
+                    ));
+                }
                 if e.occupied {
+                    let reference = e.reference.clone();
+                    body = body.child(compact(t, "Show worktree", cx, move |s, w, cx| {
+                        s.worktrees(
+                            false,
+                            Some(crate::worktrees::Origin::Branch(reference.clone())),
+                            w,
+                            cx,
+                        )
+                    }));
                     body = body.child(meta(
                         t,
                         "In use by another worktree. Switch, rename and delete are unavailable.",
