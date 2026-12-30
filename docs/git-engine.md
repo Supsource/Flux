@@ -95,3 +95,7 @@ Catalog::rebase reads pinned commits with Gitoxide. Supervised Git computes the 
 ## Historical investigation
 
 The object layer supplies pinned historical data. Supervised Git supplies blame porcelain, rename similarity, line ranges, pickaxe and reachability ranking. Keep [bisect decisions](bisect.md) separate from read-only queries.
+
+## Linked worktrees
+
+flux_git::worktrees::Family uses supervised Git porcelain for membership and Gitoxide for actual checkout identity, status and content checks. prepare and apply share the mutation backend. Git owns administrative operations and backlinks. A listing alone cannot authorize a write. See [worktree lifecycle and limits](worktrees.md).
