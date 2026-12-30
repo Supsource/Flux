@@ -51,3 +51,7 @@ See [review grants](github-app-setup.md) before enabling pull operations. An acc
 ## Collaboration access
 
 A connected GitHub App user token is revalidated for online collaboration. No installation token, classic PAT or browser cookie fallback. Local activity requires saved account metadata. Browser identity is independent. See [setup](github-app-setup.md).
+
+## Optional delivery grants
+
+The same explicit GitHub App account drives [Actions and releases](github-app-setup.md). No automatic grant upgrades or installation-token fallback. Local draft access requires saved account metadata and no network.
