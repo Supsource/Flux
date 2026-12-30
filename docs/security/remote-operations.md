@@ -25,3 +25,7 @@ The GitHub picker revalidates the selected URL and numeric repository before cre
 ## Hosting writes
 
 GraphQL errors can accompany partial success. Revalidate the target and inspect GitHub after an uncertain response. Receipts suppress identical requests across launches. Provider revision checks leave a race before sending. See [recovery limits](../collaboration.md).
+
+## Remote execution and releases
+
+A rerun can execute untrusted remote scripts, incur charges or trigger deployments. Never infer safety from the workflow name. Recheck the attempt, permissions and repository state before sending. Treat uncertain writes as pending. Keep [release publication](../releases.md) separate from Git pushes and never replace tags or existing assets.
