@@ -1,5 +1,5 @@
 use super::*;
-fn control(
+pub(super) fn control(
     t: Theme,
     label: &'static str,
     cx: &Context<Shell>,
@@ -10,7 +10,7 @@ fn control(
         .typeface(Type::Meta)
         .child(label)
 }
-fn note(t: Theme, text: impl Into<SharedString>) -> Div {
+pub(super) fn note(t: Theme, text: impl Into<SharedString>) -> Div {
     div()
         .typeface(Type::Meta)
         .text_color(t.subtle)
@@ -51,11 +51,17 @@ impl Shell {
                 row()
                     .gap(SM)
                     .flex_none()
-                    .child(div().typeface(Type::Heading).child(if p.quick {
-                        "Quick stack"
-                    } else {
-                        "Branch stacks"
-                    }))
+                    .child(
+                        div()
+                            .typeface(Type::Heading)
+                            .child(if p.form == Form::Hosted {
+                                "Stacked pull requests"
+                            } else if p.quick {
+                                "Quick stack"
+                            } else {
+                                "Branch stacks"
+                            }),
+                    )
                     .child(spacer())
                     .when(p.job.is_some(), |e| {
                         e.child(spinner(t.accent, "stack-job", cx.reduce_motion()))
@@ -86,6 +92,9 @@ impl Shell {
                     "Preparing review…"
                 },
             ));
+        }
+        if p.form == Form::Hosted {
+            return panel.child(scroll("hosted-plan").child(self.hosted_view(t, cx)));
         }
         let confirm = |label: &'static str| {
             button(
@@ -275,6 +284,9 @@ impl Shell {
                         "Original tips retained"
                     }
                 ));
+                if r.published && g.pending().is_none() && g.checkpoint().is_none() {
+                    body = body.child(row().child(form("Archive receipt…", Form::Archive(id))))
+                }
                 for (i, x) in r.changes.iter().enumerate() {
                     body = body.child(
                         action(
@@ -294,6 +306,10 @@ impl Shell {
             }
         } else if p.form != Form::Browse {
             let (title, action) = match p.form {
+                Form::Archive(_) => (
+                    "Export the completed record and remove it from this list? Recovery refs stay in Git. Restoring an archived tip requires manual Git inspection.",
+                    "Archive receipt",
+                ),
                 Form::New => ("Stack name and local base branch", "Review"),
                 Form::Adopt => ("Append an existing local branch", "Review"),
                 Form::Insert => ("Insert a local branch before the selected branch", "Review"),
@@ -318,7 +334,9 @@ impl Shell {
             };
             body = body
                 .child(title)
-                .when(p.form != Form::Abandon, |e| e.child(p.name.clone()))
+                .when(!matches!(p.form, Form::Abandon | Form::Archive(_)), |e| {
+                    e.child(p.name.clone())
+                })
                 .when(p.form == Form::New, |e| e.child(p.base.clone()))
                 .child(row().child(control(t, action, cx, |s, w, cx| s.stack_submit(w, cx))))
         } else {
@@ -386,6 +404,9 @@ impl Shell {
                         }))
                     })
                     .child(spacer())
+                    .when(p.node().is_some(), |e| {
+                        e.child(form("GitHub stack", Form::Hosted))
+                    })
                     .when(free, |e| e.child(form("New stack", Form::New)))
                     .when(!g.history().is_empty() || g.pending().is_some(), |e| {
                         e.child(form("Recovery", Form::History))
@@ -600,7 +621,7 @@ impl Shell {
                     "Create a stack, then append local branches in dependency order.",
                 ))
             }
-            body=body.child(note(t,"← →  stacks       ↑ ↓  branches       Enter  compare       N  new       A  append       R  preview"))
+            body=body.child(note(t,"← →  stacks       ↑ ↓  branches       Enter  compare       N  new       A  append       R  preview       H  GitHub"))
         }
         panel.child(scroll("stack-body").child(body))
     }
