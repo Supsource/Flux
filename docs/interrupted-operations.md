@@ -33,3 +33,7 @@ The worktree inspector reports the selected checkout’s operation. Return to th
 ## [Local stacks](stacked-branches.md)
 
 Stack interruption appears under F1. Compare all original and proposed IDs, then use [reconciliation](recovery.md). An uncertain write must never be retried blindly.
+
+## Hosted stacks
+
+A pending [hosted intent](stack-synchronization.md) is separate from an in-progress Git sequencer. Reopen the original stack and account. Inspect remote effects before continuing. Aborting local work cannot undo server changes.
