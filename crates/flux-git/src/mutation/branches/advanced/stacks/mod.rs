@@ -307,7 +307,7 @@ impl Workspace {
             .ok_or(Issue::Missing)?
             .tip)
     }
-    fn current(&self) -> Result<()> {
+    pub fn current(&self) -> Result<()> {
         if Book::load(&self.file, &self.book.common)? != self.book {
             return Err(Failure::Stale.into());
         }
@@ -418,12 +418,56 @@ impl Workspace {
             .fresh(&Backend::inspect(&self.catalog.snap, c)?)?;
         self.book.save(&self.file, &proposal.after)
     }
+    /// Relationships in declared order, with None for a missing endpoint.
+    /// Only for inspection of this snapshot. Publication repeats its own checks.
+    pub fn relationships(&self, id: u64, c: &Cancel) -> Result<Vec<Option<Relationship>>> {
+        c.check()?;
+        let stack = self
+            .stacks()
+            .iter()
+            .find(|s| s.id == id)
+            .ok_or(Issue::Missing)?;
+        let tips: Vec<_> = std::iter::once(&stack.base)
+            .chain(stack.nodes.iter().map(|n| &n.reference))
+            .map(|name| self.tip(name).ok())
+            .collect();
+        let backend = Backend::inspect(&self.catalog.snap, c)?;
+        backend.config()?;
+        // Only validated, full object IDs reach rev-parse. Verify the exact
+        // ordered response so a missing object or a peeled tag cannot pass.
+        let commits: Vec<_> = tips
+            .iter()
+            .flatten()
+            .map(|id| format!("{id}^{{commit}}"))
+            .collect();
+        if !commits.is_empty() {
+            let mut args = vec!["rev-parse", "--revs-only", "--end-of-options"];
+            args.extend(commits.iter().map(String::as_str));
+            let out = backend.run(&args, &[])?;
+            if !text(&out)?.lines().eq(tips.iter().flatten().copied()) {
+                return Err(Issue::History);
+            }
+        }
+        tips.windows(2)
+            .map(|pair| {
+                c.check()?;
+                match pair {
+                    [Some(left), Some(right)] => {
+                        compare::relationship(&backend, (*left).into(), (*right).into()).map(Some)
+                    }
+                    _ => Ok(None),
+                }
+            })
+            .collect()
+    }
+
     pub fn health(&self, id: u64, c: &Cancel) -> Result<Vec<Health>> {
         let s = self
             .stacks()
             .iter()
             .find(|s| s.id == id)
             .ok_or(Issue::Missing)?;
+        let relations = self.relationships(id, c)?;
         let mut rows = vec![];
         for (i, n) in s.nodes.iter().enumerate() {
             c.check()?;
@@ -434,7 +478,7 @@ impl Workspace {
                 (_, Err(_)) => "Missing branch",
                 (Err(_), _) => "Missing parent",
                 (Ok(p), Ok(t)) => {
-                    let r = self.catalog.relation(p, t, c)?;
+                    let r = relations[i].as_ref().ok_or(Issue::History)?;
                     count = Some(r.only_right);
                     if t != n.tip && self.catalog.relation(&n.tip, t, c)?.only_left != 0 {
                         "Child rewritten"
@@ -495,3 +539,50 @@ impl Workspace {
     }
 }
 pub use replay::{Draft, Order, Plan};
+
+impl Workspace {
+    /// Export a completed receipt first. Never delete its object protection.
+    pub fn archive(&self, id: u64, c: &Cancel) -> Result<()> {
+        let _lease = Lease::take(&self.catalog.snap.location)?;
+        self.current()?;
+        if self.pending().is_some() || self.checkpoint().is_some() {
+            return Err(Failure::Recovery.into());
+        }
+        let mut next = self.book.clone();
+        let index = next
+            .history
+            .iter()
+            .position(|r| r.id == id && r.published)
+            .ok_or(Issue::Missing)?;
+        let record = next.history.remove(index);
+        let b = Backend::inspect(&self.catalog.snap, c)?;
+        replay::verify_backups(&b, &record)?;
+        let dir = self.file.with_extension("archive");
+        fs::create_dir_all(&dir)?;
+        if !dir.symlink_metadata()?.is_dir() {
+            return Err(Failure::Recovery.into());
+        }
+        let path = dir.join(format!("{id}.json"));
+        let data =
+            serde_json::to_vec(&(1, &self.book.common, record)).map_err(|_| Failure::Recovery)?;
+        if path.try_exists()? {
+            let m = path.symlink_metadata()?;
+            if !m.is_file() || m.len() != data.len() as u64 || fs::read(&path)? != data {
+                return Err(Failure::Recovery.into());
+            }
+        } else {
+            if fs::read_dir(&dir)?.take(256).count() >= 256 {
+                return Err(Issue::RecoveryFull);
+            }
+            let mut f = tempfile::NamedTempFile::new_in(&dir)?;
+            f.write_all(&data)?;
+            f.as_file().sync_all()?;
+            f.persist_noclobber(&path).map_err(|_| Failure::Recovery)?;
+        }
+        #[cfg(unix)]
+        fs::File::open(&dir)?.sync_all()?;
+        c.check()?;
+        next.revision += 1;
+        self.book.save(&self.file, &next)
+    }
+}
