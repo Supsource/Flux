@@ -367,3 +367,59 @@ fn metadata_only_base_change_and_duplicate_source_rejection() {
     let w = open(&f);
     assert!(w.preview(&w.draft(1, Order::From(0)).unwrap(), &c).is_err());
 }
+
+#[test]
+fn archive_keeps_original_objects_and_blocks_active_work() {
+    let f = init();
+    adopt(&f);
+    let c = Cancel::default();
+    let w = open(&f);
+    let p = w.preview(&w.draft(1, Order::From(0)).unwrap(), &c).unwrap();
+    w.publish(&p, &c).unwrap();
+    let id = p.record().id;
+    let w = open(&f);
+    let later = w
+        .preview(&w.draft(1, Order::Later(0)).unwrap(), &c)
+        .unwrap();
+    w.save_checkpoint(&later, None).unwrap();
+    assert!(open(&f).archive(id, &c).is_err());
+    open(&f).abandon().unwrap();
+    open(&f).archive(id, &c).unwrap();
+    assert!(open(&f).history().is_empty());
+    for x in &p.record().changes {
+        assert_eq!(rev(&f, &x.backup), x.old)
+    }
+}
+
+#[test]
+fn ordered_relationships_match_git_and_preserve_missing_rows() {
+    let f = init();
+    adopt(&f);
+    let c = Cancel::default();
+    let before = f.git(&["show-ref"]);
+    let w = open(&f);
+    let edges = w.relationships(1, &c).unwrap();
+    assert_eq!(edges.len(), 3);
+    for (edge, (left, right)) in edges.iter().zip([("main", "a"), ("a", "b"), ("b", "c")]) {
+        let edge = edge.as_ref().unwrap();
+        assert_eq!(edge.left, rev(&f, left));
+        assert_eq!(edge.right, rev(&f, right));
+        let bases = String::from_utf8(f.git(&["merge-base", "--all", left, right])).unwrap();
+        assert_eq!(edge.bases, bases.lines().collect::<Vec<_>>());
+        assert_eq!(
+            f.git(&[
+                "rev-list",
+                "--left-right",
+                "--count",
+                &format!("{left}...{right}")
+            ]),
+            format!("{}\t{}\n", edge.only_left, edge.only_right).as_bytes()
+        );
+    }
+    assert_eq!(before, f.git(&["show-ref"]));
+    c.cancel();
+    assert!(w.relationships(1, &c).is_err());
+    f.git(&["branch", "-D", "a"]);
+    let edges = open(&f).relationships(1, &Cancel::default()).unwrap();
+    assert!(matches!(edges.as_slice(), [None, None, Some(_)]));
+}
