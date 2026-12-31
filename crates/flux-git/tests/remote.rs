@@ -553,3 +553,73 @@ fn divergence_matches_git_after_merge() {
         }
     );
 }
+
+#[test]
+fn stack_member_exact_publication_and_private_refs() {
+    let f = pair();
+    let id = |name: &str| {
+        String::from_utf8(f.git(&["rev-parse", name]))
+            .unwrap()
+            .trim()
+            .to_owned()
+    };
+    let root = id("main");
+    f.git(&["update-ref", "refs/flux/stacks/1/0", &root]);
+    f.git(&["switch", "-qc", "topic"]);
+    f.write("b", "initial");
+    f.commit();
+    let first = id("topic");
+    f.git(&["switch", "main"]);
+    f.write("a", "dirty");
+    let push = |tip: &str, old: Option<&str>, rewrite| {
+        state(&f.root).execute(
+            "team",
+            "topic",
+            Operation::Member {
+                tip: tip.into(),
+                expected: old.map(String::from),
+                rewrite,
+            },
+            None,
+            &Cancel::default(),
+            |_| {},
+        )
+    };
+    assert!(push(&root, None, false).is_err());
+    push(&first, None, false).unwrap();
+    assert_eq!(fs::read(f.root.join("a")).unwrap(), b"dirty");
+    assert!(
+        f.git(&["--git-dir=../server.git", "for-each-ref", "refs/flux"])
+            .is_empty()
+    );
+    f.git(&["switch", "topic"]);
+    f.write("b", "next");
+    f.commit();
+    let second = id("topic");
+    assert!(push(&second, None, false).is_err());
+    push(&second, Some(&first), false).unwrap();
+    f.write("b", "rewrite");
+    f.git(&["commit", "--amend", "-qam", "rewrite"]);
+    let new = id("topic");
+    assert!(push(&new, Some(&second), false).is_err());
+    f.git(&[
+        "--git-dir=../server.git",
+        "update-ref",
+        "refs/heads/topic",
+        &root,
+    ]);
+    assert!(push(&new, Some(&second), true).is_err());
+    f.git(&[
+        "--git-dir=../server.git",
+        "update-ref",
+        "refs/heads/topic",
+        &second,
+    ]);
+    push(&new, Some(&second), true).unwrap();
+    assert_eq!(
+        f.git(&["--git-dir=../server.git", "rev-parse", "topic"]),
+        f.git(&["rev-parse", "topic"])
+    );
+    f.git(&["config", "remote.team.mirror", "true"]);
+    assert!(push(&new, None, false).is_err());
+}
