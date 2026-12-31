@@ -35,3 +35,7 @@ See [light](screenshots/stacks-light.png), [dark](screenshots/stacks-healthy.png
 Longer stacks page five rows at a time. Arrow navigation follows the selected member across pages. See the [first page](screenshots/stacks-page.png) and [last page](screenshots/stacks-last.png) of a synthetic 16-member chain. See also [stale input rejection](screenshots/stacks-stale.png), [base change with an occupied member](screenshots/stacks-basepreview.png) and [measurements](benchmarks.md#phase-13b).
 
 [Quick navigation](screenshots/stacks-quick.png) and [opening a linked member](screenshots/stacks-member.png) use the same local fixture. The latter shows one unstaged edit preserved across inspection.
+
+## Hosted stacks
+
+Choose GitHub stack with H for [explicit associations](stacked-pull-requests.md). Removing a member changes local topology only. Archive receipt exports a completed local record while retaining its protection refs.
