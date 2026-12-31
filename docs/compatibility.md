@@ -98,3 +98,7 @@ Worktree tests and captures were run on Apple Silicon macOS with Git 2.39.5. Win
 ## [Local stacks](stacked-branches.md)
 
 The supported write path uses local SHA-1 branches, Git worktree porcelain and prepared ref transactions. Development validation used Apple Git 2.39.5 on arm64 macOS. Linux and Windows runtime coverage remains outstanding.
+
+## Hosted stacks
+
+[Hosted stacks](stacked-pull-requests.md) target GitHub.com over HTTPS and same-repository linear chains. Local bare remotes and simulated GitHub responses were exercised on Apple Silicon macOS. Windows, Linux and live hosting remain unverified.
