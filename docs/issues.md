@@ -29,3 +29,7 @@ When the active linked repository has a commit, Create worktree offers a propose
 ## [Local stacks](stacked-branches.md)
 
 Stacks show an existing local issue number for a selected member only when the repository entry has the matching hosted account and repository IDs. No issue requests are made.
+
+## Hosted stacks
+
+The stack panel can surface a matching local issue association. It neither changes issue state nor inserts closing keywords. Review Markdown before submitting it to GitHub.
