@@ -52,7 +52,7 @@ fn digest(bytes: &[u8]) -> String {
         .map(|b| format!("{b:02x}"))
         .collect()
 }
-fn branch(s: &str) -> bool {
+pub(super) fn branch(s: &str) -> bool {
     !s.is_empty()
         && s.len() <= 200
         && s.split('/').all(|v| {
