@@ -54,3 +54,7 @@ Flux uses Rust 2024 and GPUI 0.3.0. The [Git engine](docs/git-engine.md) uses Gi
 ## GitHub collaboration preview
 
 Use Cmd/Ctrl+Shift+P → Accounts and open a GitHub repository overview for [issues](docs/issues.md), [discussions](docs/discussions.md) and local activity. Save drafts explicitly. Opening a detail caches private plaintext on this device. See [retention and recovery](docs/collaboration.md). [Notifications](docs/notifications.md) open in the browser. These workflows have fixture coverage. Production authorization remains unverified. Local Git requires no account.
+
+## Hosted stacks
+
+Use **F1 → H** in a local stack to inspect [stacked pull requests](docs/stacked-pull-requests.md). The supported GitHub.com subset uses same-repository heads and one [reviewed step](docs/stack-synchronization.md) at a time. Live authorization remains unverified.
