@@ -1,10 +1,7 @@
 # Flux
 
-Flux is a native Git client for macOS, Windows, and Linux, built with Rust and GPUI. You can review changes, stage individual lines, and explore commit history offline. No account required.
-
+Flux is a native Git client for macOS, Windows, and Linux, built with Rust and GPUI. You can review changes, stage individual lines, and explore commit history offline.
 ![Flux showing the commit graph and history in dark mode](docs/screenshots/history-dark.png)
-
-**Development status** — Flux is in early development. The desktop app has been tested on Apple Silicon Macs. Windows and Linux still need native testing. Try history rewrites in a disposable clone first.
 
 ## Run from source
 
@@ -18,6 +15,20 @@ Choose **Open repository** or pass a path on the command line. Multiple paths op
 
 ```sh
 cargo run --locked -p flux -- ~/projects/api ~/projects/web
+```
+
+## How Flux is built
+
+The desktop app runs Git and network operations on background workers. Only the app and its UI library depend on GPUI. Arrows show dependencies between Rust crates.
+
+```mermaid
+flowchart TD
+    app["flux<br/>Desktop app"] --> ui["flux-ui<br/>GPUI components"]
+    app --> auth["flux-auth<br/>Accounts and GitHub"]
+    app --> git["flux-git<br/>Gitoxide and Git CLI"]
+    app --> core["flux-core<br/>Settings and local storage"]
+    auth --> git
+    auth --> core
 ```
 
 ## Working in Flux
@@ -40,19 +51,7 @@ Open **Accounts** from the command palette to [connect GitHub](docs/github-integ
 
 Testing so far uses simulated GitHub responses. [Live authorization](docs/github-app-setup.md) still needs verification. Some [cached conversations and drafts](docs/collaboration.md) are stored locally in plaintext.
 
-## How Flux is built
-
-The desktop app runs Git and network operations on background workers. Only the app and its UI library depend on GPUI. Arrows show dependencies between Rust crates.
-
-```mermaid
-flowchart TD
-    app["flux<br/>Desktop app"] --> ui["flux-ui<br/>GPUI components"]
-    app --> auth["flux-auth<br/>Accounts and GitHub"]
-    app --> git["flux-git<br/>Gitoxide and Git CLI"]
-    app --> core["flux-core<br/>Settings and local storage"]
-    auth --> git
-    auth --> core
-```
+**Development status** — Flux is in early development. The desktop app has been tested on Apple Silicon Macs. Windows and Linux still need native testing. Try history rewrites in a disposable clone first.
 
 ## Contributing
 
