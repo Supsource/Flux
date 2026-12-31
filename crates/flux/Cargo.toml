@@ -22,6 +22,7 @@ flux-ui.workspace = true
 
 [features]
 gallery = []
+stack-fixtures = ["flux-auth/stack-fixtures"]
 
 [dev-dependencies]
 gpui = { workspace = true, features = ["test-support"] }
