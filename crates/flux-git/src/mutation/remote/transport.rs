@@ -213,15 +213,51 @@ impl State {
             .transpose()?;
         let target = format!("refs/heads/{branch}");
         let write = op.writes_remote();
+        let source = match &op {
+            Operation::Member {
+                tip,
+                expected,
+                rewrite,
+            } => {
+                if remote.destination(false)? != url
+                    || self.incomplete
+                    || branch.starts_with("refs/")
+                    || self.refs.get(&target) != Some(tip)
+                    || tip.len() != 40
+                    || !tip.bytes().all(|b| b.is_ascii_hexdigit())
+                {
+                    return Err(Issue::History);
+                }
+                if let Some(old) = expected {
+                    if old.len() != 40
+                        || !old.bytes().all(|v| v.is_ascii_hexdigit())
+                        || self.tracking(name, branch) != Some(old)
+                    {
+                        return Err(Issue::History);
+                    }
+                    match counts(&b, tip, old)? {
+                        Divergence::Counts { ahead, behind }
+                            if ahead > 0 && (behind > 0) == *rewrite => {}
+                        _ => return Err(Issue::History),
+                    }
+                } else if *rewrite {
+                    return Err(Issue::History);
+                }
+                Some(tip.as_str())
+            }
+            _ => self.tip.as_deref(),
+        };
         if write {
-            self.local_branch()?;
+            if !matches!(op, Operation::Member { .. }) {
+                self.local_branch()?;
+            }
             if b.loc.common_dir.join("hooks/pre-push").try_exists()?
                 || cfg.contains_key("push.gpgsign")
                 || cfg.keys().any(|k| k.starts_with("push.pushoption"))
             {
                 return Err(Issue::Hooks);
             }
-            let tip = self.tip.as_deref().ok_or(Issue::Missing)?;
+            let tip = source.ok_or(Issue::Missing)?;
             cmd.args([
                 "push",
                 "--porcelain",
@@ -229,6 +265,12 @@ impl State {
                 "--recurse-submodules=no",
             ]);
             match &op {
+                Operation::Member { expected, .. } => {
+                    cmd.arg(format!(
+                        "--force-with-lease={target}:{}",
+                        expected.as_deref().unwrap_or_default()
+                    ));
+                }
                 Operation::Lease { expected } => {
                     if remote.destination(false)? != url
                         || self.tracking(name, branch) != Some(expected)
@@ -348,7 +390,7 @@ impl State {
             if remote.destination(false)? == url {
                 let key = format!("refs/remotes/{name}/{branch}");
                 let old = self.tracking(name, branch).unwrap_or(ZERO);
-                let tip = self.tip.as_deref().ok_or(Issue::Published)?;
+                let tip = source.ok_or(Issue::Published)?;
                 if old != tip {
                     publish(&b, &format!("update {key} {tip} {old}\n"))
                         .map_err(|_| Issue::Published)?;
