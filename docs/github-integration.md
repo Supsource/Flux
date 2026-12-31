@@ -40,3 +40,7 @@ The account-scoped delivery service reuses the pull session, numeric identity lo
 ## Linked worktrees
 
 Issue creation of a local worktree and PR snapshot review require an active local entry linked to the provider account and numeric repository. Neither action sends a new provider request or copies credentials. Live verification remains outstanding. See [worktree lifecycle and limits](worktrees.md).
+
+## Hosted stacks
+
+[Stack discovery](stacked-pull-requests.md) requires explicit inspection. A same-name open PR is an adoption candidate only. Check numeric identities and both endpoints before linking.
