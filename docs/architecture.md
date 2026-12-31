@@ -99,3 +99,7 @@ The foreground owns the selection and job generation. One cancellable job at a t
 ## [Local stacks](stacked-branches.md)
 
 The desktop stack controller owns only view state and worker generations. flux_git::advanced::stacks owns profile books and Git decisions together because recovery crosses those boundaries. The UI passes a profile directory and an owned snapshot. No new crate, global cache or runtime.
+
+## Hosted stacks
+
+The desktop owns panel state. flux-auth combines provider observations with flux-git stack and transport state and uses flux-core for family locking. The Git engine has no dependency on GitHub. See [worker APIs](stacked-pull-requests.md).
