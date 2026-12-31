@@ -77,3 +77,7 @@ The optional family hint on each entry is populated when opened or registered. T
 ## [Local stacks](stacked-branches.md)
 
 Stack identity follows the verified common directory across tabs. Library names and removal from the library never rename or delete a branch or its stack.
+
+## Hosted stacks
+
+Save hosting identity records routing information. The [stack worker](stacked-pull-requests.md) verifies the project again and stores associations separately from library labels.
