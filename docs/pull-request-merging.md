@@ -23,3 +23,7 @@ See simulated [merge review](screenshots/pr-merge.png) and [uncertain submission
 ## Checks and runs
 
 A successful workflow is insufficient to prove merge permission. Refresh the pull and apply the existing head and server checks.
+
+## Hosted stacks
+
+A merged parent stops descendant publication. Fetch separately, inspect ancestry and review [retirement and reconciliation](stack-synchronization.md). There is no cascading merge.
