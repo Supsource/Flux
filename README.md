@@ -1,60 +1,65 @@
 # Flux
 
-Flux is an open-source native Git desktop client in early development. The goal is a fast, local-first alternative to GitHub Desktop for macOS, Windows and Linux.
+Flux is a native Git client for macOS, Windows, and Linux, built with Rust and GPUI. You can review changes, stage individual lines, and explore commit history offline. No account required.
 
-Use **F1** to manage [local branch stacks](docs/stacked-branches.md) or **Shift F1** to navigate them. Review [private restacks](docs/restacking.md) before changing any refs. Affected branches must be checked out nowhere. No automatic push.
+![Flux showing the commit graph and history in dark mode](docs/screenshots/history-dark.png)
 
-Use **F11** to switch [worktrees](docs/worktrees.md) or **Shift F11** to inspect a family, create a checkout, review a move, lock, repair or remove an eligible clean linked worktree. See [parallel development and native screenshots](docs/parallel-development.md). Worktree management requires Git 2.39 or later.
-
-From a verified GitHub repository overview open [Actions](docs/github-actions.md), [Releases](docs/releases.md) or [Repository settings](docs/repository-settings.md). Inspect attempts, search bounded [job logs](docs/workflow-logs.md), review reruns and prepare releases. Local release drafts are plaintext. GitHub integration remains a preview with simulated provider coverage. Local Git works independently.
-
-Choose **Pull requests** in a GitHub repository overview for [discovery and creation](docs/pull-requests.md), [code review](docs/code-review.md) and [guarded merge](docs/pull-request-merging.md). Hosted actions have only been tested with simulated provider responses.
-
-Open **Accounts** in the command palette for optional [GitHub discovery and repository links](docs/github-integration.md), [creation and public forks](docs/github-publication.md). [App registration and live validation](docs/github-app-setup.md) remain release requirements. Local Git works offline.
-
-In History (**F3**), press **I** for [line origins](docs/blame.md) and [file history](docs/historical-analysis.md), or **G** for a [manual bisect](docs/bisect.md). Reopen the same worktree and press **F3**, **G** to recover a saved investigation.
-
-In History, select the oldest included commit and press **R** for [interactive rebase](docs/interactive-rebase.md). Reorder, reword, combine or drop commits in a private preview. [Save a checkpoint](docs/rebase-sessions.md) before leaving.
-
-![Flux history](docs/screenshots/history-dark.png)
-
-Press **F3** in a repository to explore [commit history](docs/history.md), search with **/** and open a read-only diff with **Enter**. Inspect merge parents, browse historical files and manage [local tags](docs/tags.md). Local writes require Git 2.39+ and a supported SHA-1 repository.
-
-Use **Shift+F3** to inspect [stashes](docs/stashes.md), local reflogs and [recovery points](docs/recovery.md). Select a commit and press **Space** for reviewed [cherry-pick, revert and reset](docs/advanced-operations.md). These are conservative local operations. Read the restrictions before using them on important work.
-
-[Light theme](docs/screenshots/history-light.png) · [Commit graph](docs/commit-graph.md) · [Branch management](docs/branches.md) · [History measurements](docs/benchmarks.md#phase-9)
-
-[Working changes](docs/working-changes.md) · [Diff engine](docs/diff-engine.md) · [Repository management and shortcuts](docs/repository-management.md) · [Dark appearance](docs/screenshots/workspace-tabs.png) · [Design system](docs/design-system.md)
+**Development status** — Flux is in early development. The desktop app has been tested on Apple Silicon Macs. Windows and Linux still need native testing. Try history rewrites in a disposable clone first.
 
 ## Run from source
 
-Install [rustup](https://rustup.rs/) and the [native build prerequisites](docs/development.md). From the repository root, run
+Install [rustup](https://rustup.rs/), Git 2.39 or newer, and the [build dependencies for your platform](docs/development.md#native-prerequisites). From the root of the Flux checkout, run
 
 ```sh
-cargo build --workspace --locked
-cargo run -p flux
+cargo run --locked -p flux
 ```
 
-Choose Open repository or pass a path with `cargo run -p flux -- "/path/to/repository"`. Nested paths work. Pass multiple paths to open multiple tabs. Closing a tab keeps its library entry. Removing the entry leaves files on disk. See [engine limitations](docs/git-engine.md) for ownership, filters and status differences.
+Choose **Open repository** or pass a path on the command line. Multiple paths open in separate tabs.
 
-Use Cmd on macOS or Ctrl on Windows and Linux with O to open, N to create, Shift+C to clone, P to switch, R to refresh or Shift+W to close. Right-click a sidebar entry to organize it. Use the command palette (Cmd/Ctrl+Shift+P) to toggle session restoration.
+```sh
+cargo run --locked -p flux -- ~/projects/api ~/projects/web
+```
 
-Review staged, unstaged or combined changes in inline and split views. Search unfolded lines with Cmd/Ctrl+F, navigate hunks with F7 and files with F8. Diff options include context, wrap, whitespace, syntax, source copying and opening a working file externally. Use F6 to stage, Shift+F6 to unstage, F5 for a hunk, Shift+F5 for marked lines and F9 to compose a commit. Review the proposed operation before confirming. Press **Shift+F4** for [conflict resolution](docs/conflict-resolution.md), the [native editor](docs/merge-editor.md) and [supported continuation and abort](docs/interrupted-operations.md).
+## Working in Flux
 
-[Staging and restoration](docs/staging.md) · [Commits and identity](docs/commits.md) · [Write safety and recovery limits](docs/repository-mutations.md)
+Open the command palette with **Cmd+Shift+P** on macOS or **Ctrl+Shift+P** on Windows and Linux.
 
-Install a maintained Git 2.39+ on PATH for local writes and the test suite. Cloning requires at least 2.30. Inspection and local creation work without the Git executable. Never embed credentials in a clone URL.
+| Task | Where to start |
+| --- | --- |
+| Review a change | Open a file in [Working Changes](docs/working-changes.md). Switch between inline and split diffs, then press **F5** to [stage a hunk](docs/staging.md). |
+| Find a commit | Press **F3** for [History](docs/history.md), **/** to search, and **Enter** to inspect the diff. |
+| Compare branches | Press **Shift+F2**, [set a base](docs/branch-comparison.md), then select the branch to compare. |
+| Work on two branches at once | Press **Shift+F11** to create a [linked worktree](docs/worktrees.md). Switch checkouts with **F11**. |
+| Split a feature across branches | Press **F1** to define a [branch stack](docs/stacked-branches.md) and [preview a restack](docs/restacking.md) before moving any branches. |
 
-Developers can run the isolated component gallery with `cargo run -p flux --features gallery` using the same workspace.
+Local writes currently require a supported SHA-1 repository. Read [what Flux can recover](docs/recovery.md) before rewriting history.
 
-Flux uses Rust 2024 and GPUI 0.3.0. The [Git engine](docs/git-engine.md) uses Gitoxide 0.91.0. See the [benchmarks](docs/benchmarks.md). See the [architecture](docs/architecture.md), [roadmap](docs/roadmap.md) and [contribution guide](CONTRIBUTING.md).
+### GitHub preview
 
-[MIT license](LICENSE)
+Open **Accounts** from the command palette to [connect GitHub](docs/github-integration.md). Flux supports [pull request reviews](docs/code-review.md), [stacked pull requests](docs/stacked-pull-requests.md), [issues](docs/issues.md), and [Actions](docs/github-actions.md).
 
-## GitHub collaboration preview
+Testing so far uses simulated GitHub responses. [Live authorization](docs/github-app-setup.md) still needs verification. Some [cached conversations and drafts](docs/collaboration.md) are stored locally in plaintext.
 
-Use Cmd/Ctrl+Shift+P → Accounts and open a GitHub repository overview for [issues](docs/issues.md), [discussions](docs/discussions.md) and local activity. Save drafts explicitly. Opening a detail caches private plaintext on this device. See [retention and recovery](docs/collaboration.md). [Notifications](docs/notifications.md) open in the browser. These workflows have fixture coverage. Production authorization remains unverified. Local Git requires no account.
+## How Flux is built
 
-## Hosted stacks
+The desktop app runs Git and network operations on background workers. Only the app and its UI library depend on GPUI. Arrows show dependencies between Rust crates.
 
-Use **F1 → H** in a local stack to inspect [stacked pull requests](docs/stacked-pull-requests.md). The supported GitHub.com subset uses same-repository heads and one [reviewed step](docs/stack-synchronization.md) at a time. Live authorization remains unverified.
+```mermaid
+flowchart TD
+    app["flux<br/>Desktop app"] --> ui["flux-ui<br/>GPUI components"]
+    app --> auth["flux-auth<br/>Accounts and GitHub"]
+    app --> git["flux-git<br/>Gitoxide and Git CLI"]
+    app --> core["flux-core<br/>Settings and local storage"]
+    auth --> git
+    auth --> core
+```
+
+## Contributing
+
+Start with the [contribution guide](CONTRIBUTING.md) and [development setup](docs/development.md). The [architecture guide](docs/architecture.md) explains the crate boundaries, and the [roadmap](docs/roadmap.md) tracks ongoing work.
+
+```sh
+cargo test --workspace --locked
+```
+
+Flux is available under the [MIT license](LICENSE).
