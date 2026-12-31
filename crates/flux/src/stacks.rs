@@ -7,10 +7,14 @@ use flux_git::{Cancel, advanced::stacks::*, branches::Issue, conflict::Choice};
 use flux_ui::*;
 use gpui::{prelude::*, *};
 use std::sync::Arc;
+mod hosted;
 mod views;
+use flux_auth::pulls::stacks::{Report, Review, Step, Target};
 #[derive(Clone, Copy, PartialEq)]
 enum Form {
     Browse,
+    Hosted,
+    Archive(u64),
     New,
     Adopt,
     Insert,
@@ -23,6 +27,7 @@ enum Form {
     Abandon,
 }
 pub struct Panel {
+    hosted: hosted::Board,
     pub writing: bool,
     job: Option<Cancel>,
     generation: u64,
@@ -45,6 +50,7 @@ pub struct Panel {
 impl Panel {
     pub fn new(cx: &mut Context<Shell>) -> Self {
         Self {
+            hosted: Default::default(),
             writing: false,
             job: None,
             generation: 0,
@@ -75,6 +81,7 @@ impl Panel {
         self.cancel();
         let old = (self.data.take(), self.proposal.take(), self.preview.take());
         cx.background_spawn(async move { drop(old) }).detach();
+        self.hosted = Default::default();
         self.health.clear();
         self.links = Default::default()
     }
@@ -86,6 +93,8 @@ impl Panel {
     }
 }
 enum Done {
+    Hosted(Arc<Report>),
+    Provider(flux_auth::Error),
     Loaded(
         Arc<Workspace>,
         usize,
@@ -150,6 +159,7 @@ impl Shell {
             return;
         };
         let p = &mut self.stacks;
+        p.hosted = Default::default();
         p.form = Form::Browse;
         p.preview = None;
         p.proposal = None;
@@ -251,6 +261,19 @@ impl Shell {
                             s.refresh(flux_git::Refresh::Full, cx)
                         }
                     }
+                    Ok(Done::Hosted(report)) => {
+                        p.hosted.report = Some(report);
+                        p.hosted.confirm = None;
+                        p.hosted.editing = false;
+                        w.focus(&p.focus, cx)
+                    }
+                    Ok(Done::Provider(e)) => {
+                        p.notice = Some(e.message());
+                        p.hosted.confirm = None;
+                        if write {
+                            s.refresh(flux_git::Refresh::Full, cx)
+                        }
+                    }
                     Ok(Done::Loaded(g, i, j, h, links, miss)) => {
                         p.index = i;
                         p.selected = j;
@@ -294,6 +317,7 @@ impl Shell {
         p.preview = None;
         p.proposal = None;
         p.receipt = 0;
+        p.hosted = Default::default();
         p.form = form;
         p.notice = None;
         let name = if form == Form::Rename {
@@ -310,7 +334,10 @@ impl Shell {
             .unwrap_or("main");
         p.name.update(cx, |v, cx| v.set_value(&name, w, cx));
         p.base.update(cx, |v, cx| v.set_value(base, w, cx));
-        if matches!(form, Form::Browse | Form::History | Form::Abandon) {
+        if matches!(
+            form,
+            Form::Browse | Form::History | Form::Abandon | Form::Hosted | Form::Archive(_)
+        ) {
             w.focus(&p.focus, cx)
         } else {
             w.focus(&p.name.focus_handle(cx), cx)
@@ -383,6 +410,17 @@ impl Shell {
                     move |c| {
                         g.recover(id, index, name, &c)?;
                         Ok(Done::Changed("Recovery branch created."))
+                    },
+                    w,
+                    cx,
+                );
+            }
+            Form::Archive(id) => {
+                return self.stack_job(
+                    true,
+                    move |c| {
+                        g.archive(id, &c)?;
+                        Ok(Done::Saved("Receipt archived. Protection refs retained."))
                     },
                     w,
                     cx,
@@ -524,6 +562,48 @@ impl Shell {
         if p.job.is_some() || p.preview.is_some() || p.proposal.is_some() {
             return false;
         }
+        #[cfg(all(debug_assertions, feature = "stack-fixtures"))]
+        if p.form == Form::Hosted
+            && !p.hosted.editing
+            && let Ok(scene @ 1..=9) = key.parse::<u8>()
+            && let (Some(g), Some(stack)) = (p.data.clone(), p.active())
+        {
+            let id = stack.id;
+            self.stack_job(
+                false,
+                move |c| {
+                    Ok(
+                        match flux_auth::pulls::stacks::fixture::inspect(&g, id, scene, &c) {
+                            Ok(v) => Done::Hosted(Arc::new(v)),
+                            Err(e) => Done::Provider(e),
+                        },
+                    )
+                },
+                w,
+                cx,
+            );
+            return true;
+        }
+        if p.form == Form::Hosted
+            && !p.hosted.editing
+            && p.hosted.confirm.is_none()
+            && p.focus.is_focused(w)
+            && let Some(report) = &p.hosted.report
+        {
+            let len = report.rows().len();
+            match key {
+                "up" | "down" if len > 0 => {
+                    p.selected = (p.selected + if key == "up" { len - 1 } else { 1 }) % len;
+                    cx.notify();
+                    return true;
+                }
+                "enter" => {
+                    self.hosted_review(w, cx);
+                    return true;
+                }
+                _ => (),
+            }
+        }
         if p.form != Form::Browse {
             if key == "enter"
                 && matches!(
@@ -556,6 +636,7 @@ impl Shell {
             "up" | "down" if len > 0 => {
                 p.selected = (p.selected + if key == "up" { len - 1 } else { 1 }) % len
             }
+            "h" if len > 0 => self.stack_form(Form::Hosted, w, cx),
             "n" if g.pending().is_none() && g.checkpoint().is_none() => {
                 self.stack_form(Form::New, w, cx)
             }
@@ -618,6 +699,13 @@ mod tests {
             assert!(p.quick);
             assert_eq!(p.node().unwrap().reference, "refs/heads/topic");
             cx.set_global(Theme::new(false))
+        });
+        cx.simulate_keystrokes("h");
+        cx.run_until_parked();
+        cx.update(|_, cx| {
+            let p = &v.read(cx).stacks;
+            assert!(p.form == super::Form::Hosted);
+            assert!(p.hosted.report.is_none() && p.job.is_none())
         });
         cx.simulate_keystrokes("escape");
         cx.run_until_parked();

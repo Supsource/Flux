@@ -540,7 +540,7 @@ fn read_ref(b: &Backend, name: &str) -> Result<String> {
             .into(),
     )
 }
-fn verify_backups(b: &Backend, r: &Record) -> Result<()> {
+pub(super) fn verify_backups(b: &Backend, r: &Record) -> Result<()> {
     for x in &r.changes {
         if read_ref(b, &x.backup)? != x.old {
             return Err(Failure::Recovery.into());

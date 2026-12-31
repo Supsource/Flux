@@ -25,3 +25,7 @@ The [issue form](screenshots/worktrees-issue-fixture.png) and [PR form](screensh
 ## [Local stacks](stacked-branches.md)
 
 Use separate checkouts to develop members. Before applying a restack, switch all affected checkouts away manually. Flux inspects inactive members on demand.
+
+## Hosted stacks
+
+Linked checkouts share publication exclusion. Refresh after another checkout changes a member. Keep per-worktree edits local and select the intended provider identity in each session.

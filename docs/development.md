@@ -185,3 +185,7 @@ Native debug validation used disposable repositories and profiles. It covered bo
 ## [Local stacks](stacked-branches.md)
 
 Use cargo test -p flux-git --test stacks, cargo test -p flux stack_review and cargo bench -p flux-git --bench stacks. Use a disposable profile for graphical testing. Check exact heads, checkout bytes and recovery refs. Simulated journal interruption and real lock rejection do not establish crash durability.
+
+## Hosted stacks
+
+Run cargo run -p flux --locked for production behavior. For a disposable checkout with an explicit local stack use cargo run -p flux --features stack-fixtures -- /absolute/path in an isolated test profile. Open F1 then H. Outside the editor use digits 1 through 9 for aligned, partial, compose, wrong base, merged, adoption, uncertain, tracking difference and unlinked. Scenario 8 needs a differing origin tracking tip. The simulated panel disables writes. Other app features still act on real data. All features selects the gallery instead.

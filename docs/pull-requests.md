@@ -38,3 +38,7 @@ A same-repository PR whose exact head is already referenced locally can offer a 
 ## [Local stacks](stacked-branches.md)
 
 A local parent relationship does not create a pull request or change its base. Hosted synchronization and review ordering are deferred.
+
+## Hosted stacks
+
+[Stack composition](stacked-pull-requests.md) targets the declared parent branch. Draft PR creation and saving local Markdown are separate actions. Existing descriptions are preserved.

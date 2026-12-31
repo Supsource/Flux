@@ -59,3 +59,7 @@ Worktree apply takes the common-directory writer lease and repeats preflight. Th
 ## [Local stacks](stacked-branches.md)
 
 Stack publication uses the family lease and prepared ref protocol with an 8192-byte input bound. [Recovery](recovery.md) explains why objects and anchors can survive failed transactions.
+
+## Hosted stacks
+
+Local restack confirmation grants no remote authority. Each [hosted step](stack-synchronization.md) requires fresh inspection and separate review. Archiving a completed local receipt leaves refs intact.

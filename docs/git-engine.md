@@ -103,3 +103,7 @@ flux_git::worktrees::Family uses supervised Git porcelain for membership and Git
 ## [Local stacks](stacked-branches.md)
 
 Gitoxide supplies repository discovery, snapshot and ref freshness through the shared engine. The existing supervised Git adapter supplies catalog relationships, remote containment checks, private index and object plumbing, worktree occupancy and prepared update-ref transactions. This preserves the established Git comparison and replay semantics.
+
+## Hosted stacks
+
+The remote Member operation publishes a pinned local branch without switching HEAD. It shares the supervised transport and validates the full destination. See [publication constraints](stack-synchronization.md).

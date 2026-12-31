@@ -25,3 +25,7 @@ Switch away from **every** branch whose ref would change, including clean linked
 A metadata-only plan saves the reviewed chain without a ref update. Other plans revalidate the private result, persist a pending record and protect every original tip before materializing objects. [Git update-ref](https://git-scm.com/docs/git-update-ref) provides expected-value updates and verification of unchanged inputs and protection refs in one prepared transaction. A multi-ref transaction does not give concurrent readers snapshot isolation. See [recovery](recovery.md) for separate filesystem and profile boundaries.
 
 Native examples show [replay](screenshots/stacks-resume.png), [reordering and checkout restriction](screenshots/stacks-swap.png), [conflict](screenshots/stacks-paused.png), [checkpoint](screenshots/stacks-checkpoint.png) and [recovery](screenshots/stacks-recovery.png). Labels and spacing may vary between development builds.
+
+## Hosted stacks
+
+After a rewrite inspect [each hosted tip](stack-synchronization.md) again. An unchanged PR number cannot authorize replacement. Recheck descendant boundaries before previewing a suffix after a parent merge.

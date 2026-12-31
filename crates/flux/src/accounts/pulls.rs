@@ -148,6 +148,18 @@ impl Shell {
         self.accounts.pulls = Some(b);
         cx.notify()
     }
+    pub(crate) fn stack_pull(
+        &mut self,
+        p: Project,
+        r: Revision,
+        w: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.open(Overlay::Accounts, w, cx);
+        self.account_page(Page::Pulls, w, cx);
+        self.accounts.pulls = Some(Board::new(p, cx));
+        self.pull_job(Query::Detail(r.number, Some(r), Section::Overview, 1), cx)
+    }
     pub(super) fn open_pulls(&mut self, p: Project, w: &mut Window, cx: &mut Context<Self>) {
         self.account_page(Page::Pulls, w, cx);
         self.accounts.pulls = Some(Board::new(p, cx));

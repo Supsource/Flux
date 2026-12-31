@@ -201,16 +201,34 @@ pub enum Edit {
 }
 #[derive(Clone, PartialEq, Eq)]
 pub enum Operation {
-    Verify { push: bool },
-    Fetch { prune: bool, tags: bool },
+    Verify {
+        push: bool,
+    },
+    Fetch {
+        prune: bool,
+        tags: bool,
+    },
     Pull,
     Push,
-    Publish { track: bool },
-    Lease { expected: String },
+    /// Single same-name local head, with an exact remote expectation (None means absent).
+    Member {
+        tip: String,
+        expected: Option<String>,
+        rewrite: bool,
+    },
+    Publish {
+        track: bool,
+    },
+    Lease {
+        expected: String,
+    },
 }
 impl Operation {
     pub fn writes_remote(&self) -> bool {
-        matches!(self, Self::Push | Self::Publish { .. } | Self::Lease { .. })
+        matches!(
+            self,
+            Self::Push | Self::Member { .. } | Self::Publish { .. } | Self::Lease { .. }
+        )
     }
     pub fn push_url(&self) -> bool {
         self.writes_remote() || matches!(self, Self::Verify { push: true })

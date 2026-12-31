@@ -29,3 +29,7 @@ GraphQL errors can accompany partial success. Revalidate the target and inspect 
 ## Remote execution and releases
 
 A rerun can execute untrusted remote scripts, incur charges or trigger deployments. Never infer safety from the workflow name. Recheck the attempt, permissions and repository state before sending. Treat uncertain writes as pending. Keep [release publication](../releases.md) separate from Git pushes and never replace tags or existing assets.
+
+## Hosted stacks
+
+Stack pushes use a single immutable source and validated heads destination. Reject mirror configurations and never advertise recovery refs as push sources. Revalidate both transport destinations before account use. See [synchronization](../stack-synchronization.md).

@@ -78,7 +78,15 @@ pub(super) fn relationship(b: &Backend, left: String, right: String) -> Result<R
     let remote::Divergence::Counts { ahead, behind } = remote::counts(b, &left, &right)? else {
         return Err(Issue::History);
     };
-    let bases = bases(b, &left, &right)?;
+    // In a complete graph, an empty exclusive side proves that its tip
+    // is the unique best common ancestor. Divergence still needs --all.
+    let bases = if ahead == 0 {
+        vec![left.clone()]
+    } else if behind == 0 {
+        vec![right.clone()]
+    } else {
+        bases(b, &left, &right)?
+    };
     Ok(Relationship {
         left,
         right,

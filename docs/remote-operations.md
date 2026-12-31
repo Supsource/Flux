@@ -89,3 +89,7 @@ Local worktree creation from a remote-tracking tip does not fetch, configure tra
 ## [Local stacks](stacked-branches.md)
 
 An upstream or locally reachable shared tip is a warning only. The existing explicit remote verification and lease requirements still apply. Stack previews and writes never contact a server.
+
+## Hosted stacks
+
+[Member publication](stack-synchronization.md) uses the observed value or explicit absence for one same-name branch. No multi-head push, implicit fetch or automatic retry.

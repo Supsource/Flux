@@ -31,3 +31,7 @@ Issue and discussion comments share session and submission infrastructure with p
 ## Workflow context
 
 Follow [Actions](github-actions.md) from Checks for an exact head. A check annotation is provider output, separate from a review comment.
+
+## Hosted stacks
+
+Opening Files, reviews and checks from a stack requests the inspected PR revision. Recheck both tips after retarget or restack. Never transfer approval or stale inline drafts between revisions.

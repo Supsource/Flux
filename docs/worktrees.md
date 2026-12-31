@@ -33,3 +33,7 @@ See [parallel development](parallel-development.md), [Git worktree documentation
 ## [Local stacks](stacked-branches.md)
 
 A member opens the worktree panel with branch context. Occupied branches can be inspected and previewed. Rewriting them is blocked even for clean checkouts.
+
+## Hosted stacks
+
+A member can be published from another checkout of the same family without switching it. Inspect committed tips independently of worktree drafts. The selected checkout is pinned for confirmation.

@@ -59,3 +59,7 @@ The same explicit GitHub App account drives [Actions and releases](github-app-se
 ## Linked worktrees
 
 A family hint is never account authorization. New entries do not inherit stored account choices from a neighboring checkout. Recheck the explicit link before using an authenticated operation. See [worktree lifecycle and limits](worktrees.md).
+
+## Hosted stacks
+
+Stack inspection binds the selected numeric user to the verified project. Local composition storage is separate from vault access. Live permission and renewal tests remain outstanding.

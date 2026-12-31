@@ -353,3 +353,20 @@ Run `cargo bench -p flux-git --bench stacks`. The release harness creates eight 
 An earlier run before the last reachability and validation checks observed 0.75 s preview and 1.82 s publication. The runs were not controlled for load. Measure subprocess overhead and batch ancestry queries before increasing limits. Keep every publication check even if a preview is cached.
 
 A separate native debug smoke test loaded 64 stacks with 996 memberships from an isolated generated profile and real local refs. Most refs shared one tip. The last page of a 16-member stack was selected by keyboard. A single ps sample showed 94,128 KiB resident for the whole process. This does not measure incremental or peak stack memory, frame time or the cost of replaying 996 branches. No GPU timing or controlled cross-version regression study was performed.
+
+## Hosted stacks
+
+Run cargo bench -p flux-auth --features stack-fixtures --bench hosted. Eight real local members with in-process provider replies on Apple Silicon took 318 ms aligned, 543 ms partial, 408 ms base mismatch and 361 ms pending in a single development run. An earlier run ranged from 288 to 310 ms. These include local inspection and exclude internet latency. The local eight-member stacks bench recorded 22 ms open, 316 ms health, 1.10 s preview and 2.48 s publication. No controlled regression or frame-time study.
+
+## Phase 14 ancestry inspection
+
+The [first readiness increment](production-readiness.md) batches commit verification and reduces merge-base queries. Apple Silicon macOS, optimized build, milliseconds. The baseline is one pre-change run. Updated columns are medians of three successive runs after excluding a run that overlapped workspace testing. These are local measurements with simulated provider replies.
+
+| State | 8 before | 8 updated | 16 updated |
+| --- | ---: | ---: | ---: |
+| Aligned | 309 | 88 | 148 |
+| Partial | 333 | 89 | 144 |
+| Base mismatch | 299 | 89 | 149 |
+| Pending | 333 | 87 | 146 |
+
+Eight-member local health took 342 ms before and 107 ms after in individual runs. The latter run measured 22 ms open, 1.11 s preview and 2.49 s publication. Timings are sensitive to system load. A concurrent run reached 587 ms at sixteen members. Do not use these samples as fixed CI thresholds or predictions of live service performance.
