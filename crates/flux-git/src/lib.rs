@@ -5,7 +5,7 @@ pub mod diff;
 mod model;
 pub mod mutation;
 pub use mutation::branches::{advanced, history};
-pub use mutation::{branches, remote};
+pub use mutation::{branches, remote, worktrees};
 mod process;
 pub mod provision;
 mod repository;

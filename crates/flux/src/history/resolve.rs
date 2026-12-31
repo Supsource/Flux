@@ -44,10 +44,11 @@ pub(super) struct Editor {
     search: Entity<Input>,
 }
 impl Panel {
+    pub(crate) fn has_unsaved_work(&self, cx: &App) -> bool {
+        self.drafts.iter().any(|v| v.dirty(cx)) || self.desk.as_ref().is_some_and(|d| d.unsaved(cx))
+    }
     pub(crate) fn warn_drafts(&mut self, cx: &App) -> bool {
-        let warn = !self.discard_warning
-            && (self.drafts.iter().any(|v| v.dirty(cx))
-                || self.desk.as_ref().is_some_and(|d| d.unsaved(cx)));
+        let warn = !self.discard_warning && self.has_unsaved_work(cx);
         self.discard_warning = warn;
         warn
     }

@@ -12,6 +12,7 @@ mod backend;
 pub mod branches;
 mod index;
 pub mod remote;
+pub mod worktrees;
 use crate::{Cancel, Error, Location, Repository, Snapshot};
 use backend::Backend;
 pub use index::{Direction, Files};

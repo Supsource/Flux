@@ -39,7 +39,7 @@ pub struct Pause {
     pub path: Option<String>,
     pub result: String,
     pub regions: Vec<conflict::Region>,
-    key: String,
+    pub(super) key: String,
 }
 pub(super) struct Replay {
     pub tree: String,
@@ -128,7 +128,7 @@ impl Rebase {
         count
     }
 }
-fn check_message(msg: &str) -> Result<()> {
+pub(super) fn check_message(msg: &str) -> Result<()> {
     if msg.len() > 65536 || msg.trim().is_empty() || msg.contains(['\0', '\u{fffd}']) {
         return Err(Failure::Message.into());
     }
@@ -238,7 +238,12 @@ impl Catalog {
             }
             let next = match x.merge(&base, &out.tree, &d.tree) {
                 Ok(tree) => tree,
-                Err(Issue::Conflict) => match resolve(x, p, position, &out.tree)? {
+                Err(Issue::Conflict) => match resolve(x, &row.id, position, &out.tree, |key| {
+                    p.answers
+                        .iter()
+                        .find(|a| a.key == key)
+                        .map(|a| a.result.as_str())
+                })? {
                     Ok(tree) => tree,
                     Err(pause) => {
                         out.pause = Some(pause);
@@ -274,11 +279,12 @@ impl Catalog {
         Ok(out)
     }
 }
-fn resolve(
+pub(super) fn resolve<'a>(
     x: &Sandbox,
-    p: &Rebase,
+    source: &str,
     position: usize,
     ours: &str,
+    answer: impl FnOnce(&str) -> Option<&'a str>,
 ) -> Result<std::result::Result<String, Pause>> {
     let data = x.run(&["ls-files", "--unmerged", "-z"], &[])?;
     let entries: Vec<_> = text(&data)?.split_terminator('\0').collect();
@@ -312,13 +318,13 @@ fn resolve(
     if !conflict::supported(&bytes) {
         return Err(Failure::OutputLimit.into());
     }
-    let key = format!("{} {ours} {}", p.rows[position].id, text(&data)?);
+    let key = format!("{} {ours} {}", source, text(&data)?);
     let result = if unmerged {
-        if let Some(a) = p.answers.iter().find(|a| a.key == key) {
-            if conflict::markers(&a.result) || !conflict::supported(a.result.as_bytes()) {
+        if let Some(a) = answer(&key) {
+            if conflict::markers(a) || !conflict::supported(a.as_bytes()) {
                 return Err(Issue::Conflict);
             }
-            a.result.as_bytes()
+            a.as_bytes()
         } else {
             let result = text(&bytes)?.to_owned();
             let regions = conflict::blocks(&result);
@@ -326,7 +332,7 @@ fn resolve(
                 return Err(Issue::Conflict);
             }
             return Ok(Err(Pause {
-                source: p.rows[position].id.clone(),
+                source: source.into(),
                 position,
                 path: Some(name.into()),
                 sources: blobs

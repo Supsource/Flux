@@ -171,3 +171,17 @@ Run `cargo test -p flux-auth -p flux delivery` and `cargo bench -p flux-auth --b
 Default tests passed 207 and gallery/all-feature tests passed 193 on macOS arm64, each with the single intentional credential-store skip. Standalone Git passed 126 and authentication passed 43 with that skip. The isolated Keychain test passed separately. Formatting, both workspace checks, both strict Clippy runs, both locked builds, existing benchmark suites and the delivery benchmark completed.
 
 Native dark and light fixtures exercised a [33,600-line job](screenshots/delivery-logs.png), [keyboard search returning 4,800 lines](screenshots/delivery-search.png), [local draft](screenshots/delivery-draft.png), [failure review](screenshots/delivery-control.png), [uncertain state](screenshots/delivery-pending.png) and [asset list](screenshots/delivery-assets.png). The native harness seeded views, not real GitHub sessions. Automated provider tests cover write revalidation, file collisions and stale attempts. No end-to-end dispatch, hosted credentials, network transfers, actual publication, PR-to-history round trip or Windows/Linux runtime validation was performed.
+
+## Linked worktrees
+
+Run `cargo test -p flux-git --test worktrees`, `cargo test -p flux worktree_switch`, `cargo test -p flux comparison_keeps` and `cargo bench -p flux-git --bench worktrees`. Use isolated profiles and sibling directories outside the project. Exercise F11, Shift F11, external mutation, stale review, locked and unavailable checkouts. Verify paths, branch tips, index and disk bytes with Git before and after. The gallery excludes production controls. See [worktree lifecycle and limits](worktrees.md).
+
+### Phase 13A validation record
+
+Apple Silicon macOS, Apple Git 2.39.5. Formatting, workspace checks, strict all-target Clippy, tests, locked builds and diff whitespace checks passed. Default tests passed 220 with one ignored. All features passed 203 with one ignored because the gallery replaces the production workspace. Standalone Git tests passed 133. Standalone authentication tests passed 43 with one ignored. The ignored native vault roundtrip passed separately.
+
+Native debug validation used disposable repositories and profiles. It covered both themes, resizing, keyboard focus, creation, registration, switching, status scans, independent edits, branch navigation, committed comparison, a locked entry, blocked dirty removal, clean removal with branch retention, external relocation and repair, simulated pending intent on restart and normal shutdown. The issue and PR forms used synthetic inputs. Lock execution was exercised through the GPUI harness and Git tests. Ordinary relocation was tested in the engine. Zed and Terminal launches, live GitHub accounts, Windows and Linux were not verified. See [captures](parallel-development.md#native-examples).
+
+## [Local stacks](stacked-branches.md)
+
+Use cargo test -p flux-git --test stacks, cargo test -p flux stack_review and cargo bench -p flux-git --bench stacks. Use a disposable profile for graphical testing. Check exact heads, checkout bytes and recovery refs. Simulated journal interruption and real lock rejection do not establish crash durability.

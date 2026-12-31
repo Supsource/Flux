@@ -265,6 +265,9 @@ impl Shell {
             if let Ok(value) = &result {
                 let l = value.repo.location();
                 if let Some(id) = self.lib.data.record(&l.root, &l.git_dir, relocate) {
+                    if let Some(e) = self.lib.data.entries.get_mut(&id) {
+                        e.family = Some(l.common_dir.clone().into_os_string())
+                    }
                     if self
                         .lib
                         .cloned
@@ -507,6 +510,15 @@ impl Shell {
                         .child(div().truncate().text_color(t.accent).child(head))
                         .child("⌄")
                         .tooltip(tooltip(t, "Switch branch · F2")),
+                    )
+                    .child(
+                        action(
+                            t,
+                            "worktrees",
+                            cx.listener(|s, _, w, cx| s.worktrees(false, None, w, cx)),
+                        )
+                        .child("Worktrees")
+                        .tooltip(tooltip(t, "Manage worktrees · Shift F11")),
                     )
                     .when(snap.location.kind != Kind::WorkingTree, |el| {
                         el.child(badge(t, format!("{:?}", snap.location.kind)))

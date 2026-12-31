@@ -13,6 +13,7 @@ pub(super) struct Planner {
     stop: Option<Preview>,
     pub(super) saved: Option<Checkpoint>,
     notice: String,
+    dependents: Option<String>,
     confirmation: Option<Change>,
 }
 #[derive(Clone, Copy, PartialEq)]
@@ -87,6 +88,7 @@ impl Shell {
         let Some((_, snap)) = self.repo.current.clone() else {
             return;
         };
+        let store = self.lib.store.clone();
         let h = &mut self.history;
         h.reset(cx);
         h.active = true;
@@ -102,9 +104,14 @@ impl Shell {
                 } else {
                     cat.rebase(&id, &c)?
                 };
-                Ok((cat, plan, saved))
+                let dependents=store.and_then(|store|match flux_git::advanced::stacks::Workspace::dependents(&cat,&store.recovery_dir().with_file_name("stacks-v1")){
+                    Ok(v) if v.is_empty()=>None,
+                    Ok(v)=>Some(format!("{} stack descendants stay unchanged. Review {} in Stacks after rewriting.",v.len(),display(&v[0]))),
+                    Err(_)=>Some("Stack information unavailable. Review dependencies after rewriting.".into())
+                });
+                Ok((cat, plan, saved,dependents))
             },
-            |s, (cat, plan, saved), cx| {
+            |s, (cat, plan, saved,dependents), cx| {
                 if let Some(d) = &mut s.history.desk {
                     let selected = saved.as_ref().map_or(0, |p| p.selected);
                     let onto = cx.new(|cx| {
@@ -126,7 +133,7 @@ impl Shell {
                         message,
                         stop: None,
                         saved,
-                        notice: notice.into(),
+                        notice: notice.into(),dependents,
                         confirmation: None,
                     })
                 }
@@ -349,6 +356,9 @@ impl Shell {
                     .child(button("Abort…", Discard).text_color(t.warning)),
             )
             .child(meta(t, r.notice.clone()))
+            .when_some(r.dependents.clone(), |e, h| {
+                e.child(meta(t, h).text_color(t.warning))
+            })
             .when_some(
                 r.saved.as_ref().and_then(Checkpoint::draft_text),
                 |v, text| {

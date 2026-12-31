@@ -21,3 +21,7 @@ Pin a base in Actions and choose the other commit. Direct and relative modes reu
 ## Pull request integration
 
 Hosted creation uses a provider comparison of two resolved GitHub tips. [Review patches](code-review.md) retain GitHub coordinates, independent of the local comparison mode.
+
+## [Local stacks](stacked-branches.md)
+
+Compare parent chooses the previous member or the external base for the first member. Compare base always uses the external base. Both reuse the existing committed comparison and diff.

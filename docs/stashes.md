@@ -21,3 +21,7 @@ Pop with index restores and verifies first. Drop only removes a stash. Both requ
 ## Conflict workflows
 
 Apply with conflicts retains the stash and supports one overlapping regular edit without a staged or untracked layer. There is no stash continuation commit. See [resolution](conflict-resolution.md), [editor](merge-editor.md) and [operation limits](interrupted-operations.md).
+
+## Linked worktrees
+
+The stash stack belongs to the common repository. Applying a stash targets the active checkout. Dropping or popping affects every sibling. Switching never stashes or applies anything automatically. See [worktree lifecycle and limits](worktrees.md).

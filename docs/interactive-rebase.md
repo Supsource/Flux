@@ -39,3 +39,7 @@ In an isolated Apple Silicon profile, a saved reordered plan with a reworded mes
 ## Historical investigation
 
 Finish [bisect](bisect.md) before rewriting its original branch. A moved tip can invalidate restoration. Bisect never replays commits.
+
+## [Local stacks](stacked-branches.md)
+
+The planner reads profile dependencies on its worker and warns about unchanged descendants. A single-branch rewrite never implicitly includes those descendants. Inspect them afterward with F1.

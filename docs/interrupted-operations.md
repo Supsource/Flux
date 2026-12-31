@@ -25,3 +25,11 @@ A Flux planner pause can be reopened with R from History after saving a checkpoi
 ## Historical investigation
 
 Flux-owned [bisects](bisect.md) reopen via History **G**. Native Git bisects remain under external control, including no-checkout sessions.
+
+## Linked worktrees
+
+The worktree inspector reports the selected checkout’s operation. Return to that checkout for recovery. In-progress sequencers, merges, bisects and competing locks may prevent administrative changes to the family. See [worktree lifecycle and limits](worktrees.md).
+
+## [Local stacks](stacked-branches.md)
+
+Stack interruption appears under F1. Compare all original and proposed IDs, then use [reconciliation](recovery.md). An uncertain write must never be retried blindly.

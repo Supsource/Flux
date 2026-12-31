@@ -52,6 +52,9 @@ impl Shell {
                         el.child(spinner(t.accent, "branch-spin", cx.reduce_motion()))
                     })
                     .when(p.page == Quick, |el| el.child(go("Manage", Manage)))
+                    .child(compact(t, "Stacks", cx, |s, w, cx| {
+                        s.stacks(false, None, w, cx)
+                    }))
                     .when(!listing, |el| el.child(go("‹ Branches", Manage)))
                     .child(compact(t, "Close", cx, |s, w, cx| s.dismiss(w, cx))),
             );
@@ -236,7 +239,32 @@ impl Shell {
                 } else {
                     "Favorite"
                 };
+                if e.local() || e.remote() {
+                    let oid = e.tip.clone();
+                    body = body.child(compact(
+                        t,
+                        "New worktree from tip…",
+                        cx,
+                        move |s, w, cx| {
+                            s.worktrees(
+                                false,
+                                Some(crate::worktrees::Origin::At(oid.clone())),
+                                w,
+                                cx,
+                            )
+                        },
+                    ));
+                }
                 if e.occupied {
+                    let reference = e.reference.clone();
+                    body = body.child(compact(t, "Show worktree", cx, move |s, w, cx| {
+                        s.worktrees(
+                            false,
+                            Some(crate::worktrees::Origin::Branch(reference.clone())),
+                            w,
+                            cx,
+                        )
+                    }));
                     body = body.child(meta(
                         t,
                         "In use by another worktree. Switch, rename and delete are unavailable.",

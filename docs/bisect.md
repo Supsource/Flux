@@ -22,3 +22,7 @@ Before moving, Flux protects the original tip with a recovery ref and records th
 If blocked, preserve the profile, recovery refs and new files. Inspect status, HEAD, branch tips, linked worktrees and reflog independently. Resolve dirty or conflicting state explicitly before reopening. Unexpected endpoints or partial filesystem changes may require manual recovery. Profile replacement and Git changes cannot form one atomic transaction. Avoid concurrent branch changes and other Flux writes during a session. A profile session does not impose a global freeze.
 
 Catalog::external_bisect inspects Git's own bisect state including no-checkout sessions. Flux does not adopt it or write native bisect metadata. Finish it with the initiating tool. Never use git bisect reset to clear a Flux checkpoint.
+
+## Linked worktrees
+
+Classification is bound to the candidate and the original checkout. A sibling at the same commit is not a substitute for the running session. Worktree administration checks for active bisect state. See [worktree lifecycle and limits](worktrees.md).

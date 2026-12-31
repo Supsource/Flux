@@ -12,14 +12,23 @@ pub(super) fn make_commit(
     step: &Step,
     parents: &[&str],
 ) -> Result<String> {
+    commit_at(x, &p.identity, p.time, step, parents)
+}
+pub(super) fn commit_at(
+    x: &Sandbox,
+    info: &CommitInfo,
+    time: u64,
+    step: &Step,
+    parents: &[&str],
+) -> Result<String> {
     let mut args = vec!["commit-tree", &step.tree];
     for id in parents {
         args.extend(["-p", id]);
     }
     let mut cmd = x.cmd(&args)?;
-    let info = &p.identity;
+
     let author = &info.author;
-    let date = format!("@{} +0000", p.time);
+    let date = format!("@{time} +0000");
     let (name, email, when) = if step.author.is_empty() {
         (author.name.as_str(), author.email.as_str(), date.as_str())
     } else {
@@ -103,9 +112,9 @@ fn materialize(x: &Sandbox, p: &Preview) -> Result<String> {
     }
 }
 // Any failure between preparation and publication must release Git's locks.
-struct Prepared(Option<Running>);
+pub(super) struct Prepared(Option<Running>);
 impl Prepared {
-    fn finish(mut self, publish: bool) -> crate::Result<()> {
+    pub(super) fn finish(mut self, publish: bool) -> crate::Result<()> {
         let child = self.0.take().ok_or(crate::Error::Internal)?;
         if publish {
             child.publish()
@@ -121,7 +130,12 @@ impl Drop for Prepared {
         }
     }
 }
-fn prepare_ref(b: &Backend, operation: &str, label: &str, deref: bool) -> Result<Prepared> {
+pub(super) fn prepare_ref(
+    b: &Backend,
+    operation: &str,
+    label: &str,
+    deref: bool,
+) -> Result<Prepared> {
     let mut cmd = b.cmd(&["update-ref", "--create-reflog", "--stdin", "-m", label]);
     if !deref {
         cmd.arg("--no-deref");

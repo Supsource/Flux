@@ -28,6 +28,14 @@ pub enum Command {
     #[cfg(not(feature = "gallery"))]
     Timeline(crate::history::Action),
     #[cfg(not(feature = "gallery"))]
+    WorktreeCreate,
+    #[cfg(not(feature = "gallery"))]
+    WorktreeStep(bool),
+    #[cfg(not(feature = "gallery"))]
+    Stacks(bool),
+    #[cfg(not(feature = "gallery"))]
+    Worktrees(bool),
+    #[cfg(not(feature = "gallery"))]
     Branch(crate::branches::Action),
     #[cfg(not(feature = "gallery"))]
     Remote(crate::sync::Action),
@@ -459,6 +467,55 @@ pub const COMMANDS: &[Entry] = &[
         name: "Create branch…",
         icon: Icon::Branch,
         hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::WorktreeCreate,
+        name: "Create worktree…",
+        icon: Icon::Branch,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::WorktreeStep(false),
+        name: "Next worktree",
+        icon: Icon::Branch,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::WorktreeStep(true),
+        name: "Previous worktree",
+        icon: Icon::Branch,
+        hint: "",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Stacks(false),
+        name: "Manage stacks…",
+        hint: "F1",
+        icon: Icon::Branch,
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Stacks(true),
+        name: "Quick stack navigation…",
+        hint: "⇧F1",
+        icon: Icon::Branch,
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Worktrees(true),
+        name: "Switch worktree…",
+        icon: Icon::Branch,
+        hint: "F11",
+    },
+    #[cfg(not(feature = "gallery"))]
+    Entry {
+        command: Command::Worktrees(false),
+        name: "Manage worktrees…",
+        icon: Icon::Branch,
+        hint: "⇧F11",
     },
     #[cfg(not(feature = "gallery"))]
     Entry {

@@ -30,3 +30,11 @@ An [issue](issues.md) can suggest a head, title and neutral reference in the [ed
 ## Actions lookup
 
 Checks → Find Actions runs queries the exact reviewed head SHA in the base repository. Fork and synthetic merge runs may not appear. No approval or mergeability is inferred.
+
+## Linked worktrees
+
+A same-repository PR whose exact head is already referenced locally can offer a detached worktree. This is a point-in-time snapshot. There is no automatic fetch, fork checkout, update subscription or hosted mutation. See [worktree lifecycle and limits](worktrees.md).
+
+## [Local stacks](stacked-branches.md)
+
+A local parent relationship does not create a pull request or change its base. Hosted synchronization and review ordering are deferred.

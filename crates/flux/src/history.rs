@@ -88,6 +88,7 @@ pub struct Panel {
     scroll: UniformListScrollHandle,
     rows: Vec<Arc<Row>>,
     walk: Option<Walk>,
+    commits: Arc<CommitCache>,
     cache: std::collections::VecDeque<Selection>,
     saved: std::collections::HashMap<PathBuf, (Query, String)>,
     restore: Option<String>,
@@ -131,6 +132,7 @@ impl Panel {
             scroll: Default::default(),
             rows: vec![],
             walk: None,
+            commits: Default::default(),
             cache: Default::default(),
             saved: Default::default(),
             restore: None,
@@ -540,10 +542,11 @@ impl Shell {
             cx.notify();
             return;
         }
+        let cache = h.commits.clone();
         self.history_job(
             cx,
             move |c| {
-                let detail = a.detail(&id, &c)?;
+                let detail = a.cached_detail(&id, &c, &cache)?;
                 let files = a.changes(&id, parent, &c).map(Arc::new);
                 Ok(Selection {
                     id,

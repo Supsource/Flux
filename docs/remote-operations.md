@@ -81,3 +81,11 @@ Use F4 for reviewed branch publication before creating a pull request and for ex
 ## Hosted delivery
 
 The Git transport does not handle Actions, releases or asset HTTP transfers. Hosted review receipts remain separate from publication verification.
+
+## Linked worktrees
+
+Local worktree creation from a remote-tracking tip does not fetch, configure tracking or publish. Shared remote configuration and remote-tracking refs can change in a sibling. Check the active checkout and destination before any transfer. Existing publication receipts still apply. See [worktree lifecycle and limits](worktrees.md).
+
+## [Local stacks](stacked-branches.md)
+
+An upstream or locally reachable shared tip is a warning only. The existing explicit remote verification and lease requirements still apply. Stack previews and writes never contact a server.

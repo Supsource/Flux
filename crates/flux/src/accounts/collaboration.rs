@@ -758,6 +758,24 @@ impl Shell {
                 };
                 let title = format!("{} · {}", p.name, clean(&item.title, 140));
                 let name = item.suggestion();
+                let origin = crate::worktrees::Origin::Issue(link.clone(), name.clone());
+                let active = snap.clone();
+                dev = dev.child(
+                    action(
+                        t,
+                        "issue-worktree",
+                        cx.listener(move |s, _, w, cx| {
+                            if s.repo
+                                .current
+                                .as_ref()
+                                .is_some_and(|(_, v)| std::sync::Arc::ptr_eq(v, &active))
+                            {
+                                s.worktrees(false, Some(origin.clone()), w, cx)
+                            }
+                        }),
+                    )
+                    .child("Create worktree…"),
+                );
                 let current = snap.clone();
                 dev = dev.child(
                     action(

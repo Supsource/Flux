@@ -317,7 +317,8 @@ impl Running {
     }
     // Fixed-size messages only. Bulk input is rewound anonymous storage.
     pub(crate) fn prepare(&mut self, request: &[u8]) -> Result<()> {
-        if request.len() > 256 {
+        // Bounded batch of expected-value updates and protection checks for a stack.
+        if request.len() > 8192 {
             return Err(Error::Invalid);
         }
         self.owner

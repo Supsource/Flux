@@ -54,6 +54,7 @@ pub struct Panel {
     error: Option<&'static str>,
     job: Option<Cancel>,
     generation: u64,
+    compare_target: Option<(String, String)>,
     after_load: Option<Action>,
 }
 const FILTERS: [(&str, Filter); 9] = [
@@ -111,6 +112,7 @@ impl Panel {
             generation: 0,
             historical: None,
             issue: None,
+            compare_target: None,
             after_load: None,
         }
     }
@@ -238,6 +240,28 @@ impl Shell {
         let suggestion = p.issue.as_ref().map_or("", |(_, _, n)| n.as_str());
         p.name.update(cx, |v, cx| v.set_value(suggestion, w, cx));
     }
+    pub fn stack_comparison(
+        &mut self,
+        base: String,
+        reference: String,
+        tip: String,
+        w: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.compare_worktree(reference, tip, w, cx);
+        self.branches.base = Some(base);
+    }
+    pub fn compare_worktree(
+        &mut self,
+        reference: String,
+        expected: String,
+        w: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.branches.invalidate();
+        self.branches(Manage, w, cx);
+        self.branches.compare_target = Some((reference, expected));
+    }
     pub fn branches(&mut self, a: Action, w: &mut Window, cx: &mut Context<Self>) {
         let Some((_, snap)) = &self.repo.current else {
             return;
@@ -260,6 +284,7 @@ impl Shell {
         p.query.update(cx, |v, cx| v.clear(w, cx));
         p.commit.update(cx, |v, cx| v.clear(w, cx));
         p.filter = 0;
+        p.compare_target = None;
         p.historical = None;
         p.issue = None;
         p.page = if a == Quick { Quick } else { Manage };
@@ -333,7 +358,19 @@ impl Shell {
                         p.catalog = Some(b);
                         p.org = o;
                         p.filter(cx);
-                        if let Some(a) = p.after_load.take()
+                        if let Some((reference, expected)) = p.compare_target.take() {
+                            if let Some(index) = p.rows.iter().position(|&i| {
+                                p.catalog.as_ref().is_some_and(|cat| {
+                                    cat.entries()[i].reference == reference
+                                        && cat.entries()[i].tip == expected
+                                })
+                            }) {
+                                p.selected = index;
+                                s.branch_page(Compare, w, cx)
+                            } else {
+                                p.error = Some("Branch changed. Refresh worktrees.")
+                            }
+                        } else if let Some(a) = p.after_load.take()
                             && !matches!(a, Manage | Quick)
                         {
                             let id = p.historical.take();
@@ -701,6 +738,39 @@ mod tests {
     use super::{Compare, Shell, Switch, Theme};
     use crate::{Session, repository::support::Fixture, review};
     use gpui::TestAppContext;
+    #[gpui::test]
+    fn comparison_keeps_selected_sibling(cx: &mut TestAppContext) {
+        let f = Fixture::new();
+        f.write("a", "before");
+        f.commit();
+        f.git(&["worktree", "add", "-qb", "zeta", "../zeta"]);
+        let id = String::from_utf8(f.git(&["rev-parse", "HEAD"]))
+            .unwrap()
+            .trim()
+            .to_string();
+        f.write("a", "after");
+        f.commit();
+        f.git(&["branch", "alpha"]);
+        cx.update(|cx| {
+            cx.set_global(Session::default());
+            cx.set_global(Theme::new(true));
+            cx.set_reduce_motion(true)
+        });
+        let (view, cx) = cx.add_window_view(Shell::new);
+        cx.update(|_, cx| view.update(cx, |s, cx| s.open_repository(f.root.clone(), cx)));
+        cx.run_until_parked();
+        cx.update(|w, cx| {
+            view.update(cx, |s, cx| {
+                s.compare_worktree("refs/heads/zeta".into(), id, w, cx)
+            })
+        });
+        cx.run_until_parked();
+        cx.update(|_, cx| {
+            let p = &view.read(cx).branches;
+            assert_eq!(p.entry().unwrap().reference, "refs/heads/zeta");
+            assert_eq!(p.comparison.as_ref().unwrap().files.len(), 1)
+        });
+    }
     #[gpui::test]
     fn branch_picker_and_read_only_comparison(cx: &mut TestAppContext) {
         let f = Fixture::new();

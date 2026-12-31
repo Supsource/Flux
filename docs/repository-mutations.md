@@ -51,3 +51,11 @@ Document::publish uses the writer lease and index lock. Treat partial SaveAndSta
 ## Interactive rebase
 
 A rebase pause has no public changes. Only an unpaused Preview can execute under the common lease with a protected old tip, real index lock and prepared HEAD transaction. See [planner](interactive-rebase.md) and [session safety](rebase-sessions.md).
+
+## Linked worktrees
+
+Worktree apply takes the common-directory writer lease and repeats preflight. The desktop creates an exclusive worktree intent before execution. A post-dispatch error is uncertain until inspected. This journal is independent of index undo and remote reconciliation. See [worktree lifecycle and limits](worktrees.md).
+
+## [Local stacks](stacked-branches.md)
+
+Stack publication uses the family lease and prepared ref protocol with an 8192-byte input bound. [Recovery](recovery.md) explains why objects and anchors can survive failed transactions.

@@ -21,3 +21,7 @@ Selecting a merge in the timeline reads ordered parents. Choosing Base compares 
 ## [Advanced local operations](advanced-operations.md)
 
 Replay uses three-tree index merges in a temporary index. It does not start a repository merge or leave unresolved stages for the user. This clean replay path has no merge mainline or conflict stop.
+
+## Linked worktrees
+
+Compare from Worktrees shows committed branch endpoints only. To merge, activate the destination and review the source in Branches. The normal checkout, branch and conflict checks still apply. See [worktree lifecycle and limits](worktrees.md).

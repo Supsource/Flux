@@ -243,3 +243,58 @@ fn issue_links_follow_reviewed_renames() {
     restored.rename("refs/heads/new", None);
     assert!(restored.issues.is_empty());
 }
+
+/// Exclusive family-scoped intent. Never replay on startup.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WorktreeRecord {
+    pub source: std::path::PathBuf,
+    pub destination: std::path::PathBuf,
+    pub head: String,
+    pub branch: Option<String>,
+    pub action: String,
+    pub started: SystemTime,
+}
+impl Storage {
+    fn worktree_file(&self, common: &Path) -> std::path::PathBuf {
+        self.data.join(format!("worktree-v1-{}.json", key(common)))
+    }
+    pub fn pending_worktree(&self, common: &Path) -> io::Result<Option<WorktreeRecord>> {
+        read(&self.worktree_file(common))
+    }
+    pub fn begin_worktree(&self, common: &Path, record: &WorktreeRecord) -> io::Result<()> {
+        self.save_branch_data(&self.worktree_file(common), record, true)
+    }
+    pub fn resolve_worktree(&self, common: &Path, reviewed: &WorktreeRecord) -> io::Result<()> {
+        if self.pending_worktree(common)?.as_ref() != Some(reviewed) {
+            return Err(io::ErrorKind::InvalidData.into());
+        }
+        fs::remove_file(self.worktree_file(common))
+    }
+}
+#[test]
+fn interrupted_worktree_requires_exact_review() -> io::Result<()> {
+    let d = tempfile::tempdir()?;
+    let root = d.path();
+    let open = || Storage {
+        data: root.into(),
+        config: root.into(),
+    };
+    let mut r = WorktreeRecord {
+        source: root.into(),
+        destination: root.join("next"),
+        branch: None,
+        head: "a".into(),
+        action: "create".into(),
+        started: SystemTime::now(),
+    };
+    open().begin_worktree(root, &r)?;
+    assert!(open().begin_worktree(root, &r).is_err());
+    r.head = "b".into();
+    assert!(open().resolve_worktree(root, &r).is_err());
+    let saved = open().pending_worktree(root)?.unwrap();
+    assert_eq!(saved.head, "a");
+    open().resolve_worktree(root, &saved)?;
+    assert!(open().pending_worktree(root)?.is_none());
+    Ok(())
+}
