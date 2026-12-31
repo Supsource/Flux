@@ -32,3 +32,7 @@ Publish the head branch separately before [creating a pull request](pull-request
 ## Releases
 
 Repository creation, Git publication and [GitHub Releases](releases.md) are independent operations. A draft release does not authorize a branch or tag push.
+
+## Hosted stacks
+
+Creating a repository is separate from publishing a member into an existing project. See [one-head transport and PR creation](stack-synchronization.md).
