@@ -50,3 +50,6 @@ jobs:
       - run: cargo clippy --workspace --locked --all-targets --all-features -- -D warnings
       - run: cargo test --workspace --locked --all-features
       - run: cargo build --workspace --locked --all-features
+      # All features selects the gallery, which omits the production Stacks workspace.
+      - run: cargo clippy -p flux --locked --features stack-fixtures --all-targets -- -D warnings
+      - run: cargo test -p flux --locked --features stack-fixtures
