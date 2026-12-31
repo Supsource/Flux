@@ -119,3 +119,7 @@ The native manager uses the shared dialog, inputs, semantic controls, scroll pan
 ## [Local stacks](stacked-branches.md)
 
 Stack rows show sequence number, declared parent, commit count, text health and occupancy. Preserve keyboard review, independent comparison modes, explicit write confirmation and both themes.
+
+## Hosted stacks
+
+The [stack panel](stacked-pull-requests.md) pairs a head-to-parent label with PR state and a textual action. Keep expected tips visible on review and expose a single explicit confirmation. Use the fixture banner only in development.
