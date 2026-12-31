@@ -3,6 +3,7 @@ use super::*;
 use serde_json::{Value, json};
 mod patch;
 pub use patch::*;
+pub mod stacks;
 mod writes;
 pub use writes::*;
 #[derive(Clone)]
