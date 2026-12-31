@@ -28,6 +28,10 @@
 
 20. **13A [worktrees](worktrees.md) and [parallel development](parallel-development.md) (implemented subset)** — local families, explicit registration, switching, guarded lifecycle, limited repair and shared commit previews. Broader recovery, platform checks, editor support and hosted workflow validation remain open.
 
-21. **13B [local stacks](stacked-branches.md) (implemented subset)** — explicit chains, comparisons, guarded [restacking](restacking.md), recovery branches and checkpoints. Receipt archival, broader replay support and multi-platform evidence remain open. Hosted synchronization is future work.
+21. **13B [local stacks](stacked-branches.md) (implemented subset)** — explicit chains, comparisons, guarded [restacking](restacking.md), recovery branches and checkpoints. Broader replay support and multi-platform evidence remain open.
+
+22. **13C [stacked pull requests](stacked-pull-requests.md) (implemented subset)** — reviewed same-repository steps, [synchronization](stack-synchronization.md) and local receipt archival. Live authorization, larger-scale validation and automated reconciliation of complex merges remain open.
+
+23. **14 [Production readiness](production-readiness.md) (in progress)** — reduce repeated Git work, block stale hosted decisions and expand release validation across configurations.
 
 Later milestones are provisional. Each needs correctness tests and native platform checks before release.
