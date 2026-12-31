@@ -10,6 +10,7 @@ workspace = true
 
 [dependencies]
 flux-git.workspace = true
+flux-core.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true
@@ -40,3 +41,11 @@ harness = false
 [[bench]]
 name = "delivery"
 harness = false
+
+[features]
+stack-fixtures = []
+
+[[bench]]
+name = "hosted"
+harness = false
+required-features = ["stack-fixtures"]
